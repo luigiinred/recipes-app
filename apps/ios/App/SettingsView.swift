@@ -999,7 +999,7 @@ private struct DataSettingsPage: View {
             } header: {
                 Text("Clean up")
             } footer: {
-                Text("Removes stray symbols from ingredients, turns labels like “Dressing:” into sections, and splits steps that were pasted as one block.")
+                Text("Removes stray symbols from ingredients, turns labels like “Dressing:” into sections, splits steps that were pasted as one block, and adds tags you already use where a recipe fits.")
             }
             Section {
                 Button { Task { await prepareExport() } } label: {

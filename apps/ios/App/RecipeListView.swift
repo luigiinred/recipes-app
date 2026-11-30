@@ -244,6 +244,21 @@ struct EmptyLibraryView: View {
     }
 }
 
+private struct TagScanModifier: ViewModifier {
+    @EnvironmentObject private var library: RecipeLibrary
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { library.tagScans.first }, set: { if $0 == nil { library.finishTagScan() } })) { scan in
+            CategoryScanSheet(category: scan.tag, candidates: scan.candidates)
+        }
+    }
+}
+
+extension View {
+    /// Offers to file other recipes under a tag as soon as it is created.
+    func tagScanSheet() -> some View { modifier(TagScanModifier()) }
+}
+
 /// Recipes elsewhere in the library that look like they belong in a category, to tick and file in one go.
 struct CategoryScanSheet: View {
     @EnvironmentObject private var library: RecipeLibrary
@@ -430,7 +445,7 @@ private struct RecipeActionsModifier: ViewModifier {
             ImportURLView(
                 onReview: { result in
                     draft = ScanDraft(
-                        recipe: result.recipe, text: result.sourceText, textTitle: result.sourceTitle,
+                        recipe: library.filed(result.recipe), text: result.sourceText, textTitle: result.sourceTitle,
                         notice: result.message, imageData: result.imageData, stepImages: result.stepImageData
                     )
                 }
