@@ -97,7 +97,7 @@ public enum YouTubeImporter {
             if recipe.servings == nil { recipe.servings = extracted.servings }
             if recipe.summary.isEmpty { recipe.summary = extracted.summary }
         }
-        recipe.tags = ["YouTube"] + RecipeTags.suggest(for: recipe)
+        recipe.tags = ["YouTube"]
         if recipe.summary.count > 300 { recipe.summary = String(recipe.summary.prefix(297)) + "…" }
         if recipe.summary.isEmpty, !video.channel.isEmpty { recipe.summary = "From \(video.channel) on YouTube." }
 

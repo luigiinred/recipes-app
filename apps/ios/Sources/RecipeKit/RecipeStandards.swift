@@ -10,9 +10,7 @@ public enum RecipeStandards {
     Use digits and fractions like 1/2 (no ½ or words). Units come from: \(IngredientUnit.allCases.map(\.abbreviation).joined(separator: ", ")). \
     Leave the unit out for whole items ("3 eggs"). Put preparation after a comma. Never list equipment or repeat quantities in the item.
     - steps: each one a short imperative sentence or two ("Whisk the eggs."), with no numbering, bullets or "Step 1".
-    - tags: only generic words, at most four: the main ingredient (\(RecipeTags.groups[0].tags.joined(separator: ", "))), \
-    the diet (Vegetarian, Vegan) and the course (\(RecipeTags.groups[2].tags.joined(separator: ", "))). \
-    Never use ingredient lists, cuisines, adjectives or site keywords as tags.
+    - tags: leave empty. Tags are the cook's own; the app files a recipe under the ones they already have.
     """
 
     /// The part of the rules the on-device model needs when writing a recipe from captions, kept short for its small context window.

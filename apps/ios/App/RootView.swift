@@ -160,6 +160,7 @@ struct RootView: View {
         .environment(browsing)
         .reviewPrompt()
         .toastHost()
+        .tagScanSheet()
         .cleanupScanning()
         .cookModeCover(cook)
         .onChange(of: tabOrderRaw) { keepTabShown() }
@@ -494,6 +495,7 @@ struct RootView: View {
         .panelHost(sidebar: $columns)
         .frame(minWidth: 720, minHeight: 480)
         .toastHost()
+        .tagScanSheet()
         .cleanupScanning()
         .cookModeCover(cook)
         .onChange(of: router.destination, initial: true) { _, destination in

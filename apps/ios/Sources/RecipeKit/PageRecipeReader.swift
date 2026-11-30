@@ -29,7 +29,6 @@ extension RecipeImporter {
         )
         recipe.sourceURL = url.absoluteString
         recipe.imageURL = openGraphImage(in: html, base: url)
-        recipe.tags = RecipeTags.suggest(for: recipe)
         progress?(.finished(1))
 
         progress?(.began(2))

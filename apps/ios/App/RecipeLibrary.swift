@@ -19,6 +19,13 @@ struct StepImageChanges {
     var removed: [UUID] = []
 }
 
+/// A tag that was just created and the other recipes that look like they belong under it.
+struct TagScan: Identifiable {
+    let tag: String
+    let candidates: [Recipe]
+    var id: String { tag }
+}
+
 @MainActor
 final class RecipeLibrary: ObservableObject {
     @Published private(set) var recipes: [Recipe] = []
@@ -34,6 +41,7 @@ final class RecipeLibrary: ObservableObject {
     @Published private(set) var loadProgress: LoadProgress?
     @Published private(set) var remindersStatus = RemindersStatus.unavailable
     @Published private(set) var errorMessage: String?
+    @Published private(set) var tagScans: [TagScan] = []
 
     private var library: Library?
     private var remoteImage: (@Sendable (UUID) async -> Data?)?
@@ -101,6 +109,17 @@ final class RecipeLibrary: ObservableObject {
 
     var tags: [String] {
         Array(Set(recipes.flatMap(\.tags))).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    /// The recipe with every tag already in the library that fits it.
+    func filed(_ recipe: Recipe) -> Recipe {
+        var recipe = recipe
+        recipe.tags = RecipeTags.standardized(recipe.tags + RecipeTags.matching(tags, for: recipe))
+        return recipe
+    }
+
+    func finishTagScan() {
+        if !tagScans.isEmpty { tagScans.removeFirst() }
     }
 
     func recipe(id: UUID?) -> Recipe? {
@@ -275,6 +294,8 @@ final class RecipeLibrary: ObservableObject {
     }
 
     func save(_ recipe: Recipe, image: ImageChange = .unchanged, steps: StepImageChanges = StepImageChanges()) async {
+        let known = Set(tags.map { $0.lowercased() })
+        let created = RecipeTags.standardized(recipe.tags).filter { !known.contains($0.lowercased()) }
         await perform { library in
             for (id, data) in steps.added { try library.stepImages.save(data, for: id) }
             try library.recipes.save(recipe)
@@ -284,6 +305,10 @@ final class RecipeLibrary: ObservableObject {
             case .set(let data): try library.images.save(data, for: recipe.id)
             case .remove: try library.images.delete(for: recipe.id)
             }
+        }
+        for tag in created {
+            let candidates = RecipeTags.recipes(fitting: tag, among: recipes)
+            if !candidates.isEmpty { tagScans.append(TagScan(tag: tag, candidates: candidates)) }
         }
     }
 
@@ -661,9 +686,14 @@ final class RecipeLibrary: ObservableObject {
         await perform { library in for item in done { try library.groceries.delete(item) } }
     }
 
-    /// Re-saves every recipe whose ingredients, steps or tags aren't in the standard form yet; returns how many changed.
+    /// Re-saves every recipe whose ingredients or steps aren't in the standard form yet, or that fits a tag it lacks; returns how many changed.
     func tidyRecipes() async -> Int {
-        let changed = recipes.filter { $0.standardized() != $0 }
+        let existing = tags
+        let changed = recipes.compactMap { recipe -> Recipe? in
+            var tidy = recipe.standardized()
+            tidy.tags = RecipeTags.standardized(tidy.tags + RecipeTags.matching(existing, for: tidy))
+            return tidy != recipe ? tidy : nil
+        }
         guard !changed.isEmpty else { return 0 }
         await perform { library in for recipe in changed { try library.recipes.save(recipe) } }
         return changed.count

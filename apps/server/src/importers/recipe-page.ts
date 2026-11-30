@@ -1,5 +1,4 @@
 import type { RecipeInput } from "@recipes/schema";
-import { suggestTags } from "./tags.js";
 
 type Json = unknown;
 type Obj = Record<string, unknown>;
@@ -181,7 +180,6 @@ export function parseRecipePage(html: string, pageURL: URL): ParsedPage | null {
 
     const title = importedTitle(rawTitle);
     const ingredients = strings(object.recipeIngredient ?? object.ingredients);
-    const keywords = (text(object.keywords) ?? "").split(",").map((word) => word.trim());
     const found = imageLink(object.image) ?? openGraphImage(html);
     let imageURL: string | undefined;
     if (found) {
@@ -201,7 +199,7 @@ export function parseRecipePage(html: string, pageURL: URL): ParsedPage | null {
         cookMinutes: minutes(object.cookTime),
         ingredients,
         steps: instructions(object.recipeInstructions),
-        tags: suggestTags(title, ingredients, [...strings(object.recipeCategory), ...keywords]),
+        tags: [],
         sourceURL: pageURL.toString(),
         imageURL,
       } as RecipeInput,

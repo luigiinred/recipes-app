@@ -19,6 +19,7 @@ public struct Library: Sendable {
     @discardableResult
     public func add(_ result: ImportResult) throws -> Recipe {
         var recipe = result.recipe
+        recipe.tags = RecipeTags.standardized(recipe.tags + RecipeTags.matching(try recipes.list().flatMap(\.tags), for: recipe))
         recipe.stepImages = try recipe.steps.indices.map { index in
             guard result.stepImageData.indices.contains(index), let data = result.stepImageData[index] else { return nil }
             let id = UUID()

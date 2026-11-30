@@ -166,9 +166,6 @@ public enum RecipeImporter {
         guard let rawTitle = text(object["name"]), !rawTitle.isEmpty else { return nil }
         let title = RecipeStandards.importedTitle(rawTitle)
         let ingredients = strings(object["recipeIngredient"] ?? object["ingredients"])
-        let keywords = (text(object["keywords"]) ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        let categories = strings(object["recipeCategory"])
-        let tags = RecipeTags.suggest(title: title, ingredients: ingredients, sourceTerms: categories + keywords)
         return Recipe(
             title: title,
             summary: text(object["description"]) ?? "",
@@ -177,7 +174,6 @@ public enum RecipeImporter {
             cookMinutes: minutes(from: object["cookTime"]),
             ingredients: ingredients,
             steps: instructions(object["recipeInstructions"]),
-            tags: tags,
             sourceURL: sourceURL?.absoluteString,
             imageURL: imageString(object["image"])
         )
