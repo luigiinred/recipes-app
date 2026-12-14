@@ -243,6 +243,7 @@ public struct MealieSync: Sendable {
             let current = ratings[detail.string("id") ?? ""]
             if let remoteID = detail.string("id") {
                 state.recipes[mine.recipe.id.uuidString] = RecipeLink(remoteID: remoteID, slug: slug, localHash: "", remoteStamp: Self.stamp(of: detail))
+                saveState(state)
             }
             try await push(mine, to: detail, current: current, user: user, labels: labels, state: &state, tokens: &tokens)
             report.recipes.sent += 1
