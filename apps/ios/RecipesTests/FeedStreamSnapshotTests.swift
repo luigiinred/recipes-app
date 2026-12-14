@@ -18,6 +18,16 @@ final class FeedStreamSnapshotTests: XCTestCase {
         assertPageSnapshots(of: FeedPreviewPage(url: SampleData.feeds[0].url, title: "Simply Recipes", seed: SampleData.feedEntries))
     }
 
+    func testDrinksCard() {
+        SampleData.defaults.set(true, forKey: AppSettings.Key.drinksEnabled)
+        defer { SampleData.defaults.removeObject(forKey: AppSettings.Key.drinksEnabled) }
+        assertPageSnapshots(of: FeedStreamView().environmentObject(RecipeLibrary(recipes: [])), coverage: .sheet)
+    }
+
+    func testDiscoverSettings() {
+        assertPageSnapshots(of: RecipeFeedsPage(showsTabToggle: true), coverage: .sheet)
+    }
+
     func testPostAsRecipe() {
         assertPageSnapshots(of: FeedEntryPreview(entry: SampleData.feedEntries[0]))
     }

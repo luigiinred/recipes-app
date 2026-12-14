@@ -563,6 +563,8 @@ enum RecipesRoute: Hashable {
     case plan
     case groceries
     case homeSettings
+    case drinks
+    case drink(String)
 }
 
 private struct OpenRecipesRouteKey: EnvironmentKey {

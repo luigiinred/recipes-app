@@ -138,7 +138,7 @@ enum QuickChip: Hashable {
 
 /// A block on the Home page; Settings → Home orders them and hides any.
 enum HomeSection: String, CaseIterable, Identifiable {
-    case today, upNext, favorites, tags, discover, feeds, recipes
+    case today, upNext, favorites, tags, discover, feeds, drinks, recipes
 
     var id: Self { self }
 
@@ -150,6 +150,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .tags: "Tags"
         case .discover: "Discover"
         case .feeds: "Feeds"
+        case .drinks: "Drinks"
         case .recipes: "Recipes"
         }
     }
@@ -162,6 +163,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .tags: "tag"
         case .discover: "binoculars"
         case .feeds: "dot.radiowaves.up.forward"
+        case .drinks: "wineglass"
         case .recipes: "book.closed"
         }
     }
@@ -174,6 +176,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .tags: "Your top-level tags as photo tiles."
         case .discover: "Mealie servers shared with you."
         case .feeds: "The newest posts from recipe sites you follow."
+        case .drinks: "Your favorite drinks. Powered by TheCocktailDB."
         case .recipes: "Your first five recipes, with View All."
         }
     }
@@ -283,6 +286,7 @@ struct RecipesHomeView: View {
     @AppStorage(AppSettings.Key.homeSections) private var homeSectionsRaw = ""
     @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenHomeSectionsRaw = ""
     @AppStorage(AppSettings.Key.homeTipDismissed) private var homeTipDismissed = false
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
     @AppStorage(AppSettings.Key.tabOrder) private var hiddenTabsRaw = ""
     @State private var online = OnlineRecipeSearch()
@@ -402,7 +406,7 @@ struct RecipesHomeView: View {
         case .today: todayPicks
         case .upNext: upNextPicks
         case .favorites: favoritePicks
-        case .tags, .discover, .feeds, .recipes: []
+        case .tags, .discover, .feeds, .drinks, .recipes: []
         }
     }
 
@@ -540,6 +544,13 @@ struct RecipesHomeView: View {
                     .listRowSeparator(.hidden)
                     .themedRow()
             }
+        case .drinks:
+            if showsDrinks {
+                drinksRow
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: Self.sectionGap, trailing: 0))
+                    .listRowSeparator(.hidden)
+                    .themedRow()
+            }
         case .recipes:
             if let empty = emptyCard(section) {
                 empty
@@ -621,6 +632,8 @@ struct RecipesHomeView: View {
             if !discover.sources.isEmpty { discoverSection.padding(.horizontal, margin) }
         case .feeds:
             if showsFeedShelf { feedsRow } else if let empty = emptyCard(section) { empty.padding(.horizontal, margin) }
+        case .drinks:
+            if showsDrinks { drinksRow }
         case .recipes:
             if let empty = emptyCard(section) { empty.padding(.horizontal, margin) } else {
             if isHome { recipesHeader(count: total).padding(.horizontal, margin) }
@@ -804,6 +817,17 @@ struct RecipesHomeView: View {
     }
 
     private var showsFeedShelf: Bool { isHome && !library.feeds.isEmpty }
+
+    private var showsDrinks: Bool { isHome && drinksEnabled && !library.favoriteDrinks.isEmpty }
+
+    private var drinksRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HomeSectionHeader(title: HomeSection.drinks.title,
+                              accessory: .init(title: "View All", accessibilityLabel: "View All Drinks") { openRoute(.drinks) })
+                .padding(.horizontal, margin)
+            HomeDrinksShelf(margin: margin, cardWidth: isRegular ? 300 : 260)
+        }
+    }
 
     private var feedsRow: some View {
         VStack(alignment: .leading, spacing: 12) {

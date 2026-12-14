@@ -278,7 +278,9 @@ struct HomeSettingsPage: View {
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
     @AppStorage(AppSettings.Key.homeTipDismissed) private var homeTipDismissed = false
 
-    private var listed: [HomeSection] { HomeSection.order(orderRaw) }
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
+
+    private var listed: [HomeSection] { HomeSection.order(orderRaw).filter { drinksEnabled || $0 != .drinks } }
 
     var body: some View {
         let hidden = HomeSection.hidden(hiddenRaw, order: orderRaw)
