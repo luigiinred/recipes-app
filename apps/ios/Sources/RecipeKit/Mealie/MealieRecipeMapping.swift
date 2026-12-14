@@ -72,6 +72,14 @@ enum MealieRecipeMapping {
 
     static func appID(in remote: MealieObject) -> UUID? { extras(in: remote)?.id }
 
+    /// Mealie's default content for a recipe created by name and never filled in.
+    static func isUntouchedPlaceholder(_ remote: MealieObject) -> Bool {
+        guard appID(in: remote) == nil, remote.string("orgURL")?.nonEmpty == nil else { return false }
+        let ingredients = remote.objects("recipeIngredient").map(ingredientText)
+        let steps = remote.objects("recipeInstructions").compactMap { $0.string("text") }
+        return ingredients == ["1 Cup Flour"] && steps.count == 1 && steps[0].hasPrefix("Recipe steps as well as other fields")
+    }
+
     static func ingredientText(_ ingredient: MealieObject) -> String {
         for key in ["display", "note", "originalText"] {
             if let text = ingredient.string(key)?.trimmed.nonEmpty { return text }

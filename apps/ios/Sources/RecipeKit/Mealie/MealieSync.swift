@@ -183,6 +183,13 @@ public struct MealieSync: Sendable {
                     report.recipes.conflicts += 1
                     steps.append(mine.recipe.updatedAt > remote.updatedAt ? .push(mine, remote: remote) : .pull(remote, localID: id, detail: detail, expectedHash: mine.hash))
                 }
+            } else if MealieRecipeMapping.isUntouchedPlaceholder(detail) {
+                let name = detail.string("name")?.lowercased()
+                if let match = unlinkedLocal.first(where: { $0.value.recipe.title.lowercased() == name }) {
+                    unlinkedLocal[match.key] = nil
+                    state.recipes[match.key.uuidString] = RecipeLink(remoteID: remote.id, slug: remote.slug, localHash: "", remoteStamp: remote.updatedAt.timeIntervalSince1970)
+                    steps.append(.push(match.value, remote: remote))
+                }
             } else {
                 let id = [MealieRecipeMapping.appID(in: detail), UUID(uuidString: remote.id)].compactMap { $0 }.first { !claimed.contains($0) } ?? UUID()
                 claimed.insert(id)
@@ -234,6 +241,9 @@ public struct MealieSync: Sendable {
             let slug = try await api.createRecipe(name: mine.recipe.title)
             let detail = try await api.recipe(slug: slug)
             let current = ratings[detail.string("id") ?? ""]
+            if let remoteID = detail.string("id") {
+                state.recipes[mine.recipe.id.uuidString] = RecipeLink(remoteID: remoteID, slug: slug, localHash: "", remoteStamp: Self.stamp(of: detail))
+            }
             try await push(mine, to: detail, current: current, user: user, labels: labels, state: &state, tokens: &tokens)
             report.recipes.sent += 1
         case .push(let mine, let remote):
