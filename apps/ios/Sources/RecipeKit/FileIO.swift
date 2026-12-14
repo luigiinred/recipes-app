@@ -22,11 +22,13 @@ enum FileIO {
     }
 
     static func remove(_ url: URL) throws {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let placeholder = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
+        let isLocal = FileManager.default.fileExists(atPath: url.path)
+        guard isLocal || FileManager.default.fileExists(atPath: placeholder.path) else { return }
         var coordinationError: NSError?
         var result: Result<Void, Error> = .success(())
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError, byAccessor: { (url: URL) in
-            result = Result { try FileManager.default.removeItem(at: url) }
+            result = Result { try FileManager.default.removeItem(at: isLocal ? url : placeholder) }
         })
         if let coordinationError { throw coordinationError }
         try result.get()
@@ -44,6 +46,13 @@ enum FileIO {
         let real = String(name.dropFirst().dropLast(".icloud".count))
         try? FileManager.default.startDownloadingUbiquitousItem(at: directory.appendingPathComponent(real))
         return true
+    }
+
+    /// The UUID a document or image file is named after, placeholder or not.
+    static func documentID(of url: URL) -> UUID? {
+        var name = url.lastPathComponent
+        if isPlaceholder(url) { name = String(name.dropFirst().dropLast(".icloud".count)) }
+        return UUID(uuidString: (name as NSString).deletingPathExtension)
     }
 
     /// A Mac keeps an undownloaded iCloud file under its own name, and reading it waits for the download.
