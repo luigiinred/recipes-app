@@ -230,6 +230,37 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual(retry.recipes.sent, 1)
     }
 
+    func testRetryAfterAFailedCreateFillsTheSameMealieRecipe() async throws {
+        try save(Recipe(title: "Pasta", ingredients: ["1 lb pasta"], steps: ["Boil."]))
+        mealie.failRecipeUpdates = true
+        _ = try await makeSync().sync()
+        mealie.failRecipeUpdates = false
+        for _ in 0..<3 { _ = try await makeSync().sync() }
+        XCTAssertEqual(mealie.recipeNames, ["Pasta"])
+        XCTAssertEqual(try recipes().map(\.title), ["Pasta"])
+        let remote = try XCTUnwrap(mealie.remote(named: "Pasta"))
+        XCTAssertEqual((remote["recipeIngredient"] as? [MealieObject])?.compactMap { $0.string("note") }, ["1 lb pasta"])
+        XCTAssertEqual(try recipes().first?.ingredients, ["1 lb pasta"])
+    }
+
+    func testLosingStateAfterAFailedCreateDoesNotCopyThePlaceholderBack() async throws {
+        try save(Recipe(title: "Pasta", ingredients: ["1 lb pasta"], steps: ["Boil."]))
+        mealie.failRecipeUpdates = true
+        _ = try await makeSync().sync()
+        mealie.failRecipeUpdates = false
+        try FileManager.default.removeItem(at: state)
+        for _ in 0..<3 { _ = try await makeSync().sync() }
+        XCTAssertEqual(mealie.recipeNames, ["Pasta"])
+        XCTAssertEqual(try recipes().map(\.title), ["Pasta"])
+        XCTAssertEqual(try recipes().first?.ingredients, ["1 lb pasta"])
+    }
+
+    func testAPlaceholderWithNoMatchingRecipeIsNotCopiedIntoTheLibrary() async throws {
+        mealie.add(name: "Orphan", ingredients: ["1 Cup Flour"], steps: ["Recipe steps as well as other fields"])
+        _ = try await makeSync().sync()
+        XCTAssertEqual(try recipes().count, 0)
+    }
+
     func testPlanSyncsWithRecipesAndIdeas() async throws {
         let recipe = try save(Recipe(title: "Pasta"))
         try library.mealPlan.save(MealPlanEntry(recipeID: recipe.id, title: "Pasta", day: "2026-10-25", meal: .lunch))
