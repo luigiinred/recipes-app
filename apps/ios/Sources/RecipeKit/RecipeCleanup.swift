@@ -201,7 +201,13 @@ extension Recipe {
     public var cleanupFingerprint: String {
         let sections = ingredientSections.map { "\($0.start):\($0.title)" }
         // The leading version makes every recipe get checked again when the cleanup learns a new kind of fix.
-        let parts = ["2", title] + ingredients + ["§"] + sections + ["§"] + steps + ["§", notes]
+        var parts: [String] = ["2", title]
+        parts += ingredients
+        parts.append("§")
+        parts += sections
+        parts.append("§")
+        parts += steps
+        parts += ["§", notes]
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
         for byte in parts.joined(separator: "\u{1F}").utf8 {
             hash ^= UInt64(byte)
