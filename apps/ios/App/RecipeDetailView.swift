@@ -15,6 +15,9 @@ struct RecipeDetailView: View {
     var previewSave: (() -> Void)?
     var previewImage: Data?
     var previewSaveTitle = "Save Recipe"
+    var previewSaveSymbol = "plus.circle.fill"
+    var previewSavedTitle = "Added"
+    var previewSavedSymbol = "checkmark.circle.fill"
     var previewSaved = false
     /// Off when the page sits inside a frame that has its own Save.
     var previewSaveInToolbar = true
@@ -114,7 +117,7 @@ struct RecipeDetailView: View {
             if let previewSave {
                 if previewSaveInToolbar {
                     ToolbarItem {
-                        Button(previewSaved ? "Added" : previewSaveTitle, systemImage: previewSaved ? "checkmark.circle.fill" : "plus.circle.fill", action: previewSave)
+                        Button(previewSaved ? previewSavedTitle : previewSaveTitle, systemImage: previewSaved ? previewSavedSymbol : previewSaveSymbol, action: previewSave)
                             .disabled(previewSaved)
                     }
                 }

@@ -144,6 +144,7 @@ enum AppSettings {
         static let feedMarkViewed = "feedMarkViewed"
         static let feedReader = "feedOpensInReader"
         static let feedDiscoverDismissed = "feedDiscoverCardDismissed"
+        static let drinksEnabled = "drinksEnabled"
         static let readerTextSize = "readerTextSize"
         static let readerFont = "readerFont"
         static let readerTheme = "readerTheme"

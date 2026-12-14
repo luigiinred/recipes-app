@@ -347,6 +347,10 @@ struct RecipesRouteDestination: View {
             RecipesHomeView(selection: $selection, showsAllRecipes: true)
         case .feeds:
             FeedStreamView()
+        case .drinks:
+            DrinksView()
+        case .drink(let id):
+            DrinkPage(drinks: DrinksController(), id: id)
         case .feedPost(let entry):
             FeedEntryPreview(entry: entry)
         case .plan:

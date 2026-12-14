@@ -178,6 +178,7 @@ struct FeedStreamView: View {
     @AppStorage(AppSettings.Key.feedLayout) private var layout = FeedLayout.grouped
     @AppStorage(AppSettings.Key.feedShowViewed) private var showViewed = false
     @AppStorage(AppSettings.Key.feedDiscoverDismissed) private var discoverDismissed = false
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
     /// Viewed posts taken out of the list, updated only while the list is on screen so an open post's link never disappears under it.
     @State private var hidden: Set<String> = []
     @State private var isVisible = false
@@ -234,6 +235,7 @@ struct FeedStreamView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 36) {
                 if !discoverDismissed { discoverLink }
+                if drinksEnabled { drinksLink }
                 #if os(iOS)
                 MealieServersShelf()
                 #endif
@@ -257,6 +259,25 @@ struct FeedStreamView: View {
             }
             .padding(.vertical)
         }
+    }
+
+    private var drinksLink: some View {
+        NavigationLink { DrinksView() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "wineglass").appFont(.title2).foregroundStyle(accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Drinks").appFont(.headline)
+                    Text("By spirit or ingredient").appFont(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal)
     }
 
     private var discoverLink: some View {
@@ -868,6 +889,7 @@ struct RecipeFeedsPage: View {
         List {
             if showsTabToggle {
                 TabVisibilitySection(tab: .feeds)
+                DrinksSettingsSection()
                 ReadingFeedsSection()
                 OfflineFeedsSection()
             }
@@ -918,6 +940,24 @@ struct RecipeFeedsPage: View {
                 Spacer()
                 FollowFeedButton(url: popular.url, title: popular.name)
             }
+        }
+    }
+}
+
+/// Turns on the Drinks card in Discover.
+private struct DrinksSettingsSection: View {
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: $drinksEnabled) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Drinks", systemImage: "wineglass")
+                    Text("Powered by TheCocktailDB").appFont(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } footer: {
+            Text("Adds a Drinks card to Discover for browsing cocktails by spirit or ingredient and adding them to your recipes.")
         }
     }
 }
