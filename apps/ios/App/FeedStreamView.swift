@@ -186,7 +186,6 @@ struct FeedStreamView: View {
     var body: some View {
         content
             .themedCanvas()
-            .discoverSearch()
             .navigationTitle("Discover")
             #if os(iOS)
             .navigationSubtitle(subtitle)

@@ -73,7 +73,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
             tab("Settings")
         case "roundtrip":
             tab("Settings")
-            tab("Home")
+            tab("Kitchen")
         case "search":
             app.searchFields.firstMatch.tap()
         case "import":

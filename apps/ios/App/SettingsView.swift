@@ -163,7 +163,7 @@ struct FeaturesSettingsPage: View {
                     }
                 }
             } footer: {
-                Text("Browse cocktails by spirit or ingredient in Discover, see matching drinks when you search, and keep your favorites on Home.")
+                Text("Browse cocktails by spirit or ingredient in Discover, see matching drinks when you search, and keep your favorites in the Kitchen.")
             }
         }
         .formStyle(.grouped)
@@ -295,7 +295,7 @@ private struct RecipesSettingsPage: View {
 #if os(iOS)
 /// Which sections the Home page shows, in order.
 struct HomeSettingsPage: View {
-    var title = "Home"
+    var title = "Kitchen"
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(AppSettings.Key.homeSections) private var orderRaw = ""
     @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenRaw = ""
@@ -342,11 +342,11 @@ struct HomeSettingsPage: View {
                     orderRaw = HomeSection.raw(order + HomeSection.order(orderRaw).filter { !order.contains($0) })
                 }
             } header: {
-                Text("On Home")
+                Text("In the Kitchen")
             } footer: {
                 Text(showsPages
-                     ? "Everything on Home, top to bottom. Drag to reorder, and switch off what you don't want. Tiles next to each other share a row."
-                     : "Drag to reorder. Turned-off sections don't show on Home.")
+                     ? "Everything in the Kitchen, top to bottom. Drag to reorder, and switch off what you don't want. Tiles next to each other share a row."
+                     : "Drag to reorder. Turned-off sections don't show in the Kitchen.")
             }
             Section {
                 Button("Reset to Default") {
@@ -1121,7 +1121,7 @@ struct TabVisibilitySection: View {
                 get: { !AppSettings.hiddenTabs(hiddenRaw).contains(tab) },
                 set: { hiddenRaw = AppSettings.showing(tab, $0, hidden: hiddenRaw) }
             )) {
-                Label(sizeClass == .regular ? "Show \(tab.title) Tab" : "Show \(tab.title) on Home", systemImage: tab.symbol)
+                Label(sizeClass == .regular ? "Show \(tab.title) Tab" : "Show \(tab.title) in the Kitchen", systemImage: tab.symbol)
             }
         } footer: {
             Text("Hiding a page keeps everything in it. Turn it back on any time.")
@@ -1176,12 +1176,12 @@ struct TabsSettingsPage: View {
             } header: {
                 Text("In the Sidebar")
             } footer: {
-                Text("Drag to reorder. Keep Home, Recipes, or both. Settings is always in the sidebar.")
+                Text("Drag to reorder. Keep Kitchen, Recipes, or both. Settings is always in the sidebar.")
             }
             Section {
                 NavigationLink { HomeSettingsPage() } label: { Label("Home Sections", systemImage: "house") }
             } footer: {
-                Text("What Home shows, and in what order.")
+                Text("What the Kitchen shows, and in what order.")
             }
             if !others.isEmpty {
                 Section("More Pages") {
