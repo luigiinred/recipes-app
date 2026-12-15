@@ -21,7 +21,10 @@ targets:
   Recipes:
     type: application
     supportedDestinations: [iOS, macOS]
-    sources: [App]
+    sources:
+      - App
+      - path: DrinksData
+        type: folder
     dependencies:
       - package: RecipeKit
         product: RecipeKit

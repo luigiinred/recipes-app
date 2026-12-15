@@ -3,12 +3,16 @@ import RecipeKit
 import SwiftUI
 
 extension CocktailDB {
-    /// Debug builds read the saved copy next to the sources when it's there; every other build asks TheCocktailDB.
+    /// Reads the copy bundled in the app; debug builds prefer the one in `.local`.
     static var forApp: CocktailDB {
         #if DEBUG
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".local/cocktaildb.json")
         if let saved = CocktailDB.saved(at: file) { return saved }
         #endif
+        if let folder = Bundle.main.url(forResource: "DrinksData", withExtension: nil),
+           let bundled = CocktailDB.saved(at: folder.appendingPathComponent("cocktaildb.json"), photos: folder.appendingPathComponent("photos")) {
+            return bundled
+        }
         return .live
     }
 }
