@@ -280,7 +280,7 @@ struct HomeSettingsPage: View {
 
     @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
 
-    private var listed: [HomeSection] { HomeSection.order(orderRaw).filter { drinksEnabled || $0 != .drinks } }
+    private var listed: [HomeSection] { HomeSection.order(orderRaw) }
 
     var body: some View {
         let hidden = HomeSection.hidden(hiddenRaw, order: orderRaw)
@@ -294,7 +294,8 @@ struct HomeSettingsPage: View {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(section.title)
-                                Text(section.detail).appFont(.caption).foregroundStyle(.secondary)
+                                Text(section == .drinks && !drinksEnabled ? "Turn on Drinks in Discover settings to see it here." : section.detail)
+                                    .appFont(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: section.symbol)
