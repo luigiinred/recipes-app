@@ -316,6 +316,8 @@ struct RecipesHomeView: View {
     var isTabRoot = false
     /// Home Screen mode: a link to every other page, in place of the tab bar.
     var showsPages = false
+    /// The search lives in the bottom bar, so Add sits beside it at the bottom left.
+    var addsBesideSearch = false
     var onScroll: (() -> Void)?
 
     private var filter: HomeFilter {
@@ -416,7 +418,7 @@ struct RecipesHomeView: View {
 
     private var title: String {
         guard filter.scope == .all else { return filter.scope.title }
-        if isHome { return "Home" }
+        if isHome { return "Kitchen" }
         return showsAllRecipes ? "Recipes" : "My Recipes"
     }
 
@@ -431,24 +433,17 @@ struct RecipesHomeView: View {
             }
         }
         .themedCanvas()
-        .navigationTitle(titleInBar ? title : "")
+        .navigationTitle(titleInBar && !isHome ? title : "")
         .navigationSubtitle(titleInBar && !isHome ? Self.countText(items.count) : "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .recipeActions(selection: $selection, addsAtTrailing: isHome)
+        .recipeActions(selection: $selection, addsAtTrailing: isHome, addsBesideSearch: addsBesideSearch)
         .task(id: onlineQuery) { await searchOnline() }
         .task(id: drinksEnabled ? onlineQuery : "") { await searchDrinks() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         .toolbar {
-            #if os(iOS)
-            if isTabRoot, query.isEmpty, !isRegular, showsPages || !AppSettings.tabs(hiddenTabsRaw).contains(.settings) {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
-                }
-            }
-            #endif
             if !library.recipes.isEmpty, !isHome {
                 ToolbarItem(placement: .primaryAction) { sortMenu }
             }
@@ -668,8 +663,8 @@ struct RecipesHomeView: View {
     }
 
     private var customizeTip: some View {
-        InlineAlert(symbol: "house", title: "Make Home yours", message: "Reorder sections or turn off the ones you don't use.",
-                    linkTitle: "Customize Home", action: {
+        InlineAlert(symbol: "house", title: "Make the Kitchen yours", message: "Reorder sections or turn off the ones you don't use.",
+                    linkTitle: "Customize the Kitchen", action: {
                         homeTipDismissed = true
                         openRoute(.homeSettings)
                     }, onDismiss: { homeTipDismissed = true })
@@ -979,6 +974,12 @@ struct RecipesHomeView: View {
         .accessibilityValue(sort.title)
     }
 
+    #if os(iOS)
+    private var showsSettingsButton: Bool {
+        isTabRoot && query.isEmpty && !isRegular && (showsPages || !AppSettings.tabs(hiddenTabsRaw).contains(.settings))
+    }
+    #endif
+
     static func countText(_ count: Int) -> String { count == 1 ? "1 recipe" : "\(count) recipes" }
 
     /// The page title sits here; once it scrolls under the bar, the bar shows it instead.
@@ -993,6 +994,16 @@ struct RecipesHomeView: View {
                 if !isHome { countLabel(count) }
             }
             Spacer(minLength: 0)
+            #if os(iOS)
+            if showsSettingsButton {
+                Button { showingSettings = true } label: {
+                    Image(systemName: "gearshape").font(.title3).frame(width: 36, height: 36)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Settings")
+            }
+            #endif
         }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).midY < 0 } action: { hidden in
             withAnimation(.easeInOut(duration: 0.2)) { titleInBar = hidden }
@@ -1538,7 +1549,7 @@ struct HomePages: View {
         let queued = library.upNext.count
         return switch page {
         case .recipes: "\(library.recipes.count) \(library.recipes.count == 1 ? "recipe" : "recipes")"
-        case .feeds: "Feeds and search"
+        case .feeds: "Feeds and servers"
         case .plan: queued == 0 ? "Your week of meals" : "Your week, \(queued) up next"
         case .groceries: "Your shopping list"
         case .home, .settings: ""

@@ -16,7 +16,7 @@ final class TabAddUITests: XCTestCase {
         app.launchEnvironment["RECIPES_DIR"] = library.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Home"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Kitchen"].firstMatch.waitForExistence(timeout: 15))
     }
 
     override func tearDown() {

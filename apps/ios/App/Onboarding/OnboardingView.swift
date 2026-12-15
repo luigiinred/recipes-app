@@ -41,7 +41,7 @@ struct OnboardingView: View {
                     .foregroundStyle(Theme.accent)
                     .opacity(step == .look ? 0 : 1)
                     .disabled(step == .look)
-                    .accessibilityHint("Finishes setup and opens Home.")
+                    .accessibilityHint("Finishes setup and opens the Kitchen.")
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
