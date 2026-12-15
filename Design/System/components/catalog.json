@@ -1,0 +1,174 @@
+{
+  "components" : [
+    {
+      "group" : "Cards",
+      "id" : "card-hero",
+      "note" : "PhotoCard, 4:3, corner 24.",
+      "source" : "RecipesHomeView.swift · HeroCard",
+      "title" : "Hero card (Today, Up Next, Favorites)",
+      "width" : 370
+    },
+    {
+      "group" : "Cards",
+      "id" : "card-recipe",
+      "note" : "PhotoCard, 4:3, corner 24.",
+      "source" : "RecipeListView.swift · RecipeCard",
+      "title" : "Recipe card (grids)",
+      "width" : 260
+    },
+    {
+      "group" : "Cards",
+      "id" : "card-drink-shelf",
+      "note" : "Home and Drinks shelves use 260; the Drinks page uses 280.",
+      "source" : "DrinksView.swift · DrinkCard",
+      "title" : "Drink card in a shelf",
+      "width" : 260
+    },
+    {
+      "group" : "Cards",
+      "id" : "card-drink-grid",
+      "note" : "",
+      "source" : "DrinksView.swift · DrinkCard(aspectRatio: 1.2)",
+      "title" : "Drink card in a grid",
+      "width" : 179
+    },
+    {
+      "group" : "Cards",
+      "id" : "card-feed",
+      "note" : "FeedShelf is 260 wide (300 on iPad); FeedRow uses 240.",
+      "source" : "FeedStreamView.swift · FeedCard",
+      "title" : "Feed post card",
+      "width" : 260
+    },
+    {
+      "group" : "Tiles",
+      "id" : "tile-page",
+      "note" : "Two columns, 12 apart, corner 18, padding 14.",
+      "source" : "RecipesHomeView.swift · HomePages",
+      "title" : "Home page tile",
+      "width" : 370
+    },
+    {
+      "group" : "Tiles",
+      "id" : "tile-tag",
+      "note" : "Minimum 84 wide, 16 apart.",
+      "source" : "RecipesHomeView.swift · TagTile",
+      "title" : "Tag tile",
+      "width" : 84
+    },
+    {
+      "group" : "Tiles",
+      "id" : "tile-folder",
+      "note" : "Corner 16, padding 16.",
+      "source" : "RecipeListView.swift · FolderTile",
+      "title" : "Folder tile",
+      "width" : 370
+    },
+    {
+      "group" : "Tiles",
+      "id" : "tile-mealie",
+      "note" : "",
+      "source" : "DiscoverView.swift · MealieServerTile",
+      "title" : "Mealie server tile",
+      "width" : 260
+    },
+    {
+      "group" : "Rows",
+      "id" : "row-recipe",
+      "note" : "ThumbnailRow: 64 thumbnail, 14 gap, 8 vertical padding.",
+      "source" : "RecipeListView.swift · RecipeRow",
+      "title" : "Recipe row",
+      "width" : 370
+    },
+    {
+      "group" : "Rows",
+      "id" : "row-feed",
+      "note" : "",
+      "source" : "FeedStreamView.swift · FeedEntryRow",
+      "title" : "Feed post row",
+      "width" : 370
+    },
+    {
+      "group" : "Rows",
+      "id" : "row-server",
+      "note" : "",
+      "source" : "MealieSettingsPage.swift · MealieServerRow",
+      "title" : "Mealie server row",
+      "width" : 370
+    },
+    {
+      "group" : "Chips",
+      "id" : "chip-tag",
+      "note" : "12 × 6 padding, capsule.",
+      "source" : "TagEditor.swift · TagChip",
+      "title" : "Tag chip",
+      "width" : 140
+    },
+    {
+      "group" : "Chips",
+      "id" : "chip-filter",
+      "note" : "",
+      "source" : "DrinksView.swift · DrinkChip",
+      "title" : "Filter chip, off",
+      "width" : 140
+    },
+    {
+      "group" : "Chips",
+      "id" : "chip-filter-on",
+      "note" : "",
+      "source" : "DrinksView.swift · DrinkChip(selected:)",
+      "title" : "Filter chip, on",
+      "width" : 140
+    },
+    {
+      "group" : "Headers",
+      "id" : "header-section",
+      "note" : "",
+      "source" : "SectionHeader.swift · SectionHeader",
+      "title" : "Section header (the one standard heading)",
+      "width" : 370
+    },
+    {
+      "group" : "Loading",
+      "id" : "loading-rows",
+      "note" : "",
+      "source" : "Shimmer.swift · RecipeRowsSkeleton",
+      "title" : "Recipe rows skeleton",
+      "width" : 370
+    },
+    {
+      "group" : "Loading",
+      "id" : "loading-drinks",
+      "note" : "",
+      "source" : "DrinksView.swift · DrinkCardGridSkeleton",
+      "title" : "Drink grid skeleton",
+      "width" : 370
+    }
+  ],
+  "themes" : [
+    {
+      "id" : "classic",
+      "title" : "Coconut"
+    },
+    {
+      "id" : "paper",
+      "title" : "Oat"
+    },
+    {
+      "id" : "tomato",
+      "title" : "Tomato"
+    },
+    {
+      "id" : "pear",
+      "title" : "Pear"
+    },
+    {
+      "id" : "blueberry",
+      "title" : "Blueberry"
+    },
+    {
+      "id" : "plum",
+      "title" : "Plum"
+    }
+  ]
+}

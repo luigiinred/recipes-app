@@ -19,6 +19,13 @@ struct SettingsSnapshotTests {
     func home() {
         assertPageSnapshots(of: HomeSettingsPage(), coverage: .sheet)
     }
+
+    #if os(iOS)
+    @Test("layout lists everything on Home")
+    func layout() {
+        assertPageSnapshots(of: TabsSettingsPage(), coverage: .sheet)
+    }
+    #endif
     #endif
 
     @Test("features")

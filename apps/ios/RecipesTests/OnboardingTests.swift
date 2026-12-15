@@ -31,11 +31,27 @@ struct OnboardingTests {
     #if os(iOS)
     @Test("showing and hiding a Home section keeps the others as they were")
     func homeSections() {
+        UserDefaults.standard.removeObject(forKey: AppSettings.Key.tabOrder)
         var (order, hidden) = HomeSection.showing(.tags, false, order: "", hidden: "")
-        #expect(HomeSection.hidden(hidden, order: order) == [.tags, .discover])
+        #expect(HomeSection.hidden(hidden, order: order) == [.recipesPage, .tags, .discover])
         (order, hidden) = HomeSection.showing(.discover, true, order: order, hidden: hidden)
-        #expect(HomeSection.hidden(hidden, order: order) == [.tags])
+        #expect(HomeSection.hidden(hidden, order: order) == [.recipesPage, .tags])
         #expect(HomeSection.order(order) == HomeSection.allCases)
+    }
+
+    @Test("an older Home order gets the page tiles first, in the old tab order and visibility")
+    func homePagesCarryOver() {
+        let tabs: [TabItem] = [.home, .groceries, .feeds]
+        let order = HomeSection.order("favorites,tags", tabs: tabs)
+        #expect(Array(order.prefix(5)) == [.groceriesPage, .discoverPage, .planPage, .recipesPage, .drinksPage])
+        let hidden = HomeSection.hidden("", order: "favorites,tags", tabs: tabs)
+        #expect(hidden.contains(.planPage) && hidden.contains(.recipesPage) && !hidden.contains(.groceriesPage))
+    }
+
+    @Test("tiles next to each other share a grid")
+    func homeBlocks() {
+        let blocks = HomeSection.blocks([.planPage, .groceriesPage, .favorites, .drinksPage])
+        #expect(blocks.map(\.id) == ["page.plan+page.groceries", "favorites", "page.drinks"])
     }
     #endif
 
