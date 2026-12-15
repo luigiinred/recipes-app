@@ -100,6 +100,8 @@ final class DrinksController: ObservableObject {
 
     func cached(_ id: String) -> Cocktail? { details[id] }
 
+    func matching(_ text: String) async -> [CocktailSummary] { (try? await db.drinks(matching: text)) ?? [] }
+
     func cocktail(_ id: String) async throws -> Cocktail? {
         if let cached = details[id] { return cached }
         let found = try await db.lookup(id)
@@ -475,6 +477,34 @@ struct DrinkCard: View {
             .accessibilityLabel(favorite ? "Remove Favorite" : "Favorite")
         }
         .recipeZoomSource(drink.zoomID, in: place, cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
+    }
+}
+
+/// Drinks whose name or ingredients match a library search, as their own shelf.
+struct DrinkSearchShelf: View {
+    let query: String
+    var margin: CGFloat = 16
+    @StateObject private var drinks = DrinksController()
+    @State private var found: [CocktailSummary] = []
+
+    var body: some View {
+        Group {
+            if !found.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Drinks").appFont(.title2, weight: .bold).accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, margin)
+                    Text("With “\(query)” in the name or ingredients").appFont(.subheadline).foregroundStyle(.secondary)
+                        .padding(.horizontal, margin)
+                    DrinkCardShelf(drinks: Array(found.prefix(20)), margin: margin, cardWidth: 240, place: "drinkSearch", controller: drinks)
+                }
+            }
+        }
+        .task(id: query) {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let matches = await drinks.matching(query)
+            if !Task.isCancelled { withAnimation(.snappy) { found = matches } }
+        }
     }
 }
 

@@ -587,6 +587,12 @@ struct RecipesHomeView: View {
                         .contextMenu { recipeMenu(recipe) }
                     }
                 }
+                if drinksEnabled, !onlineQuery.isEmpty {
+                    DrinkSearchShelf(query: onlineQuery, margin: margin)
+                        .listRowInsets(EdgeInsets(top: 16, leading: 0, bottom: 8, trailing: 0))
+                        .listRowSeparator(.hidden)
+                        .themedRow()
+                }
                 if items.isEmpty, showsNoMatches { noMatches.listRowSeparator(.hidden).themedRow() }
                 if !query.isEmpty, !discover.sources.isEmpty {
                     DiscoverSearchMatches(query: query)
@@ -646,6 +652,7 @@ struct RecipesHomeView: View {
                 }
             }
             .padding(.horizontal, margin)
+            if drinksEnabled, !onlineQuery.isEmpty { DrinkSearchShelf(query: onlineQuery, margin: margin) }
             if items.isEmpty, showsNoMatches { noMatches }
             if !query.isEmpty, !discover.sources.isEmpty { DiscoverSearchMatches(query: query).padding(.horizontal, margin) }
             if !onlineQuery.isEmpty { onlineGrid }
