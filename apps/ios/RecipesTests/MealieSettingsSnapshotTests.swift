@@ -25,8 +25,22 @@ struct MealieSettingsSnapshotTests {
 
     @Test("connected")
     func connected() {
-        let mealie = MealieSyncController(previewing: .synced(Date(), problems: []), address: "https://mealie.example.com", username: "timmy", report: Self.report)
+        let mealie = MealieSyncController(previewing: .synced(Date().addingTimeInterval(-3600), problems: []), address: "https://mealie.example.com", username: "timmy", report: Self.report)
+        assertPageSnapshots(of: MealieServerPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+    }
+
+    @Test("servers")
+    func servers() {
+        let mealie = MealieSyncController(previewing: .synced(Date().addingTimeInterval(-3600), problems: []), address: "https://mealie.example.com", username: "timmy")
         assertPageSnapshots(of: MealieSettingsPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+    }
+
+    @Test("add server")
+    func addServer() {
+        assertPageSnapshots(
+            of: AddMealieServerSheet().environmentObject(MealieSyncController(previewing: .disconnected)),
+            inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet
+        )
     }
 
     @Test("sync stopped before deleting most recipes")
@@ -35,6 +49,6 @@ struct MealieSettingsSnapshotTests {
             previewing: .failed("This would delete 40 items, which looks like a mistake. Nothing was changed.", canForce: true),
             address: "http://192.168.1.20:9925", username: "timmy"
         )
-        assertPageSnapshots(of: MealieSettingsPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+        assertPageSnapshots(of: MealieServerPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
     }
 }
