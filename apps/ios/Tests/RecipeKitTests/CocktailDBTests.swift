@@ -99,5 +99,19 @@ final class CocktailDBTests: XCTestCase {
         let random = try await saved.random()
         XCTAssertNotNil(random)
         XCTAssertNil(CocktailDB.saved(at: file.appendingPathExtension("missing")))
+        let anyRum = try await saved.drinks(matching: "rum")
+        XCTAssertEqual(anyRum.map(\.name), ["Daiquiri", "Mojito"])
+        let mint = try await saved.drinks(matching: "MINT")
+        XCTAssertEqual(mint.map(\.name), ["Mojito"])
+        let blank = try await saved.drinks(matching: "  ")
+        XCTAssertEqual(blank.count, 0)
+    }
+
+    func testMatchingIncludesIngredientMatches() async throws {
+        let found = try await db([
+            "search.php": #"{"drinks":null}"#,
+            "filter.php": #"{"drinks":[{"idDrink":"7","strDrink":"Gimlet"}]}"#,
+        ]).drinks(matching: "gin")
+        XCTAssertEqual(found.map(\.name), ["Gimlet"])
     }
 }

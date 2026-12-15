@@ -1,3 +1,4 @@
+import RecipeKit
 import SwiftUI
 import Testing
 @testable import Recipes
@@ -5,6 +6,15 @@ import Testing
 @Suite("Mealie settings", .serialized)
 @MainActor
 struct MealieSettingsSnapshotTests {
+    private static var report: MealieSync.Report {
+        var report = MealieSync.Report()
+        report.serverRecipes = 142
+        report.recipes.received = 3
+        report.recipes.sent = 1
+        report.photos.received = 2
+        return report
+    }
+
     @Test("not connected")
     func disconnected() {
         assertPageSnapshots(
@@ -15,8 +25,22 @@ struct MealieSettingsSnapshotTests {
 
     @Test("connected")
     func connected() {
-        let mealie = MealieSyncController(previewing: .idle, address: "https://mealie.example.com", username: "timmy")
+        let mealie = MealieSyncController(previewing: .synced(Date().addingTimeInterval(-3600), problems: []), address: "https://mealie.example.com", username: "timmy", report: Self.report)
+        assertPageSnapshots(of: MealieServerPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+    }
+
+    @Test("servers")
+    func servers() {
+        let mealie = MealieSyncController(previewing: .synced(Date().addingTimeInterval(-3600), problems: []), address: "https://mealie.example.com", username: "timmy")
         assertPageSnapshots(of: MealieSettingsPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+    }
+
+    @Test("add server")
+    func addServer() {
+        assertPageSnapshots(
+            of: AddMealieServerSheet().environmentObject(MealieSyncController(previewing: .disconnected)),
+            inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet
+        )
     }
 
     @Test("sync stopped before deleting most recipes")
@@ -25,6 +49,6 @@ struct MealieSettingsSnapshotTests {
             previewing: .failed("This would delete 40 items, which looks like a mistake. Nothing was changed.", canForce: true),
             address: "http://192.168.1.20:9925", username: "timmy"
         )
-        assertPageSnapshots(of: MealieSettingsPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+        assertPageSnapshots(of: MealieServerPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
     }
 }

@@ -100,6 +100,8 @@ final class DrinksController: ObservableObject {
 
     func cached(_ id: String) -> Cocktail? { details[id] }
 
+    func matching(_ text: String) async -> [CocktailSummary] { (try? await db.drinks(matching: text)) ?? [] }
+
     func cocktail(_ id: String) async throws -> Cocktail? {
         if let cached = details[id] { return cached }
         let found = try await db.lookup(id)
@@ -433,10 +435,11 @@ struct DrinkCard: View {
     var aspectRatio: CGFloat = 1
     var place = "drinkCard"
     var controller: DrinksController?
+    @State private var pendingFavorite: Bool?
 
     var body: some View {
         let saved = library.savedDrink(drink.id)
-        let favorite = saved?.isFavorite == true
+        let favorite = pendingFavorite ?? (saved?.isFavorite == true)
         PhotoCard(title: drink.name, aspectRatio: aspectRatio) {
             Color.secondary.opacity(0.12).overlay {
                 if let saved, library.hasImage(saved.id) {
@@ -452,19 +455,55 @@ struct DrinkCard: View {
         }
         .overlay(alignment: .topTrailing) {
             Button {
-                Task { await library.toggleFavoriteDrink(drink, using: controller ?? DrinksController()) }
+                pendingFavorite = !favorite
+                Task {
+                    await library.toggleFavoriteDrink(drink, using: controller ?? DrinksController())
+                    pendingFavorite = nil
+                }
             } label: {
                 Image(systemName: favorite ? "heart.fill" : "heart")
                     .appFont(.subheadline, weight: .semibold)
-                    .foregroundStyle(favorite ? accent : Color.primary)
+                    .foregroundStyle(favorite ? Color.white : Color.primary)
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, options: .speed(1.4), value: favorite)
                     .frame(width: 36, height: 36)
-                    .glassEffect(.regular.interactive(), in: Circle())
+                    .glassEffect(favorite ? .regular.tint(accent).interactive() : .regular.interactive(), in: Circle())
+                    .scaleEffect(favorite ? 1 : 0.94)
             }
             .buttonStyle(.plain)
+            .animation(.spring(response: 0.35, dampingFraction: 0.55), value: favorite)
+            .sensoryFeedback(.impact(weight: .medium), trigger: favorite)
             .padding(10)
             .accessibilityLabel(favorite ? "Remove Favorite" : "Favorite")
         }
         .recipeZoomSource(drink.zoomID, in: place, cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
+    }
+}
+
+/// Drinks whose name or ingredients match a library search, as rows like the rest of search.
+struct DrinkSearchShelf: View {
+    @EnvironmentObject private var library: RecipeLibrary
+    @Environment(\.appAccent) private var accent
+    let query: String
+    let drinks: [CocktailSummary]
+    let controller: DrinksController
+    var margin: CGFloat = 16
+
+    var body: some View {
+        RowShelf(title: "Drinks", subtitle: "With “\(query)” in the name or ingredients", margin: margin, items: Array(drinks.prefix(30))) { drink in
+            NavigationLink { DrinkPage(drinks: controller, id: drink.id) } label: {
+                ThumbnailRow(title: drink.name) {
+                    DrinkPhoto(local: drink.localPhotoURL, remote: drink.imageURL)
+                } subtitle: {
+                    if library.savedDrink(drink.id)?.isFavorite == true {
+                        Text("\(Image(systemName: "heart.fill")) ").foregroundStyle(accent) + Text(drink.ingredients.joined(separator: ", "))
+                    } else {
+                        Text(drink.ingredients.joined(separator: ", "))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 

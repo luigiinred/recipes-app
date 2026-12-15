@@ -173,6 +173,19 @@ public struct CocktailDB: Sendable {
         return common ?? []
     }
 
+    /// Drinks whose name or any ingredient contains the text, in name order.
+    public func drinks(matching text: String) async throws -> [CocktailSummary] {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return [] }
+        var found: [String: CocktailSummary] = [:]
+        for drink in try await search(text) { found[drink.id] = CocktailSummary(drink) }
+        // Only the saved copy answers partial ingredient names; the live API matches whole ones.
+        var byIngredient = (try? await drinks("filter.php", ["ic": text]).compactMap(Self.summary)) ?? []
+        if byIngredient.isEmpty { byIngredient = (try? await browse(.ingredient(named: text))) ?? [] }
+        for item in byIngredient where found[item.id] == nil { found[item.id] = item }
+        return found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
     private func drinks(_ path: String, _ query: [String: String]) async throws -> [[String: Any]] {
         var parts = URLComponents(string: "https://www.thecocktaildb.com/api/json/v1/\(apiKey)/\(path)")
         parts?.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
@@ -267,9 +280,15 @@ private final class SavedDrinks: @unchecked Sendable {
         case "lookup.php":
             found = drinks.filter { ($0["idDrink"] as? String) == query["i"] }
         case "filter.php":
-            let wanted = query["i"]?.lowercased() ?? ""
-            found = drinks.filter { drink in
-                (1...15).contains { (drink["strIngredient\($0)"] as? String)?.lowercased() == wanted }
+            if let part = query["ic"]?.lowercased(), !part.isEmpty {
+                found = drinks.filter { drink in
+                    (1...15).contains { (drink["strIngredient\($0)"] as? String)?.lowercased().contains(part) == true }
+                }
+            } else {
+                let wanted = query["i"]?.lowercased() ?? ""
+                found = drinks.filter { drink in
+                    (1...15).contains { (drink["strIngredient\($0)"] as? String)?.lowercased() == wanted }
+                }
             }
         case "random.php":
             found = drinks.randomElement().map { [$0] } ?? []

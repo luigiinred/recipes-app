@@ -4,7 +4,7 @@ import SwiftUI
 import UserNotifications
 
 enum SettingsPage: Hashable {
-    case layout, recipes, planner, groceries, discover, mealie, notifications, theme, intelligence, data, about
+    case layout, recipes, planner, groceries, discover, mealie, features, notifications, theme, intelligence, data, about
 }
 
 struct SettingsView: View {
@@ -86,6 +86,7 @@ struct SettingsView: View {
             NavigationLink(value: SettingsPage.mealie) { Label("Mealie", image: "MealieLogo") }
         }
         Section {
+            NavigationLink(value: SettingsPage.features) { Label("Features", systemImage: "switch.2") }
             NavigationLink(value: SettingsPage.notifications) { Label("Notifications", systemImage: "bell") }
             NavigationLink(value: SettingsPage.intelligence) { Label("Apple Intelligence", systemImage: "sparkles") }
             NavigationLink(value: SettingsPage.data) { Label("Data & Developer", systemImage: "externaldrive") }
@@ -113,7 +114,8 @@ struct SettingsView: View {
         case .planner: PlannerSettingsPage()
         case .groceries: GroceriesSettingsPage()
         case .discover: DiscoverSettingsPage()
-        case .mealie: MealieGlobalSettingsPage()
+        case .mealie: MealieSettingsPage()
+        case .features: FeaturesSettingsPage()
         case .notifications: RemindersSettingsPage()
         case .theme: AppearanceSettingsPage()
         case .intelligence: IntelligenceSettingsPage(override: intelligenceOverride)
@@ -143,19 +145,29 @@ private struct DiscoverSettingsPage: View {
     }
 }
 
-/// Syncing recipes with your own Mealie server, and browsing one a friend shares.
-private struct MealieGlobalSettingsPage: View {
+/// Optional parts of the app you can turn on.
+struct FeaturesSettingsPage: View {
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
+
     var body: some View {
         ThemedForm {
             Section {
-                NavigationLink { MealieSettingsPage() } label: { Label("Mealie Sync", image: "MealieLogo") }
-                NavigationLink { MealieSharingPage() } label: { Label("Mealie Sharing", systemImage: "person.2") }
+                Toggle(isOn: $drinksEnabled) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Drinks")
+                            Text("Powered by TheCocktailDB").appFont(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "wineglass")
+                    }
+                }
             } footer: {
-                Text("Sync with your own Mealie server, or browse one a friend shares with you.")
+                Text("Browse cocktails by spirit or ingredient in Discover, see matching drinks when you search, and keep your favorites on Home.")
             }
         }
         .formStyle(.grouped)
-        .settingsPage("Mealie")
+        .settingsPage("Features")
     }
 }
 
@@ -290,7 +302,7 @@ struct HomeSettingsPage: View {
 
     @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
 
-    private var listed: [HomeSection] { HomeSection.order(orderRaw).filter { drinksEnabled || $0 != .drinks } }
+    private var listed: [HomeSection] { HomeSection.order(orderRaw) }
 
     var body: some View {
         let hidden = HomeSection.hidden(hiddenRaw, order: orderRaw)
@@ -304,7 +316,8 @@ struct HomeSettingsPage: View {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(section.title)
-                                Text(section.detail).appFont(.caption).foregroundStyle(.secondary)
+                                Text(section == .drinks && !drinksEnabled ? "Turn on Drinks in Features settings to see it here." : section.detail)
+                                    .appFont(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: section.symbol)

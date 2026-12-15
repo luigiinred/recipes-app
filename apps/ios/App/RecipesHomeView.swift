@@ -278,6 +278,8 @@ struct RecipesHomeView: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var discover: DiscoverController
     @EnvironmentObject private var cook: CookSession
+    @EnvironmentObject private var mealie: MealieSyncController
+    @State private var refreshNote: String?
     @AppStorage(AppSettings.Key.ratingStyle) private var ratingStyleRaw = RatingStyle.favorites.rawValue
     @AppStorage(AppSettings.Key.homeSort) private var savedSort = RecipeSort.recent
     @AppStorage(AppSettings.Key.defaultSort) private var defaultSort = RecipeSort.recent
@@ -290,6 +292,8 @@ struct RecipesHomeView: View {
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
     @AppStorage(AppSettings.Key.tabOrder) private var hiddenTabsRaw = ""
     @State private var online = OnlineRecipeSearch()
+    @StateObject private var drinkLookup = DrinksController()
+    @State private var drinkMatches: [CocktailSummary] = []
     @State private var keyboardShown = false
     @State private var freeTextItem: FreeTextItem?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -434,6 +438,7 @@ struct RecipesHomeView: View {
         #endif
         .recipeActions(selection: $selection, addsAtTrailing: isHome)
         .task(id: onlineQuery) { await searchOnline() }
+        .task(id: drinksEnabled ? onlineQuery : "") { await searchDrinks() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         .toolbar {
@@ -499,6 +504,7 @@ struct RecipesHomeView: View {
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
         .refreshable { await refresh() }
+        .refreshNote(refreshNote)
         .animation(.snappy, value: items.map(\.id))
     }
 
@@ -587,6 +593,12 @@ struct RecipesHomeView: View {
                         .contextMenu { recipeMenu(recipe) }
                     }
                 }
+                if !drinkMatches.isEmpty {
+                    DrinkSearchShelf(query: onlineQuery, drinks: drinkMatches, controller: drinkLookup, margin: margin)
+                        .listRowInsets(EdgeInsets(top: 16, leading: 0, bottom: 16, trailing: 0))
+                        .listRowSeparator(.hidden)
+                        .themedRow()
+                }
                 if items.isEmpty, showsNoMatches { noMatches.listRowSeparator(.hidden).themedRow() }
                 if !query.isEmpty, !discover.sources.isEmpty {
                     DiscoverSearchMatches(query: query)
@@ -615,6 +627,7 @@ struct RecipesHomeView: View {
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
         .refreshable { await refresh() }
+        .refreshNote(refreshNote)
         .animation(.snappy, value: items.map(\.id))
         .reviewPromptInset()
     }
@@ -646,6 +659,7 @@ struct RecipesHomeView: View {
                 }
             }
             .padding(.horizontal, margin)
+            if !drinkMatches.isEmpty { DrinkSearchShelf(query: onlineQuery, drinks: drinkMatches, controller: drinkLookup, margin: margin) }
             if items.isEmpty, showsNoMatches { noMatches }
             if !query.isEmpty, !discover.sources.isEmpty { DiscoverSearchMatches(query: query).padding(.horizontal, margin) }
             if !onlineQuery.isEmpty { onlineGrid }
@@ -998,7 +1012,16 @@ struct RecipesHomeView: View {
 
     /// Nothing in the library or online, so the empty state carries Search the Web.
     private var nothingFound: Bool {
-        !onlineQuery.isEmpty && !filter.isActive && items.isEmpty && !online.isSearching && online.isEmpty
+        !onlineQuery.isEmpty && !filter.isActive && items.isEmpty && !online.isSearching && online.isEmpty && drinkMatches.isEmpty
+    }
+
+    private func searchDrinks() async {
+        let text = drinksEnabled ? onlineQuery : ""
+        guard !text.isEmpty else { drinkMatches = []; return }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let found = await drinkLookup.matching(text)
+        if !Task.isCancelled { withAnimation(.snappy) { drinkMatches = found } }
     }
 
     private func searchOnline() async {
@@ -1082,8 +1105,25 @@ struct RecipesHomeView: View {
     }
 
     private func refresh() async {
+        if mealie.isConnected {
+            refreshNote = "Syncing \(library.recipes.count.formatted()) recipes with Mealie…"
+            await mealie.syncNow()
+        }
+        refreshNote = "Checking \(library.recipes.count.formatted()) recipes…"
         await library.reload()
+        refreshNote = Self.refreshSummary(count: library.recipes.count, report: mealie.isConnected ? mealie.lastReport : nil)
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            withAnimation { refreshNote = nil }
+        }
         if sort == .shuffle { withAnimation(.snappy) { shuffleSeed = .random(in: .min ... .max) } }
+    }
+
+    private static func refreshSummary(count: Int, report: MealieSync.Report?) -> String {
+        let total = "\(count.formatted()) \(count == 1 ? "recipe" : "recipes")"
+        guard let report else { return total }
+        let changed = report.recipes.received + report.recipes.sent
+        return changed > 0 ? "\(total) · \(changed) updated with Mealie" : "\(total) · up to date with Mealie"
     }
 
     private func choose(_ newSort: RecipeSort) {
@@ -1094,6 +1134,23 @@ struct RecipesHomeView: View {
 }
 
 private extension View {
+    /// A line of progress that sits under the pull-to-refresh spinner.
+    func refreshNote(_ text: String?) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            if let text {
+                Text(text)
+                    .appFont(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .animation(.snappy, value: text)
+    }
+
     @ViewBuilder
     func glassButton(isOn: Bool) -> some View {
         if isOn { buttonStyle(.glassProminent) } else { buttonStyle(.glass).foregroundStyle(.primary) }
