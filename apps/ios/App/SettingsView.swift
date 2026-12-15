@@ -4,7 +4,7 @@ import SwiftUI
 import UserNotifications
 
 enum SettingsPage: Hashable {
-    case layout, recipes, planner, groceries, discover, notifications, theme, intelligence, data, about
+    case layout, recipes, planner, groceries, discover, mealie, notifications, theme, intelligence, data, about
 }
 
 struct SettingsView: View {
@@ -83,6 +83,7 @@ struct SettingsView: View {
             NavigationLink(value: SettingsPage.planner) { TabRowLabel(tab: .plan) }
             NavigationLink(value: SettingsPage.groceries) { TabRowLabel(tab: .groceries) }
             NavigationLink(value: SettingsPage.discover) { TabRowLabel(tab: .feeds) }
+            NavigationLink(value: SettingsPage.mealie) { Label("Mealie", image: "MealieLogo") }
         }
         Section {
             NavigationLink(value: SettingsPage.notifications) { Label("Notifications", systemImage: "bell") }
@@ -112,6 +113,7 @@ struct SettingsView: View {
         case .planner: PlannerSettingsPage()
         case .groceries: GroceriesSettingsPage()
         case .discover: DiscoverSettingsPage()
+        case .mealie: MealieGlobalSettingsPage()
         case .notifications: RemindersSettingsPage()
         case .theme: AppearanceSettingsPage()
         case .intelligence: IntelligenceSettingsPage(override: intelligenceOverride)
@@ -121,7 +123,7 @@ struct SettingsView: View {
     }
 }
 
-/// Feeds you follow and Mealie servers, the two places Discover finds recipes.
+/// Feeds you follow and where search looks online.
 private struct DiscoverSettingsPage: View {
     var body: some View {
         ThemedForm {
@@ -135,17 +137,25 @@ private struct DiscoverSettingsPage: View {
             } footer: {
                 Text("Recipe sites, blogs and YouTube channels you follow, and where search looks online.")
             }
+        }
+        .formStyle(.grouped)
+        .settingsPage("Discover")
+    }
+}
+
+/// Syncing recipes with your own Mealie server, and browsing one a friend shares.
+private struct MealieGlobalSettingsPage: View {
+    var body: some View {
+        ThemedForm {
             Section {
-                NavigationLink { MealieSettingsPage() } label: { Label("Mealie", image: "MealieLogo") }
+                NavigationLink { MealieSettingsPage() } label: { Label("Mealie Sync", image: "MealieLogo") }
                 NavigationLink { MealieSharingPage() } label: { Label("Mealie Sharing", systemImage: "person.2") }
-            } header: {
-                Text("Mealie")
             } footer: {
                 Text("Sync with your own Mealie server, or browse one a friend shares with you.")
             }
         }
         .formStyle(.grouped)
-        .settingsPage("Discover")
+        .settingsPage("Mealie")
     }
 }
 
