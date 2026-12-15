@@ -1302,7 +1302,7 @@ private struct HeroCarousel<Actions: View>: View {
     }
 }
 
-private struct HeroCard: View {
+struct HeroCard: View {
     let pick: HeroPick
 
     var body: some View {
@@ -1338,7 +1338,7 @@ private struct TagPageDots: View {
 }
 
 /// A tag as a photo tile, from the newest recipe in it that has one, badged with how many recipes choosing it shows.
-private struct TagTile: View {
+struct TagTile: View {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.appAccent) private var accent
     @Environment(\.openRecipesRoute) private var openRoute
