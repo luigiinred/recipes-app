@@ -4,6 +4,7 @@ import SwiftUI
 struct MealieSettingsPage: View {
     @EnvironmentObject private var mealie: MealieSyncController
     @EnvironmentObject private var discover: DiscoverController
+    @EnvironmentObject private var library: RecipeLibrary
     @AppStorage(AppSettings.Key.mealieSyncPlan) private var syncPlan = true
     @AppStorage(AppSettings.Key.mealieSyncGroceries) private var syncGroceries = true
     @AppStorage(AppSettings.Key.mealieList) private var listName = "Recipes"
@@ -103,6 +104,9 @@ struct MealieSettingsPage: View {
     private var connected: some View {
         Section {
             LabeledContent("Server", value: mealie.address ?? "")
+            if let address = mealie.address, let url = MealieClient.normalizedServer(address) {
+                Link(destination: url) { Label("Open Mealie", systemImage: "safari") }
+            }
             if let username = mealie.username, !username.isEmpty { LabeledContent("Signed in as", value: username) }
             statusRow
             if case .failed(_, let canForce) = mealie.status, canForce {
@@ -123,6 +127,7 @@ struct MealieSettingsPage: View {
                 Text("Recipes, photos and timelines always sync. Edits made in Mealie appear here within a couple of minutes.")
             }
         }
+        statsSection
         Section {
             Toggle("Planned meals", isOn: $syncPlan)
             Toggle("Groceries", isOn: $syncGroceries)
@@ -138,6 +143,24 @@ struct MealieSettingsPage: View {
             Button("Disconnect", role: .destructive) { isConfirmingDisconnect = true }
         } footer: {
             Text("Stops syncing and forgets the token. Your recipes stay here and in Mealie.")
+        }
+    }
+
+    @ViewBuilder
+    private var statsSection: some View {
+        Section {
+            LabeledContent("Recipes here", value: library.recipes.count.formatted())
+            if let report = mealie.lastReport {
+                LabeledContent("Recipes on the server", value: report.serverRecipes.formatted())
+                LabeledContent("Recipes last sync", value: report.recipes.summary)
+                LabeledContent("Photos last sync", value: report.photos.summary)
+                if syncPlan { LabeledContent("Planned meals last sync", value: report.mealPlan.summary) }
+                if syncGroceries { LabeledContent("Groceries last sync", value: report.groceries.summary) }
+            }
+        } header: {
+            Text("Library")
+        } footer: {
+            if mealie.lastReport == nil { Text("Server counts show after the first sync finishes.") }
         }
     }
 
@@ -249,5 +272,17 @@ struct AddDiscoverSheet: View {
         } catch {
             failure = error.localizedDescription
         }
+    }
+}
+
+extension MealieSync.Counts {
+    /// "3 received, 1 sent", or "No changes".
+    var summary: String {
+        let parts = [
+            received > 0 ? "\(received) received" : nil,
+            sent > 0 ? "\(sent) sent" : nil,
+            deletedHere + deletedInMealie > 0 ? "\(deletedHere + deletedInMealie) removed" : nil,
+        ].compactMap { $0 }
+        return parts.isEmpty ? "No changes" : parts.joined(separator: ", ")
     }
 }

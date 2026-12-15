@@ -35,6 +35,8 @@ public struct MealieSync: Sendable {
 
     public struct Report: Codable, Equatable, Sendable {
         public var recipes = Counts()
+        /// Recipes on the server when the pass started.
+        public var serverRecipes = 0
         public var photos = Counts()
         public var mealPlan = Counts()
         public var groceries = Counts()
@@ -141,6 +143,7 @@ public struct MealieSync: Sendable {
 
     private func syncRecipes(_ state: inout State, user: MealieUser, report: inout Report) async throws {
         let summaries = try await api.recipeList()
+        report.serverRecipes = summaries.count
         let ratings = try await api.ratings()
         let remoteByID = Dictionary(summaries.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         let scan = try readLocalRecipes()
