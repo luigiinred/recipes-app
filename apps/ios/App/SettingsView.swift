@@ -295,6 +295,8 @@ private struct RecipesSettingsPage: View {
 #if os(iOS)
 /// Which sections the Home page shows, in order.
 struct HomeSettingsPage: View {
+    var title = "Home"
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(AppSettings.Key.homeSections) private var orderRaw = ""
     @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenRaw = ""
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
@@ -302,7 +304,16 @@ struct HomeSettingsPage: View {
 
     @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
 
-    private var listed: [HomeSection] { HomeSection.order(orderRaw) }
+    /// On iPhone, Home's page tiles sit in this list too; iPad gets around with its sidebar instead.
+    private var showsPages: Bool {
+        #if os(iOS)
+        sizeClass != .regular
+        #else
+        false
+        #endif
+    }
+
+    private var listed: [HomeSection] { HomeSection.order(orderRaw).filter { showsPages || !$0.isPage } }
 
     var body: some View {
         let hidden = HomeSection.hidden(hiddenRaw, order: orderRaw)
@@ -316,13 +327,14 @@ struct HomeSettingsPage: View {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(section.title)
-                                Text(section == .drinks && !drinksEnabled ? "Turn on Drinks in Features settings to see it here." : section.detail)
+                                Text(section.needsDrinks && !drinksEnabled ? "Turn on Drinks in Features settings to see it here." : section.detail)
                                     .appFont(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: section.symbol)
                         }
                     }
+                    .disabled(section.needsDrinks && !drinksEnabled)
                 }
                 .onMove { from, to in
                     var order = listed
@@ -330,9 +342,11 @@ struct HomeSettingsPage: View {
                     orderRaw = HomeSection.raw(order + HomeSection.order(orderRaw).filter { !order.contains($0) })
                 }
             } header: {
-                Text("Sections")
+                Text("On Home")
             } footer: {
-                Text("Drag to reorder. Turned-off sections don't show on Home.")
+                Text(showsPages
+                     ? "Everything on Home, top to bottom. Drag to reorder, and switch off what you don't want. Tiles next to each other share a row."
+                     : "Drag to reorder. Turned-off sections don't show on Home.")
             }
             Section {
                 Button("Reset to Default") {
@@ -346,7 +360,7 @@ struct HomeSettingsPage: View {
             }
         }
         .environment(\.editMode, .constant(.active))
-        .settingsPage("Home")
+        .settingsPage(title)
     }
 }
 
@@ -1135,10 +1149,15 @@ struct TabsSettingsPage: View {
     private var onHome: Bool { sizeClass != .regular }
     private var shown: [TabItem] { AppSettings.tabs(tabOrderRaw) }
 
+    @ViewBuilder
     var body: some View {
+        if onHome { HomeSettingsPage(title: "Layout") } else { sidebarTabs }
+    }
+
+    private var sidebarTabs: some View {
         let shown = shown
-        let others = TabItem.allCases.filter { !shown.contains($0) && !(sizeClass == .regular && $0 == .settings) }
-        ThemedForm {
+        let others = TabItem.allCases.filter { !shown.contains($0) && $0 != .settings }
+        return ThemedForm {
             Section {
                 ForEach(shown) { item in
                     Label(item.title, systemImage: item.symbol)
@@ -1155,11 +1174,9 @@ struct TabsSettingsPage: View {
                     tabOrderRaw = AppSettings.encode(list)
                 }
             } header: {
-                Text(onHome ? "On Home" : "In the Tab Bar")
+                Text("In the Sidebar")
             } footer: {
-                Text(sizeClass == .regular
-                     ? "Drag to reorder. Keep Home, Recipes, or both. Settings is always in the sidebar."
-                     : "Drag to reorder the tiles on Home.")
+                Text("Drag to reorder. Keep Home, Recipes, or both. Settings is always in the sidebar.")
             }
             Section {
                 NavigationLink { HomeSettingsPage() } label: { Label("Home Sections", systemImage: "house") }
@@ -1167,7 +1184,7 @@ struct TabsSettingsPage: View {
                 Text("What Home shows, and in what order.")
             }
             if !others.isEmpty {
-                Section(onHome ? "More Pages" : "More Tabs") {
+                Section("More Pages") {
                     ForEach(others) { item in
                         Button {
                             tabOrderRaw = AppSettings.encode(shown + [item])
