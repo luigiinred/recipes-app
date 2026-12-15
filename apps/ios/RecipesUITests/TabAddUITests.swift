@@ -14,22 +14,21 @@ final class TabAddUITests: XCTestCase {
         _ = try recipes.save(Recipe(title: "Roasted Soup", ingredients: ["1 tomato"], steps: ["Roast."], wantToCook: true, queuedAt: Date(timeIntervalSince1970: 2)))
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = library.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-navigationStyle", "tabs", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Home"].firstMatch.waitForExistence(timeout: 15))
     }
 
     override func tearDown() {
         try? FileManager.default.removeItem(at: library)
     }
 
-    func testTabBarHasNoSearchOrAddTab() {
-        XCTAssertFalse(app.tabBars.buttons["Search"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Add"].exists)
+    func testIPhoneHasNoTabBar() {
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
     func testPlanUpNextPlusOpensASearch() {
-        app.tabBars.buttons["Plan"].tap()
+        openPage("Plan")
         let add = app.buttons["Add to Up Next"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5), "Up Next has its own add button")
         add.tap()
@@ -38,7 +37,7 @@ final class TabAddUITests: XCTestCase {
     }
 
     func testGroceriesAddsFromTheFieldAtTheEndOfTheList() {
-        app.tabBars.buttons["Groceries"].tap()
+        openPage("Groceries")
         XCTAssertFalse(app.navigationBars.buttons["Add"].waitForExistence(timeout: 3), "the field is always there, so there's no + for it")
         let field = app.textFields["groceries.add"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -51,9 +50,16 @@ final class TabAddUITests: XCTestCase {
     }
 
     func testPlanHasNoAddInItsNavigationBar() {
-        app.tabBars.buttons["Plan"].tap()
+        openPage("Plan")
         XCTAssertTrue(app.navigationBars.buttons["Plan My Week"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars.buttons["Add"].exists)
+    }
+
+    /// Home links to each page with a tile whose label starts with the page name.
+    private func openPage(_ name: String) {
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "Home has a \(name) tile")
+        tile.tap()
     }
 }
 #endif
