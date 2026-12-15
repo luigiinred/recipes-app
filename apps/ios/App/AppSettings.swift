@@ -51,7 +51,7 @@ enum TabItem: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: "Home"
+        case .home: "Kitchen"
         case .recipes: "Recipes"
         case .settings: "Settings"
         default: feature?.title ?? rawValue
@@ -74,7 +74,7 @@ enum FirstTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .home: "Home"
+        case .home: "Kitchen"
         case .recipes: "Recipes"
         }
     }

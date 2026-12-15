@@ -277,16 +277,11 @@ struct RecipesTab: View {
                 else {
                     RecipesHomeView(selection: $selection, query: query, showsQuickFilters: isSearchOpen || isTyping || !query.isEmpty,
                                     searchFieldAtBottom: searchAtBottom && isTyping, keyboardIsUp: isTyping,
-                                    showsAllRecipes: showsAllRecipes, isTabRoot: true, showsPages: searchAtBottom) { isTyping = false }
+                                    showsAllRecipes: showsAllRecipes, isTabRoot: true, showsPages: searchAtBottom,
+                                    addsBesideSearch: searchAtBottom) { isTyping = false }
                         .searchable(text: $query, isPresented: $isSearchOpen, placement: searchPlacement, prompt: "Search")
                         #if os(iOS)
                         .searchToolbarBehavior(searchAtBottom ? .minimize : .automatic)
-                        .toolbar {
-                            if searchAtBottom {
-                                ToolbarSpacer(.flexible, placement: .bottomBar)
-                                DefaultToolbarItem(kind: .search, placement: .bottomBar)
-                            }
-                        }
                         #endif
                         .searchFocused($isTyping)
                 }
@@ -316,6 +311,34 @@ struct RecipesTab: View {
     }
 }
 
+/// Every recipe, searchable the same way as Home: Add at the bottom left and search at the bottom right on iPhone.
+struct AllRecipesPage: View {
+    @Binding var selection: Recipe.ID?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var query = ""
+    @State private var isSearchOpen = false
+    @FocusState private var isTyping: Bool
+
+    private var searchAtBottom: Bool {
+        #if os(iOS)
+        sizeClass != .regular
+        #else
+        false
+        #endif
+    }
+
+    var body: some View {
+        RecipesHomeView(selection: $selection, query: query, showsQuickFilters: isSearchOpen || isTyping || !query.isEmpty,
+                        searchFieldAtBottom: searchAtBottom && isTyping, keyboardIsUp: isTyping,
+                        showsAllRecipes: true, addsBesideSearch: searchAtBottom) { isTyping = false }
+            .searchable(text: $query, isPresented: $isSearchOpen, prompt: "Search Recipes")
+            #if os(iOS)
+            .searchToolbarBehavior(searchAtBottom ? .minimize : .automatic)
+            #endif
+            .searchFocused($isTyping)
+    }
+}
+
 /// Where a pushed `RecipesRoute` lands, in any stack that pushes them.
 struct RecipesRouteDestination: View {
     @EnvironmentObject private var library: RecipeLibrary
@@ -337,7 +360,7 @@ struct RecipesRouteDestination: View {
         case .tag(let path):
             RecipesHomeView(selection: $selection, tag: path).id(path)
         case .allRecipes:
-            RecipesHomeView(selection: $selection, showsAllRecipes: true)
+            AllRecipesPage(selection: $selection)
         case .feeds:
             FeedStreamView()
         case .drinks:

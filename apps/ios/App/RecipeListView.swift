@@ -366,6 +366,7 @@ private struct RecipeActionsModifier: ViewModifier {
     @Binding var selection: Recipe.ID?
     var findRecipes: FindRecipesAction?
     var addsAtTrailing = false
+    var addsBesideSearch = false
 
     @State private var showingNew = false
     @State private var showingImport = false
@@ -425,13 +426,21 @@ private struct RecipeActionsModifier: ViewModifier {
             } else if let findRecipes {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Menu { addItems } label: { Label("Add Recipe", systemImage: "plus") }
+                        Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
                         Button("Find Recipes for \(findRecipes.title)", systemImage: "sparkle.magnifyingglass", action: findRecipes.perform)
                     } label: { Label("More", systemImage: "ellipsis.circle") }
                 }
+            } else if addsBesideSearch {
+                #if os(iOS)
+                ToolbarItem(placement: .bottomBar) {
+                    Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                #endif
             } else {
                 ToolbarItem(placement: addPlacement) {
-                    Menu { addItems } label: { Label("Add Recipe", systemImage: "plus") }
+                    Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
                 }
             }
         }
@@ -502,7 +511,7 @@ private struct RecipeActionsModifier: ViewModifier {
         #else
         Button("From a Photo or PDF…", systemImage: "doc.viewfinder") { showingFileImporter = true }
         #endif
-        Button("Write Your Own", systemImage: "square.and.pencil") { showingNew = true }
+        Button("Write Your Own", systemImage: "pencil.line") { showingNew = true }
     }
 
     private func scan(_ recognize: @escaping @Sendable () throws -> String) {
@@ -543,8 +552,11 @@ extension View {
         if enabled { draggable(RecipeDragItem(id: recipe.id)) } else { self }
     }
 
-    func recipeActions(selection: Binding<Recipe.ID?>, findRecipes: FindRecipesAction? = nil, addsAtTrailing: Bool = false) -> some View {
-        modifier(RecipeActionsModifier(selection: selection, findRecipes: findRecipes, addsAtTrailing: addsAtTrailing))
+    /// `addsBesideSearch` puts Add at the bottom left with the search button at the bottom right, on iPhone.
+    func recipeActions(selection: Binding<Recipe.ID?>, findRecipes: FindRecipesAction? = nil, addsAtTrailing: Bool = false,
+                       addsBesideSearch: Bool = false) -> some View {
+        modifier(RecipeActionsModifier(selection: selection, findRecipes: findRecipes, addsAtTrailing: addsAtTrailing,
+                                       addsBesideSearch: addsBesideSearch))
     }
 }
 

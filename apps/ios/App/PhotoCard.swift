@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's photo card, App Store style: the photo fills a rounded card, and a blurred band at its foot
+/// The app's photo card, App Store style: the photo fills a rounded card, and a blur of the photo at its foot
 /// carries an optional kicker, the title, and a line of detail.
 struct PhotoCard<Photo: View, Detail: View>: View {
     var kicker: String?
@@ -11,31 +11,39 @@ struct PhotoCard<Photo: View, Detail: View>: View {
 
     static var cornerRadius: CGFloat { 24 }
 
+    private var caption: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let kicker, !kicker.isEmpty {
+                Text(kicker).appFont(.caption, weight: .bold).textCase(.uppercase).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+            }
+            Text(title).appFont(.title3, weight: .bold).lineLimit(2).foregroundStyle(.white)
+            detail.foregroundStyle(.white)
+        }
+        .shadow(color: .black.opacity(0.3), radius: 4, y: 1)
+        .padding(.horizontal, 16)
+        .padding(.top, 28)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var fade: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45)], startPoint: .top, endPoint: .bottom)
+    }
+
     var body: some View {
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .overlay { photo }
+            .overlay {
+                photo
+                    .blur(radius: 22, opaque: true)
+                    .mask(alignment: .bottom) { caption.hidden().background(fade) }
+            }
             .overlay(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let kicker, !kicker.isEmpty {
-                        Text(kicker).appFont(.caption, weight: .bold).textCase(.uppercase).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
-                    }
-                    Text(title).appFont(.title3, weight: .bold).lineLimit(2).foregroundStyle(.white)
-                    detail.foregroundStyle(.white)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 28)
-                .padding(.bottom, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    ZStack {
-                        Rectangle().fill(.ultraThinMaterial)
-                        LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
-                    }
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35)], startPoint: .top, endPoint: .bottom))
-                }
-                .environment(\.colorScheme, .dark)
+                caption
+                    .background { LinearGradient(colors: [.clear, .black.opacity(0.22)], startPoint: .top, endPoint: .bottom).mask(fade) }
+                    .environment(\.colorScheme, .dark)
             }
             .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
             .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
