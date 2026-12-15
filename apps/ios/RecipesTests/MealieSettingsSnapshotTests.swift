@@ -1,3 +1,4 @@
+import RecipeKit
 import SwiftUI
 import Testing
 @testable import Recipes
@@ -5,6 +6,15 @@ import Testing
 @Suite("Mealie settings", .serialized)
 @MainActor
 struct MealieSettingsSnapshotTests {
+    private static var report: MealieSync.Report {
+        var report = MealieSync.Report()
+        report.serverRecipes = 142
+        report.recipes.received = 3
+        report.recipes.sent = 1
+        report.photos.received = 2
+        return report
+    }
+
     @Test("not connected")
     func disconnected() {
         assertPageSnapshots(
@@ -15,7 +25,7 @@ struct MealieSettingsSnapshotTests {
 
     @Test("connected")
     func connected() {
-        let mealie = MealieSyncController(previewing: .idle, address: "https://mealie.example.com", username: "timmy")
+        let mealie = MealieSyncController(previewing: .synced(Date(), problems: []), address: "https://mealie.example.com", username: "timmy", report: Self.report)
         assertPageSnapshots(of: MealieSettingsPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
     }
 
