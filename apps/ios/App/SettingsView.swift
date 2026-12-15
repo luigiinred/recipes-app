@@ -4,7 +4,7 @@ import SwiftUI
 import UserNotifications
 
 enum SettingsPage: Hashable {
-    case layout, recipes, planner, groceries, discover, features, notifications, theme, intelligence, data, about
+    case layout, recipes, planner, groceries, discover, mealie, features, notifications, theme, intelligence, data, about
 }
 
 struct SettingsView: View {
@@ -83,6 +83,7 @@ struct SettingsView: View {
             NavigationLink(value: SettingsPage.planner) { TabRowLabel(tab: .plan) }
             NavigationLink(value: SettingsPage.groceries) { TabRowLabel(tab: .groceries) }
             NavigationLink(value: SettingsPage.discover) { TabRowLabel(tab: .feeds) }
+            NavigationLink(value: SettingsPage.mealie) { Label("Mealie", image: "MealieLogo") }
         }
         Section {
             NavigationLink(value: SettingsPage.features) { Label("Features", systemImage: "switch.2") }
@@ -113,6 +114,7 @@ struct SettingsView: View {
         case .planner: PlannerSettingsPage()
         case .groceries: GroceriesSettingsPage()
         case .discover: DiscoverSettingsPage()
+        case .mealie: MealieSettingsPage()
         case .features: FeaturesSettingsPage()
         case .notifications: RemindersSettingsPage()
         case .theme: AppearanceSettingsPage()
@@ -123,7 +125,7 @@ struct SettingsView: View {
     }
 }
 
-/// Feeds you follow and Mealie servers, the two places Discover finds recipes.
+/// Feeds you follow and where search looks online.
 private struct DiscoverSettingsPage: View {
     var body: some View {
         ThemedForm {
@@ -136,14 +138,6 @@ private struct DiscoverSettingsPage: View {
                 }
             } footer: {
                 Text("Recipe sites, blogs and YouTube channels you follow, and where search looks online.")
-            }
-            Section {
-                NavigationLink { MealieSettingsPage() } label: { Label("Mealie", image: "MealieLogo") }
-                NavigationLink { MealieSharingPage() } label: { Label("Mealie Sharing", systemImage: "person.2") }
-            } header: {
-                Text("Mealie")
-            } footer: {
-                Text("Sync with your own Mealie server, or browse one a friend shares with you.")
             }
         }
         .formStyle(.grouped)
