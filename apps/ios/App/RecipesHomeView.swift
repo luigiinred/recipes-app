@@ -672,7 +672,7 @@ struct RecipesHomeView: View {
 
     private func heroSection(_ section: HomeSection, picks: [HeroPick]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HomeSectionHeader(title: section.title, accessory: heroAccessory(section))
+            SectionHeader(title: section.title, accessory: heroAccessory(section))
                 .padding(.horizontal, margin)
             HeroCarousel(picks: picks, margin: margin) { openPick($0) } actions: { recipe in
                 if library.recipe(id: recipe.id) != nil {
@@ -765,7 +765,7 @@ struct RecipesHomeView: View {
     private var tagsRow: some View {
         let pages = tagPages
         return VStack(alignment: .leading, spacing: 20) {
-            HomeSectionHeader(title: "Tags", accessory: pages.count > 1
+            SectionHeader(title: "Tags", accessory: pages.count > 1
                 ? .init(title: tagsExpanded ? "Show Less" : "Show All", symbol: "chevron.down", turned: tagsExpanded,
                         accessibilityLabel: tagsExpanded ? "Show Fewer Tags" : "Show All Tags") { toggleTags() }
                 : nil)
@@ -831,7 +831,7 @@ struct RecipesHomeView: View {
 
     private var drinksRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HomeSectionHeader(title: HomeSection.drinks.title,
+            SectionHeader(title: HomeSection.drinks.title,
                               accessory: .init(title: "View All", accessibilityLabel: "View All Drinks") { openRoute(.drinks) })
                 .padding(.horizontal, margin)
             HomeDrinksShelf(margin: margin, cardWidth: isRegular ? 300 : 260)
@@ -840,7 +840,7 @@ struct RecipesHomeView: View {
 
     private var feedsRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HomeSectionHeader(title: HomeSection.feeds.title,
+            SectionHeader(title: HomeSection.feeds.title,
                               accessory: .init(title: "View All", accessibilityLabel: "View All Feeds") { openRoute(.feeds) })
                 .padding(.horizontal, margin)
             FeedShelf(margin: margin, cardWidth: isRegular ? 300 : 260)
@@ -848,10 +848,10 @@ struct RecipesHomeView: View {
     }
 
     private func sectionTitle(_ text: String) -> some View {
-        HomeSectionHeader(title: text)
+        SectionHeader(title: text)
     }
 
-    private func heroAccessory(_ section: HomeSection) -> HomeSectionHeader.Accessory? {
+    private func heroAccessory(_ section: HomeSection) -> SectionHeader.Accessory? {
         switch section {
         case .today: .init(title: "View Plan") { router.destination = .plan }
         case .upNext: .init(title: "View All", accessibilityLabel: "View All of Up Next") { openRoute(.plan) }
@@ -861,7 +861,7 @@ struct RecipesHomeView: View {
     }
 
     private func recipesHeader(count: Int) -> some View {
-        HomeSectionHeader(title: "Recipes", accessory: count > Self.homeRecipeLimit
+        SectionHeader(title: "Recipes", accessory: count > 0
             ? .init(title: "View All", accessibilityLabel: "View All Recipes") { openRoute(.allRecipes) }
             : nil)
     }
@@ -1001,6 +1001,7 @@ struct RecipesHomeView: View {
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
+                .tint(.primary)
                 .accessibilityLabel("Settings")
             }
             #endif
@@ -1560,39 +1561,4 @@ struct HomePages: View {
 
 #if os(iOS)
 /// Every Home section's heading: the title, and at most one accessory, always a tinted link with a small chevron.
-struct HomeSectionHeader: View {
-    struct Accessory {
-        let title: String
-        var symbol = "chevron.right"
-        /// Turns the chevron over, for a Show All that's open.
-        var turned = false
-        var accessibilityLabel: String?
-        let action: () -> Void
-    }
-
-    let title: String
-    var accessory: Accessory?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).appFont(.title3, weight: .semibold).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            if let accessory {
-                Button(action: accessory.action) {
-                    HStack(spacing: 4) {
-                        Text(accessory.title)
-                        Image(systemName: accessory.symbol)
-                            .appFont(.caption, weight: .semibold)
-                            .rotationEffect(.degrees(accessory.turned ? 180 : 0))
-                    }
-                    .appFont(.subheadline, weight: .medium)
-                    .foregroundStyle(.tint)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(accessory.accessibilityLabel ?? accessory.title)
-            }
-        }
-    }
-}
 #endif
