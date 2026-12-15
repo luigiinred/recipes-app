@@ -889,7 +889,6 @@ struct RecipeFeedsPage: View {
         List {
             if showsTabToggle {
                 TabVisibilitySection(tab: .feeds)
-                DrinksSettingsSection()
                 ReadingFeedsSection()
                 OfflineFeedsSection()
             }
@@ -940,24 +939,6 @@ struct RecipeFeedsPage: View {
                 Spacer()
                 FollowFeedButton(url: popular.url, title: popular.name)
             }
-        }
-    }
-}
-
-/// Turns on the Drinks card in Discover.
-private struct DrinksSettingsSection: View {
-    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
-
-    var body: some View {
-        Section {
-            Toggle(isOn: $drinksEnabled) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("Drinks", systemImage: "wineglass")
-                    Text("Powered by TheCocktailDB").appFont(.caption).foregroundStyle(.secondary)
-                }
-            }
-        } footer: {
-            Text("Adds a Drinks card to Discover for browsing cocktails by spirit or ingredient and adding them to your recipes.")
         }
     }
 }
