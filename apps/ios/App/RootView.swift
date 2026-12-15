@@ -22,7 +22,6 @@ struct RootView: View {
     @EnvironmentObject private var feeds: FeedLoader
     @AppStorage(AppSettings.Key.ratingStyle) private var ratingStyleRaw = RatingStyle.favorites.rawValue
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
-    @AppStorage(AppSettings.Key.navigationStyle) private var navigationStyle = NavigationStyle.standard
     @EnvironmentObject private var cook: CookSession
     @EnvironmentObject private var router: AppRouter
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -58,7 +57,7 @@ struct RootView: View {
 
     /// iPhone's tab bar never holds more than five, so it never grows a More tab. iPad's sidebar holds them all.
     private var barTabs: [TabItem] {
-        sizeClass == .regular ? AppSettings.tabs(tabOrderRaw) : AppSettings.barTabs(tabOrderRaw)
+        AppSettings.tabs(tabOrderRaw)
     }
 
     private func inBar(_ tab: MainTab) -> Bool { barTabs.contains(TabItem(tab)) }
@@ -134,15 +133,9 @@ struct RootView: View {
             .defaultVisibility(.hidden, for: .tabBar)
     }
 
-    @TabContentBuilder<AppTab>
-    private var phoneTabs: some TabContent<AppTab> {
-        ForEach(barTabs) { item in
-            if item.isLibrary { libraryTab(item) } else { featureTab(item) }
-        }
-    }
 
-    /// In Home Screen mode the iPhone has no tab bar: Home links to every page, and its search sits at the bottom.
-    private var usesHomeScreen: Bool { sizeClass != .regular && navigationStyle == .home }
+    /// The iPhone has no tab bar: Home links to every page, and its search sits at the bottom.
+    private var usesHomeScreen: Bool { sizeClass != .regular }
 
     /// The tab bar and the sidebar are one component on iPad. Collections and categories filter the library tabs.
     var body: some View {
@@ -151,7 +144,7 @@ struct RootView: View {
                 RecipesTab(path: $recipesPath, query: $query, searchAtBottom: true)
             } else {
                 TabView(selection: $tab) {
-                    if sizeClass == .regular { sidebarTabs } else { phoneTabs }
+                    sidebarTabs
                 }
                 .tabViewStyle(.sidebarAdaptable)
                 .sidebarFirst()
@@ -361,11 +354,6 @@ struct RecipesRouteDestination: View {
                 #endif
         case .groceries:
             GroceriesView(layout: .combined)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { router.add = .groceries } label: { Label("Add", systemImage: "plus") }
-                    }
-                }
         case .homeSettings:
             HomeSettingsPage()
         }

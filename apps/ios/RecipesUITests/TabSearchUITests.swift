@@ -20,38 +20,22 @@ final class TabSearchUITests: XCTestCase {
     private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = library.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-navigationStyle", "tabs", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"] + arguments
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"] + arguments
         app.launch()
         return app
     }
 
-    func testHomeSearchesFromTheHeader() {
+    func testHomeSearchesFromTheBottom() {
         let app = launch()
-        XCTAssertFalse(app.tabBars.buttons["Search"].waitForExistence(timeout: 5), "search is no longer a tab")
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 15), "the first tab has a search bar in its header")
+        let search = app.buttons["Search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15), "Home has a search button at the bottom")
         shot("home")
-        field.tap()
+        search.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("shak")
         XCTAssertTrue(app.staticTexts["Test Shakshuka"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Roasted Soup"].waitForNonExistence(timeout: 5), "results should be filtered by the query")
-    }
-
-    func testRecipesCanBeTheFirstTab() {
-        let app = launch(["-firstTab", "recipes"])
-        XCTAssertTrue(app.tabBars.buttons["Recipes"].waitForExistence(timeout: 15))
-        XCTAssertFalse(app.tabBars.buttons["Home"].exists)
-        XCTAssertTrue(app.staticTexts["Roasted Soup"].waitForExistence(timeout: 5), "Recipes lists every recipe")
-        XCTAssertTrue(app.searchFields.firstMatch.exists)
-        shot("recipes-first")
-    }
-
-    func testTabBarNeverHoldsMoreThanFive() {
-        let app = launch(["-settingsInTabBar", "YES", "-hiddenTabs", ""])
-        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 15))
-        XCTAssertLessThanOrEqual(app.tabBars.buttons.count, 5)
-        XCTAssertFalse(app.tabBars.buttons["More"].exists)
-        shot("five-tabs")
     }
 
     private func shot(_ name: String) {

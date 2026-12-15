@@ -443,7 +443,7 @@ struct RecipesHomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         .toolbar {
             #if os(iOS)
-            if isTabRoot, query.isEmpty, !isRegular, showsPages || !AppSettings.barTabs(hiddenTabsRaw).contains(.settings) {
+            if isTabRoot, query.isEmpty, !isRegular, showsPages || !AppSettings.tabs(hiddenTabsRaw).contains(.settings) {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
                 }

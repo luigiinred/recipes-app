@@ -1101,28 +1101,16 @@ struct TabVisibilitySection: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     let tab: MainTab
 
-    /// Showing this tab would push the iPhone tab bar past five.
-    private var isFull: Bool {
-        #if os(iOS)
-        guard sizeClass != .regular, AppSettings.hiddenTabs(hiddenRaw).contains(tab) else { return false }
-        return AppSettings.tabs(hiddenRaw).count >= AppSettings.tabBarLimit
-        #else
-        false
-        #endif
-    }
-
     var body: some View {
         Section {
             Toggle(isOn: Binding(
                 get: { !AppSettings.hiddenTabs(hiddenRaw).contains(tab) },
                 set: { hiddenRaw = AppSettings.showing(tab, $0, hidden: hiddenRaw) }
             )) {
-                Label("Show \(tab.title) Tab", systemImage: tab.symbol)
+                Label(sizeClass == .regular ? "Show \(tab.title) Tab" : "Show \(tab.title) on Home", systemImage: tab.symbol)
             }
-            .disabled(isFull)
         } footer: {
-            Text(isFull ? "The tab bar holds five tabs. Take one out in Arrange Tabs to show this one." :
-                "Hiding a tab keeps everything in it. Turn it back on any time.")
+            Text("Hiding a page keeps everything in it. Turn it back on any time.")
         }
     }
 }
@@ -1142,31 +1130,15 @@ extension View {
 /// The tab bar as a list to reorder, with the tabs that aren't in it below to add.
 struct TabsSettingsPage: View {
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
-    @AppStorage(AppSettings.Key.navigationStyle) private var navigationStyle = NavigationStyle.standard
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var onHome: Bool { sizeClass != .regular && navigationStyle == .home }
+    private var onHome: Bool { sizeClass != .regular }
     private var shown: [TabItem] { AppSettings.tabs(tabOrderRaw) }
-    private var isFull: Bool { sizeClass != .regular && !onHome && shown.count >= AppSettings.tabBarLimit }
 
     var body: some View {
         let shown = shown
         let others = TabItem.allCases.filter { !shown.contains($0) && !(sizeClass == .regular && $0 == .settings) }
         ThemedForm {
-            if sizeClass != .regular {
-                Section {
-                    Picker("Navigate With", selection: $navigationStyle) {
-                        ForEach(NavigationStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                } footer: {
-                    Text(onHome
-                         ? "No tab bar. Home has a tile for each page below, search sits at the bottom, and the gear opens Settings."
-                         : "A tab bar along the bottom, with a tab for each page below.")
-                }
-            }
             Section {
                 ForEach(shown) { item in
                     Label(item.title, systemImage: item.symbol)
@@ -1187,9 +1159,7 @@ struct TabsSettingsPage: View {
             } footer: {
                 Text(sizeClass == .regular
                      ? "Drag to reorder. Keep Home, Recipes, or both. Settings is always in the sidebar."
-                     : onHome
-                     ? "Drag to reorder the tiles on Home."
-                     : "Drag to reorder. Keep Home, Recipes, or both. The tab bar holds five tabs; without Settings in it, the gear on Home or Recipes opens it.")
+                     : "Drag to reorder the tiles on Home.")
             }
             Section {
                 NavigationLink { HomeSettingsPage() } label: { Label("Home Sections", systemImage: "house") }
@@ -1205,10 +1175,9 @@ struct TabsSettingsPage: View {
                             HStack {
                                 Label(item.title, systemImage: item.symbol).foregroundStyle(.primary)
                                 Spacer()
-                                Image(systemName: "plus.circle.fill").foregroundStyle(isFull ? Color.secondary : .green)
+                                Image(systemName: "plus.circle.fill").foregroundStyle(.green)
                             }
                         }
-                        .disabled(isFull)
                         .accessibilityLabel("Add \(item.title)")
                     }
                 }
