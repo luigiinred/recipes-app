@@ -270,20 +270,16 @@ struct MealieServerPage: View {
             if let address = mealie.address, let url = MealieClient.normalizedServer(address) {
                 Link(destination: url) { Label("Open Mealie", systemImage: "safari") }
             }
-            statusRow
+            syncRow
             if case .failed(_, let canForce) = mealie.status, canForce {
                 Button("Sync Anyway") { Task { await mealie.syncNow(allowMassDeletion: true) } }
             }
-            Button {
-                Task { await mealie.syncNow() }
-            } label: {
-                Label("Sync Now", systemImage: "arrow.triangle.2.circlepath")
-            }
-            .disabled(mealie.status == .syncing)
         } header: {
             Text("Server")
         } footer: {
-            if case .synced(_, let problems) = mealie.status, !problems.isEmpty {
+            if case .failed(let message, _) = mealie.status {
+                Text(message).foregroundStyle(.red)
+            } else if case .synced(_, let problems) = mealie.status, !problems.isEmpty {
                 Text(problems.prefix(3).joined(separator: "\n"))
             } else {
                 Text("Edits made in Mealie appear here within a couple of minutes.")
@@ -309,23 +305,45 @@ struct MealieServerPage: View {
         }
     }
 
-    @ViewBuilder
-    private var statusRow: some View {
-        switch mealie.status {
-        case .disconnected, .idle:
-            LabeledContent("Status", value: "Waiting to sync")
-        case .syncing:
-            LabeledContent("Status") { Text("Syncing…").foregroundStyle(.secondary) }
-        case .synced(let date, let problems):
-            LabeledContent("Status") {
-                if problems.isEmpty {
-                    Text("Synced \(date.formatted(.relative(presentation: .named)))")
-                } else {
-                    Text("Synced with \(problems.count) \(problems.count == 1 ? "problem" : "problems")").foregroundStyle(.orange)
+    private var isSyncing: Bool { mealie.status == .syncing }
+
+    /// One row starts a sync and shows how the last one went; its arrows turn while a sync runs.
+    private var syncRow: some View {
+        Button {
+            guard !isSyncing else { return }
+            Task { await mealie.syncNow() }
+        } label: {
+            LabeledContent {
+                syncStatus
+            } label: {
+                Label {
+                    Text(isSyncing ? "Syncing…" : "Sync Now")
+                        .contentTransition(.numericText())
+                } icon: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .symbolEffect(.rotate, options: .repeat(.continuous), isActive: isSyncing)
                 }
             }
-        case .failed(let message, _):
-            LabeledContent("Status") { Text(message).foregroundStyle(.red).multilineTextAlignment(.trailing) }
+        }
+        .animation(.snappy, value: isSyncing)
+        .accessibilityHint(isSyncing ? "A sync is running." : "Syncs with Mealie now.")
+    }
+
+    @ViewBuilder
+    private var syncStatus: some View {
+        switch mealie.status {
+        case .disconnected, .idle:
+            Text("Not synced yet")
+        case .syncing:
+            EmptyView()
+        case .synced(let date, let problems):
+            if problems.isEmpty {
+                Text("Synced \(date.formatted(.relative(presentation: .named)))")
+            } else {
+                Text("\(problems.count) \(problems.count == 1 ? "problem" : "problems")").foregroundStyle(.orange)
+            }
+        case .failed:
+            Text("Didn't sync").foregroundStyle(.red)
         }
     }
 }
