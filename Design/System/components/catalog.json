@@ -124,8 +124,8 @@
       "group" : "Headers",
       "id" : "header-section",
       "note" : "",
-      "source" : "RecipesHomeView.swift · HomeSectionHeader",
-      "title" : "Section header with link",
+      "source" : "SectionHeader.swift · SectionHeader",
+      "title" : "Section header (the one standard heading)",
       "width" : 370
     },
     {

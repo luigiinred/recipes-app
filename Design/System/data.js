@@ -394,8 +394,8 @@ window.DESIGN_SYSTEM = {
    "group": "Headers",
    "id": "header-section",
    "note": "",
-   "source": "RecipesHomeView.swift \u00b7 HomeSectionHeader",
-   "title": "Section header with link",
+   "source": "SectionHeader.swift \u00b7 SectionHeader",
+   "title": "Section header (the one standard heading)",
    "width": 370,
    "images": {
     "classic-light": "components/header-section.classic-light.png",
@@ -505,9 +505,9 @@ window.DESIGN_SYSTEM = {
      "CookModeView.swift:34",
      "CookModeView.swift:58",
      "CookModeView.swift:290",
-     "DrinksView.swift:199",
-     "DrinksView.swift:353",
-     "FeedStreamView.swift:552",
+     "DrinksView.swift:210",
+     "DrinksView.swift:357",
+     "FeedStreamView.swift:551",
      "FeedsView.swift:99",
      "FeedsView.swift:180",
      "ImportPreview.swift:22",
@@ -537,9 +537,9 @@ window.DESIGN_SYSTEM = {
      "DiscoverSearch.swift:595",
      "DiscoverView.swift:197",
      "DiscoverView.swift:391",
-     "FeedStreamView.swift:268",
-     "FeedStreamView.swift:288",
-     "FeedStreamView.swift:653"
+     "FeedStreamView.swift:267",
+     "FeedStreamView.swift:287",
+     "FeedStreamView.swift:652"
     ]
    },
    {
@@ -552,43 +552,43 @@ window.DESIGN_SYSTEM = {
      "MealBoardView.swift:416",
      "Onboarding/OnboardingSetupPages.swift:35",
      "RecipeTimelineSheet.swift:30",
-     "RecipesHomeView.swift:1569"
+     "RecipesHomeView.swift:1581"
     ]
    },
    {
     "value": 4.0,
-    "count": 16,
+    "count": 15,
     "places": [
      "AppearanceSettings.swift:239",
      "CleanupAdvisor.swift:302",
-     "DrinksView.swift:269",
-     "DrinksView.swift:328",
-     "FeedStreamView.swift:654",
+     "DrinksView.swift:332",
+     "FeedStreamView.swift:653",
      "FreeTextItems.swift:40",
      "InlineAlert.swift:46",
      "InlineAlert.swift:51",
      "MealBoardView.swift:412",
      "Mealie/MealieSettingsPage.swift:255",
-     "PhotoCard.swift:20",
-     "RecipeActions.swift:28"
+     "PhotoCard.swift:15",
+     "RecipeActions.swift:28",
+     "RecipeListView.swift:416"
     ]
    },
    {
     "value": 6.0,
-    "count": 19,
+    "count": 18,
     "places": [
      "AppearanceSettings.swift:107",
      "CleanupAdvisor.swift:263",
-     "DrinksView.swift:267",
-     "DrinksView.swift:374",
-     "FeedStreamView.swift:610",
+     "DrinksView.swift:378",
+     "FeedStreamView.swift:609",
      "FlowLayout.swift:78",
      "IngredientEntryBar.swift:14",
      "MascotStyle.swift:86",
      "MealBoardView.swift:310",
      "MealBoardView.swift:508",
      "MealBoardView.swift:617",
-     "Mealie/MealieSettingsPage.swift:169"
+     "Mealie/MealieSettingsPage.swift:169",
+     "RecipeDetailView.swift:492"
     ]
    },
    {
@@ -600,18 +600,18 @@ window.DESIGN_SYSTEM = {
      "CookModeView.swift:333",
      "CookModeView.swift:355",
      "CookModeView.swift:417",
-     "DrinksView.swift:218",
-     "DrinksView.swift:250",
-     "DrinksView.swift:251",
-     "FeedStreamView.swift:284",
-     "FeedStreamView.swift:391",
-     "FeedStreamView.swift:428",
-     "FeedStreamView.swift:651"
+     "DrinksView.swift:229",
+     "DrinksView.swift:261",
+     "DrinksView.swift:262",
+     "FeedStreamView.swift:283",
+     "FeedStreamView.swift:390",
+     "FeedStreamView.swift:427",
+     "FeedStreamView.swift:650"
     ]
    },
    {
     "value": 10.0,
-    "count": 20,
+    "count": 21,
     "places": [
      "AppearanceSettings.swift:23",
      "AppearanceSettings.swift:68",
@@ -619,12 +619,12 @@ window.DESIGN_SYSTEM = {
      "DiscoverSearch.swift:309",
      "DiscoverSearch.swift:404",
      "DiscoverView.swift:310",
-     "FeedStreamView.swift:484",
+     "DrinksView.swift:278",
+     "FeedStreamView.swift:483",
      "FeedsView.swift:121",
      "ImportPreview.swift:138",
      "ImportProgressView.swift:60",
-     "MealBoardView.swift:507",
-     "RecipeDetailView.swift:474"
+     "MealBoardView.swift:507"
     ]
    },
    {
@@ -652,15 +652,15 @@ window.DESIGN_SYSTEM = {
      "AppearanceSettings.swift:171",
      "DiscoverView.swift:192",
      "DiscoverView.swift:389",
-     "FeedStreamView.swift:266",
-     "FeedStreamView.swift:286",
-     "FeedStreamView.swift:473",
+     "FeedStreamView.swift:265",
+     "FeedStreamView.swift:285",
+     "FeedStreamView.swift:472",
      "ImportProgressView.swift:56",
      "RecipeEditorView.swift:391",
-     "RecipeListView.swift:623",
+     "RecipeListView.swift:635",
      "RecipePDF.swift:206",
-     "RecipesHomeView.swift:769",
-     "RecipesHomeView.swift:823"
+     "RecipesHomeView.swift:764",
+     "RecipesHomeView.swift:818"
     ]
    },
    {
@@ -670,12 +670,12 @@ window.DESIGN_SYSTEM = {
      "CookModeView.swift:139",
      "DiscoverView.swift:266",
      "DiscoverView.swift:270",
-     "DrinksView.swift:521",
-     "DrinksView.swift:544",
-     "DrinksView.swift:544",
-     "DrinksView.swift:583",
-     "DrinksView.swift:583",
-     "FeedStreamView.swift:780",
+     "DrinksView.swift:525",
+     "DrinksView.swift:548",
+     "DrinksView.swift:548",
+     "DrinksView.swift:587",
+     "DrinksView.swift:587",
+     "FeedStreamView.swift:779",
      "FeedsView.swift:156",
      "MealBoardView.swift:231",
      "Mealie/MealieSettingsPage.swift:253"
@@ -694,17 +694,17 @@ window.DESIGN_SYSTEM = {
     "count": 13,
     "places": [
      "DiscoverView.swift:291",
-     "DrinksView.swift:194",
-     "DrinksView.swift:571",
-     "FeedStreamView.swift:430",
-     "FeedStreamView.swift:514",
-     "FeedStreamView.swift:1105",
-     "FeedStreamView.swift:1115",
-     "FeedStreamView.swift:1123",
+     "DrinksView.swift:205",
+     "DrinksView.swift:575",
+     "FeedStreamView.swift:429",
+     "FeedStreamView.swift:513",
+     "FeedStreamView.swift:1104",
+     "FeedStreamView.swift:1114",
+     "FeedStreamView.swift:1122",
      "Onboarding/OnboardingView.swift:96",
      "RecipeListView.swift:180",
      "RecipePDF.swift:207",
-     "RecipesHomeView.swift:862"
+     "RecipesHomeView.swift:857"
     ]
    },
    {
@@ -722,7 +722,7 @@ window.DESIGN_SYSTEM = {
      "Onboarding/OnboardingSetupPages.swift:57",
      "Onboarding/OnboardingView.swift:128",
      "RecipeDetailView.swift:245",
-     "RecipesHomeView.swift:741"
+     "RecipesHomeView.swift:736"
     ]
    },
    {
@@ -731,8 +731,8 @@ window.DESIGN_SYSTEM = {
     "places": [
      "AppearanceSettings.swift:21",
      "DiscoverView.swift:265",
-     "DrinksView.swift:257",
-     "DrinksView.swift:298",
+     "DrinksView.swift:268",
+     "DrinksView.swift:302",
      "Onboarding/OnboardingView.swift:92",
      "RecipeDetailView.swift:295",
      "RecipeListView.swift:169"
@@ -742,8 +742,8 @@ window.DESIGN_SYSTEM = {
     "value": 36.0,
     "count": 2,
     "places": [
-     "FeedStreamView.swift:236",
-     "FeedStreamView.swift:377"
+     "FeedStreamView.swift:235",
+     "FeedStreamView.swift:376"
     ]
    }
   ],
@@ -757,7 +757,7 @@ window.DESIGN_SYSTEM = {
      "MealBoardView.swift:622",
      "MealBoardView.swift:659",
      "RecipePDF.swift:214",
-     "RecipesHomeView.swift:1393"
+     "RecipesHomeView.swift:1405"
     ]
    },
    {
@@ -784,7 +784,7 @@ window.DESIGN_SYSTEM = {
      "CleanupAdvisor.swift:309",
      "CookModeView.swift:296",
      "DiscoverSearch.swift:349",
-     "FeedStreamView.swift:499",
+     "FeedStreamView.swift:498",
      "FlowLayout.swift:83",
      "ImportPreview.swift:103"
     ]
@@ -793,7 +793,7 @@ window.DESIGN_SYSTEM = {
     "value": 5.0,
     "count": 2,
     "places": [
-     "FeedStreamView.swift:875",
+     "FeedStreamView.swift:874",
      "RecipeDetailView.swift:574"
     ]
    },
@@ -833,12 +833,12 @@ window.DESIGN_SYSTEM = {
      "CookModeView.swift:368",
      "DiscoverSearch.swift:200",
      "DiscoverSearch.swift:334",
-     "DrinksView.swift:245",
-     "DrinksView.swift:358",
-     "DrinksView.swift:380",
-     "FeedStreamView.swift:311",
-     "FeedStreamView.swift:409",
-     "FeedStreamView.swift:633",
+     "DrinksView.swift:256",
+     "DrinksView.swift:362",
+     "DrinksView.swift:384",
+     "FeedStreamView.swift:310",
+     "FeedStreamView.swift:408",
+     "FeedStreamView.swift:632",
      "ImportPreview.swift:37"
     ]
    },
@@ -858,13 +858,13 @@ window.DESIGN_SYSTEM = {
      "CleanupAdvisor.swift:265",
      "CleanupAdvisor.swift:269",
      "CleanupAdvisor.swift:316",
-     "DrinksView.swift:476",
-     "FeedStreamView.swift:397",
-     "FeedStreamView.swift:874",
+     "DrinksView.swift:480",
+     "FeedStreamView.swift:396",
+     "FeedStreamView.swift:873",
      "ImportPreview.swift:35",
      "ImportPreview.swift:58",
      "Onboarding/OnboardingView.swift:161",
-     "RootView.swift:615",
+     "RootView.swift:638",
      "TagEditor.swift:48",
      "YouTubePlayer.swift:243"
     ]
@@ -886,9 +886,9 @@ window.DESIGN_SYSTEM = {
      "CookModeView.swift:161",
      "CookModeView.swift:172",
      "DiscoverSearch.swift:236",
-     "DrinksView.swift:532",
-     "FeedStreamView.swift:632",
-     "FeedStreamView.swift:861",
+     "DrinksView.swift:536",
+     "FeedStreamView.swift:631",
+     "FeedStreamView.swift:860",
      "IngredientEntryBar.swift:14",
      "IngredientEntryBar.swift:30",
      "IngredientEntryBar.swift:52"
@@ -903,12 +903,12 @@ window.DESIGN_SYSTEM = {
      "CookModeView.swift:368",
      "CookModeView.swift:424",
      "DiscoverSearch.swift:431",
-     "DrinksView.swift:379",
-     "FeedStreamView.swift:408",
+     "DrinksView.swift:383",
+     "FeedStreamView.swift:407",
      "FeedsView.swift:192",
      "ImportPreview.swift:35",
      "InlineAlert.swift:32",
-     "PhotoCard.swift:29",
+     "PhotoCard.swift:25",
      "RecipeDetailView.swift:456"
     ]
    },
@@ -926,8 +926,8 @@ window.DESIGN_SYSTEM = {
      "DiscoverView.swift:127",
      "DiscoverView.swift:204",
      "DiscoverView.swift:398",
-     "FeedStreamView.swift:275",
-     "FeedStreamView.swift:309"
+     "FeedStreamView.swift:274",
+     "FeedStreamView.swift:308"
     ]
    },
    {
@@ -952,8 +952,8 @@ window.DESIGN_SYSTEM = {
      "Onboarding/OnboardingView.swift:46",
      "Onboarding/OnboardingView.swift:123",
      "Panel.swift:162",
-     "RecipeListView.swift:419",
-     "RecipesHomeView.swift:1475",
+     "RecipeListView.swift:420",
+     "RecipesHomeView.swift:1487",
      "Shimmer.swift:72"
     ]
    },
@@ -971,7 +971,7 @@ window.DESIGN_SYSTEM = {
      "DiscoverView.swift:277",
      "FeedPostActions.swift:83",
      "FeedPostActions.swift:87",
-     "FeedStreamView.swift:626",
+     "FeedStreamView.swift:625",
      "ImportPreview.swift:57",
      "MascotStyle.swift:100",
      "Onboarding/OnboardingView.swift:51",
@@ -987,15 +987,15 @@ window.DESIGN_SYSTEM = {
     "count": 3,
     "places": [
      "EmptyStateView.swift:26",
-     "FeedStreamView.swift:501",
-     "PhotoCard.swift:28"
+     "FeedStreamView.swift:500",
+     "PhotoCard.swift:24"
     ]
    },
    {
     "value": 40.0,
     "count": 2,
     "places": [
-     "FeedStreamView.swift:452",
+     "FeedStreamView.swift:451",
      "Onboarding/OnboardingView.swift:213"
     ]
    },
@@ -1041,7 +1041,7 @@ window.DESIGN_SYSTEM = {
     "value": 3.0,
     "count": 1,
     "places": [
-     "RecipesHomeView.swift:1573"
+     "RecipesHomeView.swift:1585"
     ]
    },
    {
@@ -1125,13 +1125,13 @@ window.DESIGN_SYSTEM = {
      "CookModeView.swift:426",
      "DiscoverSearch.swift:280",
      "DiscoverSearch.swift:432",
-     "FeedStreamView.swift:711",
+     "FeedStreamView.swift:710",
      "FreeTextItems.swift:130",
      "ImportPreview.swift:36",
      "RecipeDetailView.swift:529",
      "RecipeDetailView.swift:548",
      "RecipeDetailView.swift:549",
-     "RecipeListView.swift:775"
+     "RecipeListView.swift:787"
     ]
    },
    {
@@ -1142,9 +1142,9 @@ window.DESIGN_SYSTEM = {
      "DiscoverView.swift:207",
      "DiscoverView.swift:400",
      "DiscoverView.swift:401",
+     "FeedStreamView.swift:275",
      "FeedStreamView.swift:276",
-     "FeedStreamView.swift:277",
-     "FeedStreamView.swift:312",
+     "FeedStreamView.swift:311",
      "MascotStyle.swift:43",
      "MascotStyle.swift:45",
      "MealBoardView.swift:798",
@@ -1160,8 +1160,8 @@ window.DESIGN_SYSTEM = {
      "InlineAlert.swift:36",
      "MascotStyle.swift:94",
      "RecipeDetailView.swift:500",
-     "RecipesHomeView.swift:1617",
-     "RecipesHomeView.swift:1618"
+     "RecipesHomeView.swift:1629",
+     "RecipesHomeView.swift:1630"
     ]
    },
    {
@@ -1174,10 +1174,10 @@ window.DESIGN_SYSTEM = {
      "ImportPreview.swift:90",
      "Onboarding/OnboardingSetupPages.swift:61",
      "RecipeListView.swift:234",
-     "RecipeListView.swift:420",
-     "RecipesHomeView.swift:1381",
-     "RecipesHomeView.swift:1385",
-     "RecipesHomeView.swift:1387"
+     "RecipeListView.swift:421",
+     "RecipesHomeView.swift:1393",
+     "RecipesHomeView.swift:1397",
+     "RecipesHomeView.swift:1399"
     ]
    },
    {
@@ -1197,14 +1197,14 @@ window.DESIGN_SYSTEM = {
      "AppearanceSettings.swift:117",
      "AppearanceSettings.swift:120",
      "FeedPostActions.swift:94",
-     "FeedStreamView.swift:786"
+     "FeedStreamView.swift:785"
     ]
    },
    {
     "value": 28.0,
     "count": 1,
     "places": [
-     "FeedStreamView.swift:631"
+     "FeedStreamView.swift:630"
     ]
    },
    {
@@ -1224,7 +1224,7 @@ window.DESIGN_SYSTEM = {
      "ChipFlow.swift:27",
      "FlowLayout.swift:26",
      "Panel.swift:115",
-     "RecipesHomeView.swift:1266",
+     "RecipesHomeView.swift:1278",
      "YouTubePlayer.swift:179"
     ]
    },
@@ -1253,7 +1253,7 @@ window.DESIGN_SYSTEM = {
     "value": 7.0,
     "count": 1,
     "places": [
-     "RecipesHomeView.swift:1330"
+     "RecipesHomeView.swift:1342"
     ]
    },
    {
@@ -1267,7 +1267,7 @@ window.DESIGN_SYSTEM = {
     "value": 20.0,
     "count": 1,
     "places": [
-     "RecipesHomeView.swift:1015"
+     "RecipesHomeView.swift:1010"
     ]
    },
    {
@@ -1310,9 +1310,9 @@ window.DESIGN_SYSTEM = {
     "places": [
      "DiscoverView.swift:196",
      "DiscoverView.swift:390",
-     "FeedStreamView.swift:303",
+     "FeedStreamView.swift:302",
      "InlineAlert.swift:26",
-     "RecipeListView.swift:627"
+     "RecipeListView.swift:639"
     ]
    },
    {
@@ -1324,14 +1324,15 @@ window.DESIGN_SYSTEM = {
    },
    {
     "value": 36.0,
-    "count": 6,
+    "count": 7,
     "places": [
      "AppearanceSettings.swift:177",
-     "DrinksView.swift:469",
+     "DrinksView.swift:473",
      "MealBoardView.swift:534",
      "MealBoardView.swift:716",
      "Onboarding/OnboardingSetupPages.swift:93",
-     "RecipeEditorView.swift:585"
+     "RecipeEditorView.swift:585",
+     "RecipesHomeView.swift:1090"
     ]
    },
    {
@@ -1396,7 +1397,7 @@ window.DESIGN_SYSTEM = {
     "value": 76.0,
     "count": 1,
     "places": [
-     "RecipesHomeView.swift:1350"
+     "RecipesHomeView.swift:1362"
     ]
    },
    {
@@ -1424,15 +1425,15 @@ window.DESIGN_SYSTEM = {
     "value": 240.0,
     "count": 1,
     "places": [
-     "FeedStreamView.swift:641"
+     "FeedStreamView.swift:640"
     ]
    },
    {
     "value": 260.0,
     "count": 2,
     "places": [
-     "DrinksView.swift:709",
-     "FeedStreamView.swift:774"
+     "DrinksView.swift:713",
+     "FeedStreamView.swift:773"
     ]
    },
    {
@@ -1446,7 +1447,7 @@ window.DESIGN_SYSTEM = {
     "value": 280.0,
     "count": 1,
     "places": [
-     "DrinksView.swift:514"
+     "DrinksView.swift:518"
     ]
    },
    {

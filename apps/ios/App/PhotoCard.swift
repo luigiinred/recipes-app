@@ -36,13 +36,15 @@ struct PhotoCard<Photo: View, Detail: View>: View {
             .frame(maxWidth: .infinity)
             .overlay { photo }
             .overlay {
+                // Blurs over the page color, so a see-through placeholder doesn't blur to black.
                 photo
-                    .blur(radius: 22, opaque: true)
+                    .background(.background)
+                    .blur(radius: 22, opaque: false)
                     .mask(alignment: .bottom) { caption.hidden().background(fade) }
             }
             .overlay(alignment: .bottom) {
                 caption
-                    .background { LinearGradient(colors: [.clear, .black.opacity(0.22)], startPoint: .top, endPoint: .bottom).mask(fade) }
+                    .background { LinearGradient(colors: [.clear, .black.opacity(0.3)], startPoint: .top, endPoint: .bottom).mask(fade) }
                     .environment(\.colorScheme, .dark)
             }
             .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))

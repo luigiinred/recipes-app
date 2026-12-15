@@ -41,7 +41,7 @@ struct DesignSystemCatalogTests {
 
     private static var items: [Item] {
         let recipe = SampleData.shakshuka
-        let header = HomeSectionHeader.Accessory(title: "View All") {}
+        let header = SectionHeader.Accessory(title: "View All") {}
         return [
             item("card-hero", "Cards", "Hero card (Today, Up Next, Favorites)", width: phoneContent, source: "RecipesHomeView.swift · HeroCard",
                  note: "PhotoCard, 4:3, corner 24.") { HeroCard(pick: HeroPick(recipe: recipe, kicker: "Today")) },
@@ -85,8 +85,8 @@ struct DesignSystemCatalogTests {
             item("chip-filter-on", "Chips", "Filter chip, on", width: 140, source: "DrinksView.swift · DrinkChip(selected:)") {
                 DrinkChip(title: "Rum", selected: true) {}.fixedSize()
             },
-            item("header-section", "Headers", "Section header with link", width: phoneContent, source: "RecipesHomeView.swift · HomeSectionHeader") {
-                HomeSectionHeader(title: "Favorites", accessory: header)
+            item("header-section", "Headers", "Section header (the one standard heading)", width: phoneContent, source: "SectionHeader.swift · SectionHeader") {
+                SectionHeader(title: "Favorites", accessory: header)
             },
             item("loading-rows", "Loading", "Recipe rows skeleton", width: phoneContent, source: "Shimmer.swift · RecipeRowsSkeleton") {
                 RecipeRowsSkeleton(count: 2).frame(height: 170, alignment: .top).clipped()
