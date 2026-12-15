@@ -1,24 +1,43 @@
 import RecipeKit
 import SwiftUI
 
+/// Every Mealie server: the one you sync with and the ones you browse in Discover.
 struct MealieSettingsPage: View {
     @EnvironmentObject private var mealie: MealieSyncController
     @EnvironmentObject private var discover: DiscoverController
-    @EnvironmentObject private var library: RecipeLibrary
-    @AppStorage(AppSettings.Key.mealieSyncPlan) private var syncPlan = true
-    @AppStorage(AppSettings.Key.mealieSyncGroceries) private var syncGroceries = true
-    @AppStorage(AppSettings.Key.mealieList) private var listName = "Recipes"
-
-    @State private var address = ""
-    @State private var token = ""
-    @State private var isConnecting = false
-    @State private var connectError: String?
-    @State private var isConfirmingDisconnect = false
+    @State private var addingSync = false
+    @State private var addingShared = false
 
     var body: some View {
         Form {
-            if mealie.isConnected { connected } else { signIn }
-            discoverSection
+            Section {
+                if mealie.isConnected {
+                    NavigationLink { MealieServerPage() } label: {
+                        MealieServerRow(name: mealie.host, detail: syncDetail, isSyncServer: true)
+                    }
+                }
+                ForEach(discover.sources) { source in
+                    NavigationLink { MealieSharingPage() } label: {
+                        MealieServerRow(name: source.name, detail: "Browse in Discover · \(source.host)", isSyncServer: false)
+                    }
+                }
+                Button {
+                    if mealie.isConnected { addingShared = true } else { addingSync = true }
+                } label: {
+                    Label("Add Server", systemImage: "plus.circle")
+                }
+            } header: {
+                Text("Servers")
+            } footer: {
+                if !mealie.isConnected {
+                    Text("Add your own Mealie server to sync recipes, photos, timelines, planned meals and groceries.")
+                }
+            }
+            Section {
+                NavigationLink { MealieSharingPage() } label: { Label("Sharing", systemImage: "person.2") }
+            } footer: {
+                Text("Invite someone, share this account or a read-only link, and choose the servers you browse in Discover.")
+            }
         }
         .formStyle(.grouped)
         .settingsSpacing()
@@ -27,87 +46,230 @@ struct MealieSettingsPage: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .confirmationDialog("Disconnect from Mealie?", isPresented: $isConfirmingDisconnect, titleVisibility: .visible) {
-            Button("Disconnect", role: .destructive) { mealie.disconnect() }
-        }
+        .panel(isPresented: $addingSync) { AddMealieServerSheet() }
+        .panel(isPresented: $addingShared) { AddDiscoverSheet() }
     }
 
-    // MARK: - Discover
+    private var syncDetail: String {
+        let who = mealie.username.map { " · \($0)" } ?? ""
+        return "Syncing\(who)"
+    }
+}
 
-    private var discoverSection: some View {
-        Section {
-            NavigationLink { MealieSharingPage() } label: {
-                LabeledContent {
-                    if !discover.sources.isEmpty { Text("\(discover.sources.count)") }
-                } label: {
-                    Label("Sharing and Discover Servers", systemImage: "person.2")
+/// A server's first letter in a circle: filled with the accent for the server you sync with.
+struct MealieServerAvatar: View {
+    @Environment(\.appAccent) private var accent
+    let name: String
+    var isSyncServer = true
+    var size: CGFloat = 40
+
+    var body: some View {
+        Text(String(name.first(where: \.isLetter) ?? name.first ?? "M").uppercased())
+            .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
+            .foregroundStyle(isSyncServer ? Color.white : accent)
+            .frame(width: size, height: size)
+            .background(isSyncServer ? AnyShapeStyle(accent) : AnyShapeStyle(accent.opacity(0.15)), in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+struct MealieServerRow: View {
+    @Environment(\.appAccent) private var accent
+    let name: String
+    let detail: String
+    let isSyncServer: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            MealieServerAvatar(name: name, isSyncServer: isSyncServer)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).lineLimit(1)
+                Text(detail).appFont(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if isSyncServer {
+                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(accent)
+                    .accessibilityLabel("Syncing")
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Pairs this device with your own Mealie server, with Continue pinned under the form.
+struct AddMealieServerSheet: View {
+    @EnvironmentObject private var mealie: MealieSyncController
+    @SheetDismiss private var dismiss
+    @State private var address = ""
+    @State private var token = ""
+    @State private var isConnecting = false
+    @State private var failure: String?
+    @FocusState private var focused: Field?
+
+    private enum Field { case address, token }
+
+    private var canContinue: Bool {
+        !isConnecting && MealieClient.normalizedServer(address) != nil && !token.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    field("URL") {
+                        TextField("URL", text: $address, prompt: Text(verbatim: "https://mealie.example.com"))
+                            .focused($focused, equals: .address)
+                            .submitLabel(.next)
+                            .onSubmit { focused = .token }
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.URL)
+                            .textContentType(.URL)
+                            #endif
+                    }
+                } header: {
+                    Text("Server")
+                } footer: {
+                    Text("Use https:// unless the server is on your home network.")
+                }
+                Section {
+                    field("API Token") {
+                        SecureField("API Token", text: $token, prompt: Text("Paste from Mealie"))
+                            .focused($focused, equals: .token)
+                            .submitLabel(.go)
+                            .onSubmit { if canContinue { Task { await connect() } } }
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                    }
+                } footer: {
+                    if let failure {
+                        Text(failure).foregroundStyle(.red)
+                    } else {
+                        Text("In Mealie, open your profile, choose API Tokens, and create one. Everything copies both ways, and nothing is deleted without a matching deletion on the other side.")
+                    }
                 }
             }
-        } footer: {
-            Text("Invite someone, share this account or a read-only link, and choose the servers you browse on the Discover tab.")
+            .formStyle(.grouped)
+            .settingsSpacing()
+            .themedCanvas()
+            .navigationTitle("Add Server")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+            .safeAreaInset(edge: .bottom) { continueButton }
+            .onAppear { focused = .address }
         }
     }
 
-    // MARK: - Not connected
+    private func field(_ title: String, @ViewBuilder input: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).appFont(.subheadline, weight: .semibold)
+            input().autocorrectionDisabled()
+        }
+        .padding(.vertical, 4)
+    }
 
-    @ViewBuilder
-    private var signIn: some View {
-        Section {
-            TextField("Server address", text: $address, prompt: Text(verbatim: "https://mealie.example.com"))
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                #endif
-            SecureField("API token", text: $token)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-        } header: {
-            Text("Connect")
-        } footer: {
-            Text("Sync your recipes, photos, timelines, planned meals and groceries with your own Mealie server. In Mealie, open your profile, choose API Tokens, and create one. Use https:// unless the server is on your home network.")
+    private var continueButton: some View {
+        Button {
+            Task { await connect() }
+        } label: {
+            Text(isConnecting ? "Connecting…" : "Continue")
+                .appFont(.headline)
+            .frame(maxWidth: .infinity, minHeight: 34)
         }
-        Section {
-            Button {
-                Task { await connect() }
-            } label: {
-                if isConnecting { ProgressView() } else { Text("Connect") }
-            }
-            .disabled(isConnecting || address.trimmingCharacters(in: .whitespaces).isEmpty || token.trimmingCharacters(in: .whitespaces).isEmpty)
-        } footer: {
-            if let connectError {
-                Text(connectError).foregroundStyle(.red)
-            } else {
-                Text("Everything is copied both ways, and when the same recipe was edited in both places the later edit is kept. Nothing is deleted without a matching deletion on the other side.")
-            }
-        }
+        .buttonStyle(.glassProminent)
+        .controlSize(.large)
+        .disabled(!canContinue)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
     }
 
     private func connect() async {
         isConnecting = true
-        connectError = nil
+        failure = nil
         defer { isConnecting = false }
         do {
             try await mealie.connect(address: address, token: token)
-            token = ""
+            dismiss()
         } catch {
-            connectError = error.localizedDescription
+            failure = error.localizedDescription
+        }
+    }
+}
+
+/// The server you sync with: who you're signed in as, how syncing is going, what it syncs, and signing out.
+struct MealieServerPage: View {
+    @EnvironmentObject private var mealie: MealieSyncController
+    @EnvironmentObject private var library: RecipeLibrary
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppSettings.Key.mealieSyncPlan) private var syncPlan = true
+    @AppStorage(AppSettings.Key.mealieSyncGroceries) private var syncGroceries = true
+    @AppStorage(AppSettings.Key.mealieList) private var listName = "Recipes"
+    @State private var isConfirmingSignOut = false
+
+    var body: some View {
+        Form {
+            identity
+            server
+            statsSection
+            Section {
+                Toggle("Planned meals", isOn: $syncPlan)
+                Toggle("Groceries", isOn: $syncGroceries)
+                if syncGroceries {
+                    TextField("Shopping list", text: $listName, prompt: Text("Recipes"))
+                }
+            } header: {
+                Text("Also sync")
+            } footer: {
+                Text("Recipes, photos and timelines always sync. Groceries go to one Mealie shopping list, made for you if it doesn't exist.")
+            }
+            Section {
+                Button("Sign Out of This Server", role: .destructive) { isConfirmingSignOut = true }
+            } footer: {
+                Text("Stops syncing and forgets the token. Your recipes stay here and in Mealie.")
+            }
+        }
+        .formStyle(.grouped)
+        .settingsSpacing()
+        .themedCanvas()
+        .navigationTitle(mealie.host)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .confirmationDialog("Sign out of \(mealie.host)?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) {
+                mealie.disconnect()
+                dismiss()
+            }
         }
     }
 
-    // MARK: - Connected
+    private var identity: some View {
+        Section {
+            HStack(spacing: 16) {
+                MealieServerAvatar(name: mealie.host, size: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(mealie.host).appFont(.title3, weight: .semibold).lineLimit(1)
+                    if let username = mealie.username, !username.isEmpty {
+                        Text("Signed in as \(username)").appFont(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.vertical, 6)
+        }
+    }
 
     @ViewBuilder
-    private var connected: some View {
+    private var server: some View {
         Section {
-            LabeledContent("Server", value: mealie.address ?? "")
+            LabeledContent("URL", value: mealie.address ?? "")
             if let address = mealie.address, let url = MealieClient.normalizedServer(address) {
                 Link(destination: url) { Label("Open Mealie", systemImage: "safari") }
             }
-            if let username = mealie.username, !username.isEmpty { LabeledContent("Signed in as", value: username) }
             statusRow
             if case .failed(_, let canForce) = mealie.status, canForce {
                 Button("Sync Anyway") { Task { await mealie.syncNow(allowMassDeletion: true) } }
@@ -119,30 +281,13 @@ struct MealieSettingsPage: View {
             }
             .disabled(mealie.status == .syncing)
         } header: {
-            Text("Mealie")
+            Text("Server")
         } footer: {
             if case .synced(_, let problems) = mealie.status, !problems.isEmpty {
                 Text(problems.prefix(3).joined(separator: "\n"))
             } else {
-                Text("Recipes, photos and timelines always sync. Edits made in Mealie appear here within a couple of minutes.")
+                Text("Edits made in Mealie appear here within a couple of minutes.")
             }
-        }
-        statsSection
-        Section {
-            Toggle("Planned meals", isOn: $syncPlan)
-            Toggle("Groceries", isOn: $syncGroceries)
-            if syncGroceries {
-                TextField("Shopping list", text: $listName, prompt: Text("Recipes"))
-            }
-        } header: {
-            Text("Also sync")
-        } footer: {
-            Text("Groceries go to one Mealie shopping list, made for you if it doesn't exist. Grocery items can also sync with Reminders.")
-        }
-        Section {
-            Button("Disconnect", role: .destructive) { isConfirmingDisconnect = true }
-        } footer: {
-            Text("Stops syncing and forgets the token. Your recipes stay here and in Mealie.")
         }
     }
 
@@ -170,7 +315,7 @@ struct MealieSettingsPage: View {
         case .disconnected, .idle:
             LabeledContent("Status", value: "Waiting to sync")
         case .syncing:
-            LabeledContent("Status") { ProgressView().controlSize(.small) }
+            LabeledContent("Status") { Text("Syncing…").foregroundStyle(.secondary) }
         case .synced(let date, let problems):
             LabeledContent("Status") {
                 if problems.isEmpty {

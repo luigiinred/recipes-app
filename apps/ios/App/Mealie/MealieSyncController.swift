@@ -51,6 +51,10 @@ final class MealieSyncController: ObservableObject {
 
     var address: String? { previewAddress ?? connection?.server }
     var username: String? { previewUsername ?? connection?.username }
+    var host: String {
+        guard let address else { return "Mealie" }
+        return URL(string: address)?.host() ?? address
+    }
     var canShareAccess: Bool { isConnected }
 
     var isConnected: Bool { previewAddress != nil || connection != nil }
