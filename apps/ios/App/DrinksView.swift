@@ -480,20 +480,29 @@ struct DrinkCard: View {
     }
 }
 
-/// Drinks whose name or ingredients match a library search, as their own shelf.
+/// Drinks whose name or ingredients match a library search, as rows like the rest of search.
 struct DrinkSearchShelf: View {
+    @EnvironmentObject private var library: RecipeLibrary
+    @Environment(\.appAccent) private var accent
     let query: String
     let drinks: [CocktailSummary]
     let controller: DrinksController
     var margin: CGFloat = 16
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Drinks").appFont(.title2, weight: .bold).accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, margin)
-            Text("With “\(query)” in the name or ingredients").appFont(.subheadline).foregroundStyle(.secondary)
-                .padding(.horizontal, margin)
-            DrinkCardShelf(drinks: Array(drinks.prefix(20)), margin: margin, cardWidth: 240, place: "drinkSearch", controller: controller)
+        RowShelf(title: "Drinks", subtitle: "With “\(query)” in the name or ingredients", margin: margin, items: Array(drinks.prefix(30))) { drink in
+            NavigationLink { DrinkPage(drinks: controller, id: drink.id) } label: {
+                ThumbnailRow(title: drink.name) {
+                    DrinkPhoto(local: drink.localPhotoURL, remote: drink.imageURL)
+                } subtitle: {
+                    if library.savedDrink(drink.id)?.isFavorite == true {
+                        Text("\(Image(systemName: "heart.fill")) ").foregroundStyle(accent) + Text(drink.ingredients.joined(separator: ", "))
+                    } else {
+                        Text(drink.ingredients.joined(separator: ", "))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
         }
     }
 }
