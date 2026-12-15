@@ -364,7 +364,7 @@ struct MealieServersShelf: View {
     }
 }
 
-private struct MealieServerTile: View {
+struct MealieServerTile: View {
     @Environment(\.appearance) private var appearance
     @Environment(\.appAccent) private var accent
     let title: String

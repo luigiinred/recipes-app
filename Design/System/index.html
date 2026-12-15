@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipes design system</title>
+<style>
+  :root {
+    --bg: #f6f1eb; --surface: #fffdf9; --ink: #1d1a17; --muted: #6f655c; --line: #e6ddd2;
+    --accent: #c9503c; --accent-soft: #f6e3dd; --warn: #b7791f; --ok: #3f7d4e;
+    --serif: "New York", ui-serif, Georgia, serif; --sans: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141211; --surface: #1e1b19; --ink: #f2ece6; --muted: #a59a90; --line: #332e2a;
+      --accent: #e0715c; --accent-soft: #3a2621;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141211; --surface: #1e1b19; --ink: #f2ece6; --muted: #a59a90; --line: #332e2a;
+    --accent: #e0715c; --accent-soft: #3a2621;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+  header { padding: 40px 24px 8px; max-width: 1180px; margin: 0 auto; }
+  h1 { font: 700 34px/1.1 var(--serif); margin: 0 0 8px; }
+  h2 { font: 700 24px/1.2 var(--serif); margin: 48px 0 6px; }
+  h3 { font: 600 15px/1.3 var(--sans); margin: 0; }
+  p.lede { color: var(--muted); max-width: 720px; margin: 0; }
+  main { max-width: 1180px; margin: 0 auto; padding: 0 24px 80px; }
+  nav { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  nav .inner { max-width: 1180px; margin: 0 auto; padding: 10px 24px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  nav a { color: var(--ink); text-decoration: none; padding: 6px 12px; border-radius: 999px; font-weight: 500; }
+  nav a:hover { background: var(--accent-soft); color: var(--accent); }
+  .spacer { flex: 1; }
+  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .toggle button { border: 0; background: transparent; color: var(--ink); padding: 6px 14px; font: inherit; cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .section-note { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .card .shot { background: var(--bg); border-radius: 12px; padding: 16px; display: grid; place-items: center; min-height: 140px; overflow: hidden; }
+  .card .shot img { max-width: 100%; height: auto; display: block; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tag.plain { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+  .source { font: 12px/1.4 ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-all; }
+  .note { color: var(--muted); font-size: 13px; margin: 0; }
+  .group-title { font: 600 13px/1 var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 32px 0 12px; }
+  .proposal { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .proposal .card { gap: 8px; }
+  .scale { display: flex; flex-direction: column; gap: 8px; }
+  .scale .step { display: grid; grid-template-columns: 56px 1fr 160px; align-items: center; gap: 12px; }
+  .scale .bar { height: 12px; background: var(--accent); border-radius: 3px; }
+  .sizes { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+  .sizes .box { background: var(--accent-soft); border: 1px dashed var(--accent); color: var(--accent);
+                display: grid; place-items: center; font-weight: 600; text-align: center; padding: 8px; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  td.num { font-variant-numeric: tabular-nums; width: 70px; }
+  td .count-bar { display: inline-block; height: 8px; background: var(--muted); border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+  td .on { color: var(--ok); font-weight: 600; } td .off { color: var(--warn); font-weight: 600; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .tabs { display: flex; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
+  .tabs button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .screens figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px; }
+  .screens img { width: 100%; border-radius: 12px; display: block; }
+  .screens figcaption { margin-top: 8px; font-weight: 600; }
+  .picker { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 500; }
+  .picker select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  .compare { display: grid; grid-template-columns: 160px repeat(var(--themes), minmax(150px, 1fr)); gap: 12px; align-items: center; overflow-x: auto; }
+  .compare .head { font-weight: 600; text-align: center; }
+  .compare .label { font-weight: 600; }
+  .compare .cell { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: grid; place-items: center; }
+  .compare .cell img { max-width: 100%; height: auto; display: block; }
+  .empty { color: var(--muted); padding: 24px; border: 1px dashed var(--line); border-radius: 14px; }
+  @media (max-width: 640px) {
+    header, main, nav .inner { padding-left: 16px; padding-right: 16px; }
+    .scale .step { grid-template-columns: 44px 1fr; } .scale .step .why { grid-column: 1 / -1; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<nav><div class="inner">
+  <a href="#proposal">Proposal</a><a href="#themes">Themes</a><a href="#components">Components</a><a href="#spacing">Spacing audit</a><a href="#screens">Screens</a>
+  <span class="spacer"></span>
+  <label class="picker">Theme <select id="theme-select" aria-label="Component theme"></select></label>
+  <span class="toggle" role="group" aria-label="Component appearance">
+    <button data-mode="light" aria-pressed="true">Light</button><button data-mode="dark" aria-pressed="false">Dark</button>
+  </span>
+</div></nav>
+<header>
+  <h1>Recipes design system</h1>
+  <p class="lede">Every shared component as the app draws it, the spacing values the code uses today, and a proposed scale to consolidate them. Rebuild with <code>apps/ios/bin/design-system.sh</code>.</p>
+</header>
+<main>
+  <section id="proposal">
+    <h2>Proposal</h2>
+    <p class="section-note">A starting point to react to, not yet in the code. Gaps and cards snap to these values; anything else in the audit below is a candidate to change.</p>
+    <div class="proposal">
+      <div class="card">
+        <h3>Spacing scale</h3>
+        <div class="scale" id="scale"></div>
+      </div>
+      <div class="card">
+        <h3>Card sizes</h3>
+        <p class="note">Every photo card is a PhotoCard with corner 24 and the title on a blurred band. Three widths instead of today's 240, 260, 280, 300, half width and full width.</p>
+        <div class="sizes" id="sizes"></div>
+      </div>
+      <div class="card">
+        <h3>Corners</h3>
+        <p class="note">Three radii instead of eight (8, 10, 12, 14, 16, 18, 20, 22, 24).</p>
+        <div class="scale" id="corners"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="themes">
+    <h2>Themes</h2>
+    <p class="section-note">The same components in every built-in theme, in the mode picked at the top. Custom themes follow the same layout with your own colors.</p>
+    <div class="compare" id="compare"></div>
+  </section>
+
+  <section id="components">
+    <h2>Components</h2>
+    <p class="section-note">Rendered from the SwiftUI code by <code>DesignSystemCatalogTests</code>, at the width each one is used on an iPhone 17. Sizes are in points.</p>
+    <div id="component-groups"></div>
+  </section>
+
+  <section id="spacing">
+    <h2>Spacing audit</h2>
+    <p class="section-note">Every literal <code>spacing:</code>, <code>.padding()</code>, <code>cornerRadius:</code> and fixed width in <code>apps/ios/App</code>. Values off the proposed scale are flagged.</p>
+    <div class="tabs" id="audit-tabs"></div>
+    <div id="audit"></div>
+  </section>
+
+  <section id="screens">
+    <h2>Screens</h2>
+    <p class="section-note">Snapshot references, for seeing components in place.</p>
+    <div class="screens" id="screen-list"></div>
+  </section>
+</main>
+<script src="data.js"></script>
+<script>
+  const data = window.DESIGN_SYSTEM || { themes: [], components: [], audit: {}, screens: [] };
+  let theme = (data.themes[0] || {}).id || "classic";
+  const select = document.getElementById("theme-select");
+  for (const option of data.themes) select.append(Object.assign(document.createElement("option"), { value: option.id, textContent: option.title }));
+  select.addEventListener("change", () => { theme = select.value; renderComponents(); });
+  const scale = [
+    [4, "Inside a chip or label pair"], [8, "Icon to text, chip gaps"], [12, "Grid and shelf gaps"],
+    [16, "Screen margin, card padding"], [24, "Header to content"], [32, "Between Home sections"],
+  ];
+  const corners = [[12, "Thumbnails, small tiles"], [18, "Tiles and grouped rows"], [24, "Photo cards"]];
+  const onScale = { spacing: new Set([0, 2, 4, 8, 12, 16, 24, 32]), padding: new Set([0, 2, 4, 8, 12, 16, 24, 32]), corner: new Set([12, 18, 24]), width: new Set([180, 260, 370]) };
+
+  const el = (tag, attrs = {}, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) key === "class" ? node.className = value : node.setAttribute(key, value);
+    for (const kid of kids) node.append(kid);
+    return node;
+  };
+
+  const scaleBox = document.getElementById("scale");
+  for (const [value, why] of scale) {
+    scaleBox.append(el("div", { class: "step" }, el("strong", {}, `${value}`), Object.assign(el("div", { class: "bar" }), { style: `width:${value * 4}px` }), el("span", { class: "note why" }, why)));
+  }
+  const cornerBox = document.getElementById("corners");
+  for (const [value, why] of corners) {
+    const swatch = el("div"); swatch.style.cssText = `width:48px;height:32px;border:2px solid var(--accent);border-radius:${value}px`;
+    cornerBox.append(el("div", { class: "step" }, el("strong", {}, `${value}`), swatch, el("span", { class: "note why" }, why)));
+  }
+  const sizeBox = document.getElementById("sizes");
+  for (const [name, width, use] of [["Large", 370, "Hero: full width"], ["Medium", 260, "Shelves"], ["Small", 180, "Two-column grids"]]) {
+    const box = el("div", { class: "box" }, el("div", {}, name), el("div", { class: "note" }, `${width} · ${use}`));
+    box.style.cssText = `width:${width / 2}px;height:${width * 3 / 8}px`;
+    sizeBox.append(box);
+  }
+
+  let mode = "light";
+  const groups = document.getElementById("component-groups");
+  function renderComponents() {
+    groups.replaceChildren();
+    if (!data.components.length) { groups.append(el("div", { class: "empty" }, "No components rendered yet. Run apps/ios/bin/design-system.sh.")); return; }
+    const byGroup = Object.groupBy ? Object.groupBy(data.components, c => c.group) : data.components.reduce((all, c) => ((all[c.group] ||= []).push(c), all), {});
+    for (const [group, items] of Object.entries(byGroup)) {
+      groups.append(el("div", { class: "group-title" }, group));
+      const grid = el("div", { class: "grid" });
+      for (const item of items) {
+        const img = el("img", { src: item.images[`${theme}-${mode}`] || "", alt: `${item.title}, ${theme} ${mode}`, loading: "lazy" });
+        if (item.size) img.style.width = `${Math.min(item.size[0], 340)}px`;
+        const meta = el("div", { class: "meta" });
+        if (item.size) meta.append(el("span", { class: "tag" }, `${item.size[0]} × ${item.size[1]}`));
+        meta.append(el("span", { class: "tag plain" }, `width ${item.width}`));
+        const shot = el("div", { class: "shot" }, img);
+        if (mode === "dark") shot.style.background = "#000";
+        grid.append(el("div", { class: "card" }, shot, el("h3", {}, item.title), meta,
+          ...(item.note ? [el("p", { class: "note" }, item.note)] : []), el("div", { class: "source" }, item.source)));
+      }
+      groups.append(grid);
+    }
+  }
+  document.querySelectorAll(".toggle button").forEach(button => button.addEventListener("click", () => {
+    mode = button.dataset.mode;
+    document.querySelectorAll(".toggle button").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+    renderComponents();
+    renderCompare();
+  }));
+  renderComponents();
+
+  const compareIDs = ["card-hero", "tile-page", "tile-tag", "row-recipe", "chip-filter-on", "chip-tag"];
+  function renderCompare() {
+    const box = document.getElementById("compare");
+    box.style.setProperty("--themes", data.themes.length);
+    box.replaceChildren(el("div"), ...data.themes.map(t => el("div", { class: "head" }, t.title)));
+    for (const id of compareIDs) {
+      const item = data.components.find(c => c.id === id);
+      if (!item) continue;
+      box.append(el("div", { class: "label" }, item.title));
+      for (const t of data.themes) {
+        const cell = el("div", { class: "cell" }, el("img", { src: item.images[`${t.id}-${mode}`] || "", alt: `${item.title}, ${t.title} ${mode}`, loading: "lazy" }));
+        if (mode === "dark") cell.style.background = "#000";
+        box.append(cell);
+      }
+    }
+  }
+  renderCompare();
+
+  const auditBox = document.getElementById("audit");
+  const tabs = document.getElementById("audit-tabs");
+  const labels = { spacing: "Stack spacing", padding: "Padding", corner: "Corner radius", width: "Fixed widths" };
+  function renderAudit(kind) {
+    tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
+    const rows = data.audit[kind] || [];
+    const max = Math.max(1, ...rows.map(r => r.count));
+    const table = el("table", {}, el("tr", {}, el("th", {}, "Value"), el("th", {}, "Uses"), el("th", {}, "Scale"), el("th", {}, "Where")));
+    for (const row of rows) {
+      const bar = el("span", { class: "count-bar" }); bar.style.width = `${Math.round(row.count / max * 120)}px`;
+      const fits = onScale[kind].has(row.value);
+      const where = el("details", {}, el("summary", {}, `${row.places.length}${row.count > row.places.length ? "+" : ""} places`), el("div", { class: "source" }, row.places.join("\n")));
+      where.querySelector(".source").style.whiteSpace = "pre-line";
+      table.append(el("tr", {}, el("td", { class: "num" }, `${row.value}`), el("td", {}, bar, `${row.count}`),
+        el("td", {}, el("span", { class: fits ? "on" : "off" }, fits ? "On scale" : "Off scale")), el("td", {}, where)));
+    }
+    auditBox.replaceChildren(table);
+  }
+  for (const kind of Object.keys(labels)) {
+    const button = el("button", { "data-kind": kind, "aria-pressed": "false" }, labels[kind]);
+    button.addEventListener("click", () => renderAudit(kind));
+    tabs.append(button);
+  }
+  renderAudit("spacing");
+
+  const screenList = document.getElementById("screen-list");
+  for (const screen of data.screens) screenList.append(el("figure", {}, el("img", { src: screen.image, alt: screen.title, loading: "lazy" }), el("figcaption", {}, screen.title)));
+</script>
+</body>
+</html>
