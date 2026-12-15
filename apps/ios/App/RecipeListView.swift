@@ -428,7 +428,7 @@ private struct RecipeActionsModifier: ViewModifier {
                     Menu {
                         Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
                         Button("Find Recipes for \(findRecipes.title)", systemImage: "sparkle.magnifyingglass", action: findRecipes.perform)
-                    } label: { Label("More", systemImage: "ellipsis.circle") }
+                    } label: { Label("More", systemImage: "ellipsis") }
                 }
             } else if addsBesideSearch {
                 #if os(iOS)
