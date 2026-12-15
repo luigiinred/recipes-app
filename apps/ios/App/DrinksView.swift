@@ -111,6 +111,11 @@ final class DrinksController: ObservableObject {
 }
 
 @MainActor
+private struct DrinkShelfPick: Hashable {
+    let title: String
+    let drinks: [CocktailSummary]
+}
+
 struct DrinksView: View {
     @StateObject private var drinks: DrinksController
     @State private var spirits: [CocktailBrowseChoice]
@@ -182,6 +187,8 @@ private struct DrinksContent: View {
     @Environment(\.isSearching) private var isSearching
     @EnvironmentObject private var library: RecipeLibrary
 
+    @State private var openShelf: DrinkShelfPick?
+
     private let margin: CGFloat = 16
 
     private var text: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -190,6 +197,10 @@ private struct DrinksContent: View {
     private var anyFilter: Bool { !spirits.isEmpty || !ingredients.isEmpty }
 
     var body: some View {
+        page.navigationDestination(item: $openShelf) { DrinkListPage(title: $0.title, drinks: $0.drinks, controller: drinks) }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if inResults { results } else { shelves }
@@ -264,18 +275,11 @@ private struct DrinksContent: View {
     }
 
     private func shelf(_ title: String, _ list: [CocktailSummary]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            NavigationLink { DrinkListPage(title: title, drinks: list, controller: drinks) } label: {
-                HStack(spacing: 4) {
-                    Text(title).appFont(.title2, weight: .bold)
-                    Image(systemName: "chevron.right").appFont(.subheadline, weight: .semibold).foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, margin)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: title, accessory: .init(title: "View All", accessibilityLabel: "View All \(title)") {
+                openShelf = DrinkShelfPick(title: title, drinks: list)
+            })
+            .padding(.horizontal, margin)
             DrinkCardShelf(drinks: Array(list.prefix(24)), margin: margin, controller: drinks)
         }
     }

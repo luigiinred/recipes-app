@@ -1,0 +1,38 @@
+import SwiftUI
+
+/// The one heading for a section or shelf: the title on the left, an optional View All at the right.
+struct SectionHeader: View {
+    struct Accessory {
+        let title: String
+        var symbol = "chevron.right"
+        /// Turns the chevron over, for a Show All that's open.
+        var turned = false
+        var accessibilityLabel: String?
+        let action: () -> Void
+    }
+
+    let title: String
+    var accessory: Accessory?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).appFont(.title3, weight: .semibold).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if let accessory {
+                Button(action: accessory.action) {
+                    HStack(spacing: 4) {
+                        Text(accessory.title)
+                        Image(systemName: accessory.symbol)
+                            .appFont(.caption, weight: .semibold)
+                            .rotationEffect(.degrees(accessory.turned ? 180 : 0))
+                    }
+                    .appFont(.subheadline, weight: .medium)
+                    .foregroundStyle(.tint)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(accessory.accessibilityLabel ?? accessory.title)
+            }
+        }
+    }
+}
