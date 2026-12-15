@@ -29,6 +29,12 @@ struct MealieSettingsSnapshotTests {
         assertPageSnapshots(of: MealieServerPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
     }
 
+    @Test("syncing")
+    func syncing() {
+        let mealie = MealieSyncController(previewing: .syncing, address: "https://mealie.example.com", username: "timmy", report: Self.report)
+        assertPageSnapshots(of: MealieServerPage().environmentObject(mealie), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+    }
+
     @Test("servers")
     func servers() {
         let mealie = MealieSyncController(previewing: .synced(Date().addingTimeInterval(-3600), problems: []), address: "https://mealie.example.com", username: "timmy")
