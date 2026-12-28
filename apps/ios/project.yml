@@ -82,6 +82,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: App/Recipes-iOS.entitlements
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: FryingPan EggsInSauce Pizza Ramen Pancakes CherryPie Salad Tomato SavedTomato Classic
   ShareExtension:
     type: app-extension
     supportedDestinations: [iOS, macOS]

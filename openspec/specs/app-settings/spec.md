@@ -93,6 +93,7 @@ The system SHALL offer Settings → Appearance with, in order:
 - Themes: a two-column grid of theme cards, Coconut (plain white or black with the accent chosen below), Oat, Tomato, Pear, Blueberry, Plum and Custom, each with a light orb and a dark orb drawn from the theme's page, card and accent colors. Tapping a card uses the theme for both modes; tapping one orb uses it for that mode only. The light theme is stored in `colorTheme` (default Coconut, stored as `classic`) and a different dark theme in `colorThemeDark`, which is empty while dark follows light. The orb in use for each mode has an accent ring and a sun or moon badge, and a card used for both has an accent border. Theme Creator follows the grid.
 - Coconut accent, only while Coconut is in use for either mode: accent presets (key `accentColorHex`, default Tomato) and a custom color picker.
 - Text: a live preview and a Font row that opens the Font page; text size follows the device.
+- App icon: a grid of the default pot, nine more cut-paper icons and Classic (the earlier fork, spoon and book), with an accent ring on the one in use. On iPhone and iPad the choice changes the Home Screen icon. On Mac (key `macAppIcon`) it changes the Dock icon while the app is open.
 
 #### Scenario: Different themes for light and dark
 - **WHEN** the user taps Tomato's card, then Blueberry's dark orb
