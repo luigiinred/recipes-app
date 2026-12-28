@@ -35,7 +35,7 @@ struct ImportURLView: View {
                         #endif
                         .onSubmit(importRecipe)
                 } footer: {
-                    Text("Paste a recipe page, a YouTube video, or a public Facebook post or reel. Pages need recipe data (most have it). Videos need the recipe in the description or captions.")
+                    Text("Paste a recipe page, a YouTube video, a pin, or a public Instagram, TikTok or Facebook post. Pages need recipe data (most have it). Videos and posts need the recipe in the description or captions.")
                 }
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(.red)
