@@ -89,7 +89,7 @@ enum QuickFilter: String, CaseIterable {
         case .upNext: recipe.wantToCook
         case .ideas: recipe.isIdea
         case .notMade: recipe.timeline.isEmpty && !recipe.isIdea
-        case .videos: recipe.youTubeVideoID != nil
+        case .videos: recipe.video != nil
         }
     }
 }

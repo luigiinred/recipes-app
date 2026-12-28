@@ -412,7 +412,7 @@ final class RecipeLibrary: ObservableObject {
 
     /// Fills in step timestamps from the video's captions; returns how many steps got one.
     func findTimestamps(for recipe: Recipe) async -> Int {
-        guard let times = await YouTubeImporter.timestamps(for: recipe) else { return 0 }
+        guard let times = await RecipeVideo.timestamps(for: recipe) else { return 0 }
         var changed = recipe
         changed.stepTimestamps = times
         await save(changed)

@@ -52,6 +52,15 @@ final class FacebookTests: XCTestCase {
         XCTAssertEqual(FacebookImporter.videoTitle(in: html), "Bean Soup")
     }
 
+    func testRecipeVideo() {
+        func video(_ s: String) -> RecipeVideo? { Recipe(title: "Soup", sourceURL: s).video }
+        XCTAssertEqual(video("https://www.facebook.com/reel/1234567890/"), .facebook("1234567890"))
+        XCTAssertEqual(video("https://youtu.be/dQw4w9WgXcQ"), .youTube("dQw4w9WgXcQ"))
+        XCTAssertNil(video("https://www.facebook.com/cook/posts/1234567890"))
+        XCTAssertEqual(FacebookImporter.aspectRatio(inEmbed: #"{"aspect_ratio":0.5625}"#), 0.5625)
+        XCTAssertNil(FacebookImporter.aspectRatio(inEmbed: "{}"))
+    }
+
     func testSRT() {
         let segments = FacebookImporter.parseSRT("1\r\n00:00:00,000 --> 00:00:03,500\r\nPour the beans\r\ninto the broth\r\n\r\n2\r\n00:01:03,500 --> 00:01:05,000\r\nand whisk.\r\n")
         XCTAssertEqual(segments.map(\.text), ["Pour the beans into the broth", "and whisk."])

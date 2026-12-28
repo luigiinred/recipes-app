@@ -114,6 +114,7 @@ public enum FacebookImporter {
         recipe.tags = ["Facebook"]
         if recipe.summary.count > 300 { recipe.summary = String(recipe.summary.prefix(297)) + "…" }
         if recipe.summary.isEmpty, !post.author.isEmpty { recipe.summary = "From \(post.author) on Facebook." }
+        recipe.stepTimestamps = StepTimestamper.align(steps: recipe.steps, captions: post.captions)
         let complete = recipe.ingredients.count >= 2 && !recipe.steps.isEmpty
         if !complete { recipe.notes = String(cleaned.prefix(2000)) }
         return (recipe, complete)
@@ -132,44 +133,59 @@ public enum FacebookImporter {
 
     // Facebook serves phones a small page with the post's text, and desktops the full player with its captions.
     private static let phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
-    private static let desktop = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15"
+    public static let desktop = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15"
 
     static func fetchPost(from url: URL) async throws -> FacebookPost {
         async let phonePage = fetch(url, userAgent: phone)
         let id = await resolveVideoID(url)
-        var video: (title: String?, captions: [CaptionSegment]) = (nil, [])
-        var videoPage: String?
-        if let id, let reel = URL(string: reelURL(id)), let page = try? await fetch(reel, userAgent: desktop) {
-            videoPage = page.html
-            video.title = videoTitle(in: page.html)
-            if let link = captionsURL(in: page.html, videoID: id), let file = try? await fetch(link, userAgent: desktop) {
-                video.captions = parseSRT(file.html)
-            }
-        }
+        var video: (html: String, title: String?, captions: [CaptionSegment])?
+        if let id { video = await fetchVideo(id: id) }
         var details = post(fromHTML: try await phonePage.html)
-        if details == nil { details = videoPage.flatMap(post(fromHTML:)) }
+        if details == nil { details = (video?.html).flatMap(post(fromHTML:)) }
         guard var post = details else {
             throw RecipeError.invalid("Couldn't read that Facebook post. It may be private, in a group, or only shown to people who are logged in.")
         }
         if let id { post.url = reelURL(id) } else if post.url.isEmpty { post.url = url.absoluteString }
-        post.videoTitle = video.title
-        post.captions = video.captions
+        post.videoTitle = video?.title
+        post.captions = video?.captions ?? []
         return post
     }
 
-    private static func reelURL(_ id: String) -> String { "https://www.facebook.com/reel/\(id)/" }
+    static func fetchVideo(id: String) async -> (html: String, title: String?, captions: [CaptionSegment])? {
+        guard let reel = URL(string: reelURL(id)), let page = try? await fetch(reel, userAgent: desktop) else { return nil }
+        var captions: [CaptionSegment] = []
+        if let link = captionsURL(in: page.html, videoID: id), let file = try? await fetch(link, userAgent: desktop) {
+            captions = parseSRT(file.html)
+        }
+        return (page.html, videoTitle(in: page.html), captions)
+    }
+
+    /// The page Facebook offers for playing a video inside other sites and apps.
+    public static func embedURL(id: String) -> URL {
+        URL(string: "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Freel%2F\(id)%2F&show_text=false")!
+    }
+
+    static func aspectRatio(id: String) async -> Double? {
+        guard let page = try? await fetch(embedURL(id: id), userAgent: desktop) else { return nil }
+        return aspectRatio(inEmbed: page.html)
+    }
+
+    static func aspectRatio(inEmbed html: String) -> Double? {
+        guard let ratio = firstMatch(#""aspect_ratio":([0-9.]+)"#, in: html).flatMap(Double.init), ratio > 0 else { return nil }
+        return min(max(ratio, 0.5), 2.4)
+    }
+
+    static func reelURL(_ id: String) -> String { "https://www.facebook.com/reel/\(id)/" }
 
     private static func resolveVideoID(_ url: URL) async -> String? {
         if let id = videoID(from: url) { return id }
         let parts = url.pathComponents.filter { $0 != "/" }
-        let isShare = parts.first == "share"
-        guard isShare || url.host?.lowercased().hasSuffix("fb.watch") == true,
-              let page = try? await fetch(url, userAgent: desktop) else { return nil }
+        guard let page = try? await fetch(url, userAgent: desktop) else { return nil }
         if let id = videoID(from: page.url) { return id }
         guard let target = redirectTarget(in: page.html) else { return nil }
         if let id = videoID(from: target) { return id }
         // Only for shared reels and videos is the story id also the video's id.
-        guard isShare, parts.count > 1, ["r", "v"].contains(parts[1]),
+        guard parts.count > 1, parts[0] == "share", ["r", "v"].contains(parts[1]),
               let story = queryValue("story_fbid", in: target),
               story.range(of: #"^\d{5,}$"#, options: .regularExpression) != nil else { return nil }
         return story

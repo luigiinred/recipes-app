@@ -6,7 +6,7 @@ import AVFoundation
 #endif
 
 @MainActor
-final class YouTubePlayerController: ObservableObject {
+final class VideoPlayerController: ObservableObject {
     @Published private(set) var isShown = false
     @Published private(set) var errorMessage: String?
     @Published fileprivate(set) var isPlaying = false
@@ -16,6 +16,7 @@ final class YouTubePlayerController: ObservableObject {
     fileprivate weak var webView: WKWebView?
     fileprivate var isReady = false
     fileprivate var videoFrame: WKFrameInfo?
+    fileprivate var video: RecipeVideo?
 
     func play(from seconds: Int = 0) {
         startSeconds = seconds
@@ -25,7 +26,7 @@ final class YouTubePlayerController: ObservableObject {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         #endif
         if isShown, isReady {
-            webView?.evaluateJavaScript("seekTo(\(seconds))")
+            seek(to: seconds)
         }
         isShown = true
     }
@@ -33,26 +34,48 @@ final class YouTubePlayerController: ObservableObject {
     /// Where a shown video is, in whole seconds.
     func currentSeconds() async -> Int? {
         guard isShown, let webView else { return nil }
-        let value = try? await webView.evaluateJavaScript("player && player.getCurrentTime ? player.getCurrentTime() : 0")
+        let value: Any?
+        if case .facebook = video {
+            guard let videoFrame else { return nil }
+            value = try? await webView.evaluateJavaScript("document.querySelector('video').currentTime", in: videoFrame, contentWorld: .page)
+        } else {
+            value = try? await webView.evaluateJavaScript("player && player.getCurrentTime ? player.getCurrentTime() : 0")
+        }
         return (value as? NSNumber).map { Int($0.doubleValue) }
     }
 
     func pause() {
-        webView?.evaluateJavaScript("if (player && player.pauseVideo) { player.pauseVideo(); }")
+        if case .facebook = video {
+            runInVideoFrame("document.querySelector('video').pause()")
+        } else {
+            webView?.evaluateJavaScript("if (player && player.pauseVideo) { player.pauseVideo(); }")
+        }
+    }
+
+    fileprivate func seek(to seconds: Int) {
+        if case .facebook = video {
+            runInVideoFrame("var v = document.querySelector('video'); v.muted = false; v.currentTime = \(seconds); v.play(); 0")
+        } else {
+            webView?.evaluateJavaScript("seekTo(\(seconds))")
+        }
+    }
+
+    private func runInVideoFrame(_ script: String) {
+        guard let webView, let videoFrame else { return }
+        webView.evaluateJavaScript(script, in: videoFrame, in: .page)
     }
 
     func togglePictureInPicture() {
-        guard let webView, let videoFrame else { return }
         let mode = isPictureInPicture ? "inline" : "picture-in-picture"
-        webView.evaluateJavaScript("document.querySelector('video').webkitSetPresentationMode('\(mode)')", in: videoFrame, in: .page)
+        runInVideoFrame("document.querySelector('video').webkitSetPresentationMode('\(mode)')")
     }
 
     fileprivate func fail(_ message: String) { errorMessage = message }
 }
 
-struct YouTubePlayerWebView: PlatformViewRepresentable {
-    let videoID: String
-    @ObservedObject var controller: YouTubePlayerController
+struct VideoPlayerWebView: PlatformViewRepresentable {
+    let video: RecipeVideo
+    @ObservedObject var controller: VideoPlayerController
 
     func makeCoordinator() -> Coordinator { Coordinator(controller) }
 
@@ -70,7 +93,15 @@ struct YouTubePlayerWebView: PlatformViewRepresentable {
         webView.isOpaque = false
         #endif
         controller.webView = webView
-        webView.loadHTMLString(Self.html(videoID: videoID, start: controller.startSeconds), baseURL: URL(string: Self.origin))
+        controller.video = video
+        controller.isReady = false
+        let html = switch video {
+        case .youTube(let id): Self.html(videoID: id, start: controller.startSeconds)
+        case .facebook(let id): Self.facebookHTML(videoID: id)
+        }
+        // Phones get an embed with no video element to control until it's tapped.
+        if case .facebook = video { webView.customUserAgent = FacebookImporter.desktop }
+        webView.loadHTMLString(html, baseURL: URL(string: Self.origin))
         return webView
     }
 
@@ -109,11 +140,29 @@ struct YouTubePlayerWebView: PlatformViewRepresentable {
         """
     }
 
-    /// The video lives in YouTube's cross-origin frame, so this runs inside it to report the frame and its presentation mode.
+    static func facebookHTML(videoID: String) -> String {
+        """
+        <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>
+        <body><iframe id="p" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        <script>
+        document.getElementById('p').src = '\(FacebookImporter.embedURL(id: videoID).absoluteString)&width=' + Math.round(window.innerWidth);
+        </script></body></html>
+        """
+    }
+
+    /// The video lives in the site's cross-origin frame, so this runs inside it to report the frame and its presentation mode.
     static let videoFrameScript = """
     (function () {
-      if (window === window.top || !/(^|\\.)youtube(-nocookie)?\\.com$/.test(location.hostname)) return;
+      if (window === window.top || !/(^|\\.)(youtube(-nocookie)?|facebook)\\.com$/.test(location.hostname)) return;
       function attach(video) {
+        if (/facebook\\.com$/.test(location.hostname)) {
+          video.setAttribute('playsinline', '');
+          var ready = function () { window.webkit.messageHandlers.player.postMessage('frame:ready'); };
+          if (video.readyState > 0) { ready(); } else { video.addEventListener('loadedmetadata', ready, { once: true }); }
+          video.addEventListener('playing', function () { window.webkit.messageHandlers.player.postMessage('state:1'); });
+          video.addEventListener('pause', function () { window.webkit.messageHandlers.player.postMessage('state:2'); });
+        }
         if (!video.webkitSupportsPresentationMode || !video.webkitSupportsPresentationMode('picture-in-picture')) return;
         window.webkit.messageHandlers.player.postMessage('pip:ready');
         video.addEventListener('webkitpresentationmodechanged', function () {
@@ -131,8 +180,8 @@ struct YouTubePlayerWebView: PlatformViewRepresentable {
     """
 
     final class Coordinator: NSObject, WKScriptMessageHandler {
-        let controller: YouTubePlayerController
-        init(_ controller: YouTubePlayerController) { self.controller = controller }
+        let controller: VideoPlayerController
+        init(_ controller: VideoPlayerController) { self.controller = controller }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? String else { return }
@@ -140,6 +189,10 @@ struct YouTubePlayerWebView: PlatformViewRepresentable {
             Task { @MainActor in
                 if body == "ready" {
                     controller.isReady = true
+                } else if body == "frame:ready" {
+                    controller.videoFrame = frame
+                    controller.isReady = true
+                    controller.seek(to: controller.startSeconds)
                 } else if body == "pip:ready" {
                     controller.videoFrame = frame
                     controller.canPictureInPicture = true
@@ -163,18 +216,18 @@ typealias PlatformViewRepresentable = UIViewRepresentable
 typealias PlatformViewRepresentable = NSViewRepresentable
 #endif
 
-struct YouTubeEmbed: View {
+struct VideoEmbed: View {
     @EnvironmentObject private var library: RecipeLibrary
     let recipe: Recipe
-    let videoID: String
-    @ObservedObject var controller: YouTubePlayerController
+    let video: RecipeVideo
+    @ObservedObject var controller: VideoPlayerController
     /// Where the video starts when the poster is tapped.
     var startAt = 0
     /// How far the page has scrolled past its resting position; the video shrinks and pins to the top, playing or not.
     var scrolled: CGFloat = 0
     /// The height of the scroll view the page sits in, so the pinned video can dock at the bottom.
     var viewportHeight: CGFloat = 0
-    /// A small player without the "Open in YouTube" row.
+    /// A small player without the "Open in" row.
     var isCompact = false
     @State private var width: CGFloat = 0
     @State private var aspect: Double = 16 / 9
@@ -203,7 +256,7 @@ struct YouTubeEmbed: View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
                 if controller.isShown {
-                    YouTubePlayerWebView(videoID: videoID, controller: controller)
+                    VideoPlayerWebView(video: video, controller: controller)
                 } else {
                     poster
                 }
@@ -214,7 +267,7 @@ struct YouTubeEmbed: View {
             .clipShape(RoundedRectangle(cornerRadius: isCompact ? 12 : 16 - 8 * progress))
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .task(id: videoID) { aspect = await Self.ratio(for: videoID) }
+            .task(id: video) { aspect = await Self.ratio(for: video) }
             .overlay(alignment: .top) { if progress >= 1, !isCompact { dragHandle } }
             .overlay(alignment: .topLeading) {
                 if controller.canPictureInPicture, !controller.isPictureInPicture { pictureInPictureButton }
@@ -227,8 +280,8 @@ struct YouTubeEmbed: View {
             if let message = controller.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle").appFont(.footnote).foregroundStyle(.orange)
             }
-            if !isCompact, let url = URL(string: "https://www.youtube.com/watch?v=\(videoID)&t=\(controller.startSeconds)s") {
-                Link(destination: url) { Label("Open in YouTube", systemImage: "arrow.up.right.square") }
+            if !isCompact, let url = URL(string: video.link(at: controller.startSeconds)) {
+                Link(destination: url) { Label("Open in \(video.siteName)", systemImage: "arrow.up.right.square") }
                     .appFont(.footnote)
                     .foregroundStyle(Theme.accent)
             }
@@ -271,13 +324,20 @@ struct YouTubeEmbed: View {
         .accessibilityLabel("Picture in Picture")
     }
 
-    @MainActor private static var known: [String: Double] = [:]
+    @MainActor private static var known: [RecipeVideo: Double] = [:]
 
-    private static func ratio(for id: String) async -> Double {
-        if let cached = known[id] { return cached }
-        let ratio = await YouTubeImporter.aspectRatio(id: id) ?? 16 / 9
-        known[id] = ratio
+    private static func ratio(for video: RecipeVideo) async -> Double {
+        if let cached = known[video] { return cached }
+        let ratio = await video.aspectRatio()
+        known[video] = ratio
         return ratio
+    }
+
+    private var posterURL: URL? {
+        switch video {
+        case .youTube(let id): URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg")
+        case .facebook: recipe.imageURL.flatMap(URL.init(string:))
+        }
     }
 
     private var poster: some View {
@@ -287,9 +347,9 @@ struct YouTubeEmbed: View {
                     RecipeImageView(recipe: recipe)
                 } else {
                     // The thumbnail letterboxes a 16:9 picture in 4:3; filling 16:9 crops the bars away.
-                    AsyncImage(url: URL(string: "https://i.ytimg.com/vi/\(videoID)/hqdefault.jpg")) { image in
+                    AsyncImage(url: posterURL) { image in
                         Color.clear
-                            .aspectRatio(16 / 9, contentMode: .fit)
+                            .aspectRatio(aspect, contentMode: .fit)
                             .overlay { image.resizable().scaledToFill() }
                             .clipped()
                     } placeholder: {

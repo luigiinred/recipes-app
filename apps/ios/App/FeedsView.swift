@@ -10,7 +10,7 @@ struct FeedEntryPreview: View {
     let entry: FeedEntry
 
     @State private var errorMessage: String?
-    @StateObject private var earlyPlayer = YouTubePlayerController()
+    @StateObject private var earlyPlayer = VideoPlayerController()
     /// A video's recipe waits for this, so a video being watched hands its place to the recipe page's player.
     @State private var showsRecipe = false
     @State private var resumeAt: Int?
@@ -149,12 +149,12 @@ struct FeedEntryPreview: View {
 private struct VideoWhileReading: View {
     let entry: FeedEntry
     let videoID: String
-    @ObservedObject var controller: YouTubePlayerController
+    @ObservedObject var controller: VideoPlayerController
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                YouTubeEmbed(recipe: Recipe(title: entry.title, sourceURL: entry.link.absoluteString), videoID: videoID, controller: controller)
+                VideoEmbed(recipe: Recipe(title: entry.title, sourceURL: entry.link.absoluteString), video: .youTube(videoID), controller: controller)
                 Label("Reading the recipe from the video…", systemImage: "sparkles")
                     .appFont(.subheadline)
                     .foregroundStyle(.secondary)

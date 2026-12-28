@@ -156,8 +156,8 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
         stepImages.indices.contains(index) ? stepImages[index] : nil
     }
 
-    public var youTubeVideoID: String? {
-        sourceURL.flatMap(URL.init(string:)).flatMap(YouTubeImporter.videoID(from:))
+    public var video: RecipeVideo? {
+        sourceURL.flatMap(URL.init(string:)).flatMap(RecipeVideo.init(url:))
     }
 
     public var totalMinutes: Int? {
@@ -187,8 +187,8 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
         }
         if !steps.isEmpty {
             lines += ["", "## Steps", ""] + steps.enumerated().map { index, step in
-                guard let seconds = timestamp(forStep: index), let id = youTubeVideoID else { return "\(index + 1). \(step)" }
-                return "\(index + 1). \(step) [▶ \(Self.clock(seconds))](https://youtu.be/\(id)?t=\(seconds))"
+                guard let seconds = timestamp(forStep: index), let video else { return "\(index + 1). \(step)" }
+                return "\(index + 1). \(step) [▶ \(Self.clock(seconds))](\(video.link(at: seconds)))"
             }
         }
         if !notes.isEmpty { lines += ["", "## Notes", "", notes] }

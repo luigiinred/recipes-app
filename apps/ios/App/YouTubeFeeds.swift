@@ -93,7 +93,7 @@ enum VideoRecipeFinder {
     @discardableResult
     static func findRecipe(for idea: Recipe, in library: RecipeLibrary, quietly: Bool = false) async -> Bool {
         guard let address = idea.sourceURL, let url = URL(string: address),
-              let result = try? await YouTubeImporter.importResult(from: url),
+              let result = try? await RecipeImporter.importResult(from: url),
               !result.recipe.ingredients.isEmpty || !result.recipe.steps.isEmpty,
               let current = library.recipe(id: idea.id), current.isIdea else {
             if !quietly { ToastCenter.shared.show("Couldn't find a recipe in that video yet", symbol: "exclamationmark.circle.fill") }

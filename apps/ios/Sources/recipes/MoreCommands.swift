@@ -214,15 +214,15 @@ struct Transcript: AsyncParsableCommand {
 
 struct Timestamps: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Find where each step is spoken in a YouTube recipe's video and save the timestamps."
+        abstract: "Find where each step is spoken in a recipe's YouTube or Facebook video and save the timestamps."
     )
     @OptionGroup var library: LibraryOptions
     @Argument(help: "Recipe id, id prefix, or title.") var recipe: String
 
     func run() async throws {
         var found = try library.store.find(recipe)
-        guard found.youTubeVideoID != nil else { throw ValidationError("\(found.title) wasn't imported from a YouTube video.") }
-        guard let times = await YouTubeImporter.timestamps(for: found) else {
+        guard found.video != nil else { throw ValidationError("\(found.title) wasn't imported from a YouTube or Facebook video.") }
+        guard let times = await RecipeVideo.timestamps(for: found) else {
             throw ValidationError("Couldn't get captions for that video.")
         }
         found.stepTimestamps = times

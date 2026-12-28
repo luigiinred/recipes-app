@@ -33,7 +33,7 @@ struct RecipeDetailView: View {
     @State private var mealieURL: URL?
     @AppStorage(AppSettings.Key.fontStyle) private var fontStyleRaw = FontStyle.serif.rawValue
     @State private var findingVideoRecipe = false
-    @StateObject private var player = YouTubePlayerController()
+    @StateObject private var player = VideoPlayerController()
     @State private var findingTimestamps = false
     @State private var timestampMessage: String?
     @State private var generatingImage = false
@@ -98,7 +98,7 @@ struct RecipeDetailView: View {
             }
         }
         .collapsesSidebarWhenUnfolded()
-        .task { if let resumesVideoAt, recipe.youTubeVideoID != nil { player.play(from: resumesVideoAt) } }
+        .task { if let resumesVideoAt, recipe.video != nil { player.play(from: resumesVideoAt) } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { sideInsets = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
@@ -150,7 +150,7 @@ struct RecipeDetailView: View {
                         } label: {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
-                        if recipe.youTubeVideoID != nil, !recipe.steps.isEmpty {
+                        if recipe.video != nil, !recipe.steps.isEmpty {
                             Button(findingTimestamps ? "Finding Timestamps…" : "Find Step Timestamps", systemImage: "clock.badge.checkmark") {
                                 findTimestamps()
                             }
@@ -236,7 +236,7 @@ struct RecipeDetailView: View {
     private var oneColumn: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if recipe.youTubeVideoID != nil {
+                if recipe.video != nil {
                     video.padding([.horizontal, .top], 24)
                 } else if hasArtwork {
                     PhotoBanner(height: Self.bannerHeight + topInset) { artwork }
@@ -267,9 +267,9 @@ struct RecipeDetailView: View {
         // The photo and the card's corners reach the screen edges; the text keeps to the safe area above.
         .ignoresSafeArea(edges: hasArtwork ? [.top, .horizontal] : [])
         .scrollEdgeEffectHidden(hasArtwork && !titleScrolledAway, for: .top)
-        .trackingVideoScroll($scrolled, active: recipe.youTubeVideoID != nil)
+        .trackingVideoScroll($scrolled, active: recipe.video != nil)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > (hasArtwork ? Self.bannerHeight : 0) + 60 } action: { _, scrolledAway in
-            titleScrolledAway = scrolledAway && recipe.youTubeVideoID == nil
+            titleScrolledAway = scrolledAway && recipe.video == nil
         }
     }
 
@@ -293,7 +293,7 @@ struct RecipeDetailView: View {
         return HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    if recipe.youTubeVideoID != nil { video }
+                    if recipe.video != nil { video }
                     header
                     steps
                     footer
@@ -302,7 +302,7 @@ struct RecipeDetailView: View {
                 .frame(maxWidth: 720, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            .trackingVideoScroll($scrolled, active: recipe.youTubeVideoID != nil)
+            .trackingVideoScroll($scrolled, active: recipe.video != nil)
             .frame(width: fold?.minX)
             if let fold {
                 Color.clear.frame(width: fold.width)
@@ -345,14 +345,14 @@ struct RecipeDetailView: View {
 
     @ViewBuilder
     private var video: some View {
-        if let videoID = recipe.youTubeVideoID {
-            YouTubeEmbed(recipe: recipe, videoID: videoID, controller: player, scrolled: scrolled, viewportHeight: viewportHeight)
+        if let video = recipe.video {
+            VideoEmbed(recipe: recipe, video: video, controller: player, scrolled: scrolled, viewportHeight: viewportHeight)
                 .zIndex(1)
         }
     }
 
     private var hasArtwork: Bool {
-        guard recipe.youTubeVideoID == nil else { return false }
+        guard recipe.video == nil else { return false }
         if reservesArtwork { return true }
         // A recipe of yours always has the photo space; without a photo it asks for one.
         return previewSave != nil ? previewImage != nil : true
@@ -509,7 +509,7 @@ struct RecipeDetailView: View {
             Text("Add ingredients and steps when you have a recipe for it, and this becomes a full recipe.")
                 .foregroundStyle(.secondary)
             if previewSave == nil {
-                if recipe.youTubeVideoID != nil {
+                if recipe.video != nil {
                     Button(findingVideoRecipe ? "Looking…" : "Find the Recipe in This Video", systemImage: "sparkles") {
                         findingVideoRecipe = true
                         Task {
@@ -565,7 +565,7 @@ struct RecipeDetailView: View {
                                 .appFont(.footnote, weight: .bold)
                                 .foregroundStyle(Theme.accent)
                             Spacer(minLength: 0)
-                            if recipe.youTubeVideoID != nil, let seconds = recipe.timestamp(forStep: index) {
+                            if recipe.video != nil, let seconds = recipe.timestamp(forStep: index) {
                                 Button {
                                     player.play(from: seconds)
                                 } label: {
