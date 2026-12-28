@@ -799,7 +799,7 @@ struct RecipesHomeView: View {
                                      message: "Discover blogs, magazines and YouTube channels and see their newest recipes here.") { openRoute(.feeds) })
         case .recipes where library.recipes.isEmpty:
             return AnyView(emptyCard(section, symbol: "plus.circle", heading: "Add your first recipe",
-                                     message: "Tap + to paste a link or scan a page, or share one from Safari or YouTube.", action: nil))
+                                     message: "Tap the pencil to paste a link or scan a page, or share one from Safari or YouTube.", action: nil))
         default:
             return nil
         }
@@ -1382,13 +1382,13 @@ struct TagTile: View {
                         .appFont(.title2)
                         .foregroundStyle(accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                 }
             }
             .frame(width: width - 8, height: width - 8)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                     .strokeBorder(isOn ? accent : .clear, lineWidth: 3)
             }
             .overlay(alignment: .topTrailing) {
@@ -1456,7 +1456,7 @@ private struct HomeFilterSheet: View {
                         Text(filter.timeTitle).foregroundStyle(filter.limitsTime ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     }
                 }
-                Section("Show only") {
+                Section("Show Only") {
                     ForEach(QuickFilter.allCases, id: \.self) { quick in
                         Toggle(isOn: Binding(
                             get: { filter.quick.contains(quick) },

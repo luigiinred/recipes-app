@@ -61,7 +61,7 @@ struct MealieSharingPage: View {
             Text("Share Your Server")
         } footer: {
             if let failure {
-                Text(failure).foregroundStyle(.red)
+                WarningLabel(message: failure)
             } else {
                 Text("Each makes a link that opens Recipes and sets everything up. Send it, or open it on this device to try it. Delete the token under API Tokens in Mealie to revoke an account or read-only link; an invitation works once.")
             }
@@ -98,7 +98,7 @@ struct MealieSharingPage: View {
                 }
             }
             .onMove { discover.move(from: $0, to: $1) }
-            Button { addingServer = true } label: { Label("Add Server", systemImage: "plus") }
+            Button { addingServer = true } label: { Label("Add Server", systemImage: "plus.circle") }
         } header: {
             Text("Browse in Discover")
         } footer: {
@@ -263,7 +263,7 @@ struct JoinMealieSheet: View {
                     Text("Your Account on \(host)")
                 } footer: {
                     if let failure {
-                        Text(failure).foregroundStyle(.red)
+                        WarningLabel(message: failure)
                     } else {
                         Text(footer)
                     }

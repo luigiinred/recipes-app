@@ -325,8 +325,6 @@ struct FeedStreamView: View {
 
 /// Popular feeds a kind of cooking at a time: tap a tab or swipe between them.
 struct FeedDiscoverPage: View {
-    @Environment(\.appAccent) private var accent
-    @Environment(\.colorScheme) private var colorScheme
     @State private var kind = PopularFeed.Kind.allCases[0]
 
     var body: some View {
@@ -387,17 +385,7 @@ struct FeedDiscoverPage: View {
     }
 
     private func tab(_ kind: PopularFeed.Kind) -> some View {
-        let isOn = self.kind == kind
-        return Button { withAnimation(.snappy) { self.kind = kind } } label: {
-            Text(kind.rawValue)
-                .appFont(.subheadline, weight: .medium)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(isOn ? accent : accent.opacity(colorScheme == .dark ? 0.24 : 0.12), in: Capsule())
-                .foregroundStyle(isOn ? .white : accent.mix(with: colorScheme == .dark ? .white : .black, by: 0.35))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        FilterChip(title: kind.rawValue, selected: self.kind == kind) { withAnimation(.snappy) { self.kind = kind } }
     }
 }
 
@@ -457,11 +445,8 @@ struct FeedCaughtUp: View {
     var body: some View {
         let viewed = loader.items(for: library.feeds).filter { loader.isViewed($0.entry) }.count
         VStack(spacing: 14) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(accent)
-                .accessibilityHidden(true)
-            Text("You're All Caught Up").appFont(.title3, weight: .bold)
+            StateSymbol(name: "checkmark")
+            Text("You're all caught up").appFont(.title3, weight: .bold)
             Text(library.feeds.count == 1 ? "You've seen every new post from the feed you follow." :
                  "You've seen every new post from the \(library.feeds.count) feeds you follow.")
                 .appFont(.subheadline)
@@ -613,7 +598,7 @@ private struct FeedSwipePage: View {
             .overlay(alignment: .topTrailing) {
                 if viewed { FeedViewedBadge().padding(16) }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
@@ -693,7 +678,7 @@ struct FeedEntryRow: View {
     var body: some View {
         ThumbnailRow(title: entry.title) {
             FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
-                .recipeZoomSource(entry.zoomID, in: "feedRow", cornerRadius: 14)
+                .recipeZoomSource(entry.zoomID, in: "feedRow", cornerRadius: Radius.small)
         } subtitle: {
             if let date = entry.published { Text(date, format: .relative(presentation: .named)) }
         }
@@ -869,9 +854,8 @@ struct RecipeFeedsPage: View {
     @State private var adding = false
     var showsTabToggle = false
 
-
     var body: some View {
-        List {
+        ThemedForm {
             if showsTabToggle {
                 TabVisibilitySection(tab: .feeds)
                 ReadingFeedsSection()
@@ -883,16 +867,14 @@ struct RecipeFeedsPage: View {
                         Label(feed.title, systemImage: feed.symbol)
                     }
                     .swipeActions {
-                        Button("Unsubscribe", role: .destructive) { Task { await library.remove(feed) } }
+                        Button("Unfollow", role: .destructive) { Task { await library.remove(feed) } }
                     }
                 }
                 Button { adding = true } label: { Label("Add a Site, Feed or YouTube Channel…", systemImage: "plus") }
             } header: {
                 Text("Your Feeds")
             } footer: {
-                Text("Everything you follow. Tap one to preview its newest posts, or swipe to unsubscribe. Search YouTube by channel name, or paste any recipe site's address and Recipes finds its feed.")
-                    .appFont(.footnote)
-                    .foregroundStyle(.secondary)
+                Text("Everything you follow. Tap one to preview its newest posts, or swipe to unfollow. Search YouTube by channel name, or paste any recipe site's address and Recipes finds its feed.")
             }
             ForEach(PopularFeed.Kind.allCases, id: \.self) { kind in
                 Section("Discover: \(kind.rawValue)") {
@@ -900,7 +882,8 @@ struct RecipeFeedsPage: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .formStyle(.grouped)
+        .settingsSpacing()
         .themedCanvas()
         .navigationTitle(showsTabToggle ? "Discover" : "Feeds")
         #if os(iOS)

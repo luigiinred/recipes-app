@@ -32,7 +32,7 @@ enum Appearance: String, CaseIterable, Identifiable {
         switch self {
         case .light: "Light"
         case .dark: "Dark"
-        case .system: "Auto"
+        case .system: "System"
         }
     }
 
@@ -445,10 +445,19 @@ struct ThemedForm<Content: View>: View {
     }
 }
 
+/// Thumbnails and small tiles, cards and grouped rows, then photo cards.
+enum Radius {
+    static let small: CGFloat = 12
+    static let medium: CGFloat = 18
+    static let large: CGFloat = 24
+}
+
 extension View {
     /// `raised` rows are cards on the page, as in inset grouped lists; the rest sit flush on it.
     func themedRow(raised: Bool = false) -> some View { modifier(ThemedRow(raised: raised)) }
     func appTheme() -> some View { modifier(AppThemeModifier()) }
     func appFont(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> some View { modifier(AppFont(style: style, weight: weight)) }
+    /// The small uppercase label over a block of content.
+    func eyebrow() -> some View { appFont(.caption, weight: .semibold).tracking(1).textCase(.uppercase) }
     func themedCanvas(_ isOn: Bool = true) -> some View { modifier(ThemedCanvas(isOn: isOn)) }
 }

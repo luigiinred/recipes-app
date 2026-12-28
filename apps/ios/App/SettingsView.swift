@@ -221,7 +221,7 @@ private struct RecipesSettingsPage: View {
     var body: some View {
         ThemedForm {
             Section {
-                Picker("Mark recipes with", selection: $ratingStyle) {
+                Picker("Mark Recipes With", selection: $ratingStyle) {
                     ForEach(RatingStyle.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                 }
             } header: {
@@ -243,7 +243,7 @@ private struct RecipesSettingsPage: View {
                     }
                 }
             } header: {
-                Text("Recipe details")
+                Text("Recipe Details")
             } footer: {
                 Text("What shows under each recipe's title in cards and lists.")
             }
@@ -258,9 +258,9 @@ private struct RecipesSettingsPage: View {
                 Text("The buttons above the search bar. Choose which filters and tags they show and in what order.")
             }
             Section {
-                Toggle("Remember last sort", isOn: $remembersSort)
+                Toggle("Remember Last Sort", isOn: $remembersSort)
                 if !remembersSort {
-                    Picker("Default sort", selection: $defaultSort) {
+                    Picker("Default Sort", selection: $defaultSort) {
                         ForEach(RecipeSort.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
                     }
                 }
@@ -275,14 +275,14 @@ private struct RecipesSettingsPage: View {
             Section {
                 Toggle("Show Delete", isOn: $showDeleteSwipe)
             } header: {
-                Text("Swipe actions")
+                Text("Swipe Actions")
             } footer: {
                 Text("Swipe a recipe left for Up Next and Favorite. Turn this on to add Delete, which always asks before removing anything.")
             }
             Section {
-                Toggle("Keep the screen awake", isOn: $keepAwake)
+                Toggle("Keep the Screen Awake", isOn: $keepAwake)
             } header: {
-                Text("Cook mode")
+                Text("Cook Mode")
             } footer: {
                 Text("Stops the screen from locking while you're following a recipe.")
             }
@@ -443,18 +443,18 @@ private struct PlannerSettingsPage: View {
         ThemedForm {
             TabVisibilitySection(tab: .plan)
             Section {
-                Picker("Add recipes as", selection: $defaultMeal) {
+                Picker("Add Recipes As", selection: $defaultMeal) {
                     ForEach(MealChoice.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                 }
             } footer: {
                 Text("Automatic files a recipe under breakfast, lunch, a snack, or dinner based on the time of day. You can still change the meal whenever you add one. Recipes in Up Next leave the queue when you plan them.")
             }
             Section("My Week") {
-                Picker("Week starts on", selection: $weekStart) {
+                Picker("Week Starts On", selection: $weekStart) {
                     ForEach(AppSettings.WeekStart.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                 }
             }
-            Section("Meals to plan") {
+            Section("Meals to Plan") {
                 ForEach(Meal.allCases, id: \.self) { meal in
                     Toggle(isOn: shown(meal)) { Label(meal.title, systemImage: meal.symbol) }
                 }
@@ -541,21 +541,21 @@ struct RemindersSettingsPage: View {
     var body: some View {
         ThemedForm {
             Section {
-                reminder("Log dinner", isOn: $logOn, minutes: $logMinutes, weekday: nil)
+                reminder("Log Dinner", isOn: $logOn, minutes: $logMinutes, weekday: nil)
             } header: {
-                Text("Every day")
+                Text("Every Day")
             } footer: {
                 Text("A nudge to log what you cooked. It names the dinner you planned, and stays quiet on days you've already logged something.")
             }
             Section {
-                reminder("Plan next week", isOn: $planOn, minutes: $planMinutes, weekday: $planWeekday)
+                reminder("Plan Next Week", isOn: $planOn, minutes: $planMinutes, weekday: $planWeekday)
             } header: {
                 Text("Planning")
             } footer: {
                 Text("Skipped for any week that already has a few meals planned.")
             }
             Section {
-                reminder("Add a recipe", isOn: $addOn, minutes: $addMinutes, weekday: $addWeekday)
+                reminder("Add a Recipe", isOn: $addOn, minutes: $addMinutes, weekday: $addWeekday)
             } header: {
                 Text("Saving")
             } footer: {
@@ -707,8 +707,8 @@ struct ThemeThumbnail: View {
             .padding(9)
         }
         .aspectRatio(0.75, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(.separator))
         .accessibilityHidden(true)
     }
 
@@ -742,7 +742,7 @@ struct ThemeTile<Thumbnail: View>: View {
                     .padding(3)
                     .overlay {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(accent, lineWidth: 3)
+                            RoundedRectangle(cornerRadius: Radius.small + 3, style: .continuous).strokeBorder(accent, lineWidth: 3)
                         }
                     }
                 Text(title)
@@ -892,8 +892,8 @@ private struct IntelligenceSettingsPage: View {
         ThemedForm {
             Section {
                 statusRow("Smart Plan for My Week", ready: status.isAvailable)
-                statusRow("Recipes from video captions", ready: status.isAvailable)
-                statusRow("Ideas from meal photos", ready: status.isAvailable)
+                statusRow("Recipes from Video Captions", ready: status.isAvailable)
+                statusRow("Ideas from Meal Photos", ready: status.isAvailable)
                 statusRow("Photos with Image Playground", ready: override?.imagePlayground ?? supportsImagePlayground)
             } footer: {
                 if status.isAvailable {
@@ -966,7 +966,7 @@ private struct PromptSettingsPage: View {
     var body: some View {
         ThemedForm {
             Section {
-                Toggle("Customize this prompt", isOn: customizing)
+                Toggle("Customize This Prompt", isOn: customizing)
             } footer: {
                 Text(action.summary)
             }
@@ -1033,20 +1033,20 @@ private struct DataSettingsPage: View {
                         tidyMessage = count == 0 ? "Every recipe is already tidy." : "Cleaned up \(count) \(count == 1 ? "recipe" : "recipes")."
                     }
                 } label: {
-                    Label("Tidy imported recipes", systemImage: "wand.and.sparkles")
+                    Label("Tidy Imported Recipes", systemImage: "wand.and.sparkles")
                 }
             } header: {
-                Text("Clean up")
+                Text("Clean Up")
             } footer: {
                 Text("Removes stray symbols from ingredients, turns labels like “Dressing:” into sections, splits steps that were pasted as one block, and adds tags you already use where a recipe fits.")
             }
             Section {
                 Button { Task { await prepareExport() } } label: {
-                    Label("Export all data as JSON", systemImage: "square.and.arrow.up")
+                    Label("Export All Data as JSON", systemImage: "square.and.arrow.up")
                 }
                 .disabled(isExporting)
             } header: {
-                Text("Your data")
+                Text("Your Data")
             } footer: {
                 Text("Saves every recipe, photo, planned meal, and grocery item to one JSON file that you own. Photos are included as base64.")
             }
@@ -1063,12 +1063,12 @@ private struct DataSettingsPage: View {
         ) { result in
             if case .failure(let error) = result { exportError = error.localizedDescription }
         }
-        .alert("Tidy imported recipes", isPresented: Binding(get: { tidyMessage != nil }, set: { if !$0 { tidyMessage = nil } })) {
+        .alert("Tidy Imported Recipes", isPresented: Binding(get: { tidyMessage != nil }, set: { if !$0 { tidyMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(tidyMessage ?? "")
         }
-        .alert("Couldn't export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+        .alert("Couldn't Export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(exportError ?? "")
