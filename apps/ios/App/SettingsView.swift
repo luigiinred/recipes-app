@@ -1165,8 +1165,26 @@ struct TabsSettingsPage: View {
         return ThemedForm {
             Section {
                 ForEach(shown) { item in
-                    Label(item.title, systemImage: item.symbol)
-                        .deleteDisabled(item.isLibrary && shown.filter(\.isLibrary).count == 1)
+                    let staysShown = item.isLibrary && shown.filter(\.isLibrary).count == 1
+                    #if os(iOS)
+                    Label(item.title, systemImage: item.symbol).deleteDisabled(staysShown)
+                    #else
+                    HStack {
+                        Label(item.title, systemImage: item.symbol)
+                        Spacer()
+                        if !staysShown {
+                            Button {
+                                tabOrderRaw = AppSettings.encode(shown.filter { $0 != item })
+                            } label: {
+                                Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                                    .padding(6).contentShape(Rectangle()).padding(-6)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remove \(item.title)")
+                            .help("Remove from the sidebar")
+                        }
+                    }
+                    #endif
                 }
                 .onMove { from, to in
                     var list = shown
@@ -1184,7 +1202,7 @@ struct TabsSettingsPage: View {
                 Text("Drag to reorder. Keep Kitchen, Recipes, or both. Settings is always in the sidebar.")
             }
             Section {
-                NavigationLink { HomeSettingsPage() } label: { Label("Home Sections", systemImage: "house") }
+                NavigationLink { HomeSettingsPage() } label: { Label("Kitchen Sections", systemImage: "house") }
             } footer: {
                 Text("What the Kitchen shows, and in what order.")
             }
@@ -1199,7 +1217,11 @@ struct TabsSettingsPage: View {
                                 Spacer()
                                 Image(systemName: "plus.circle.fill").foregroundStyle(.green)
                             }
+                            .contentShape(Rectangle())
                         }
+                        #if os(macOS)
+                        .buttonStyle(.plain)
+                        #endif
                         .accessibilityLabel("Add \(item.title)")
                     }
                 }
