@@ -285,7 +285,7 @@ struct FeedStreamView: View {
             } label: {
                 Image(systemName: "xmark")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .frame(width: 32, height: 32)
                     .contentShape(Circle())
             }
@@ -1046,7 +1046,7 @@ struct FollowFeedButton: View {
             }
         } label: {
             Image(systemName: subscribed == nil ? "plus.circle" : "checkmark.circle.fill")
-                .foregroundStyle(subscribed == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.accent))
+                .foregroundStyle(subscribed == nil ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Theme.accent))
                 .imageScale(.large)
         }
         .buttonStyle(.borderless)

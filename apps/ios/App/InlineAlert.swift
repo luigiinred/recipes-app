@@ -22,7 +22,8 @@ struct InlineAlert: View {
             Button(action: dismiss) {
                 Image(systemName: "xmark")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(.secondary)
+                    // In a borderless button, .secondary fades the accent instead of drawing gray.
+                    .foregroundStyle(Color.secondary)
                     .frame(width: 32, height: 32)
                     .contentShape(Circle())
             }
