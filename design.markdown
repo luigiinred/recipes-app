@@ -44,14 +44,14 @@ The default icon is a red pot on yellow, cut from flat paper shapes with a cream
 
 ### Marketing and App Store art
 
-Not used inside the app. Defined here so store art stays consistent.
+Not used inside the app. Defined here so store art stays consistent. The source is [`apps/ios/app-store/design`](apps/ios/app-store/design).
 
 | Role | Value |
 |---|---|
-| Canvas | `#2B2320` to `#1F1815`, a slight diagonal gradient, with a soft `#FF8A4C` glow at the top at 14% |
-| Headline | White, serif |
-| Headline highlight | Gradient `#FFC48A` to `#FF8A4C` on the emphasized words |
-| Light variant | `#FFFFFF` to `#FFF1E0`, text `#2B2320`, highlight `#E8672A` to `#C9402F` |
+| Backgrounds | Tomato `#E23D28`, basil `#14714A`, blueberry `#3448B8`, lemon `#FFC42E` |
+| Text | Cream `#FFF6E6`, or ink `#33190B` on lemon |
+| Type | Bricolage Grotesque ExtraBold headlines, Figtree SemiBold for the line below |
+| Art | Cut-paper foods with a cream edge, each used once per set and shared by two neighboring frames |
 
 ## Typography
 

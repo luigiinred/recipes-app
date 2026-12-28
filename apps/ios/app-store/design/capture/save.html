@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><style>
+body,#stage{width:100vw;height:100vh;background:#fff;font-family:NY;color:#1c1a19;overflow:hidden}
+#stage>*{position:absolute}
+</style><div id="stage"></div><script src="../config.js"></script><script src="lib.js"></script><script>
+// The app's own Share sheet, just after a save, over the made-up recipe page it came from.
+window.READY = (async () => {
+  await ready(['700 100px NY', '400 60px NY', '600 40px Figtree']);
+  const q = new URLSearchParams(location.search), d = q.get('device'), smart = q.get('sheet') === 'smart', W = innerWidth, H = innerHeight, phone = d === 'iphone' || d === 'iphone-duo';
+  const u = phone ? W / 402 : W / 1280;
+  if (smart) html(`<img src="../screens/real/${d === 'mac' ? 'mac/smartbase' : `raw/smartplan.${d}`}.png" style="left:0;top:0;width:${W}px">`);
+  else if (phone) {
+    html(`<div style="left:0;top:0;width:${W}px;height:${H * .5}px;background:url(../photos/new/pexels-36094517.jpg) center 45%/cover"></div>`);
+  } else {
+    html(`<div style="left:${60 * u}px;top:${44 * u}px;font:600 ${17 * u}px Figtree">Weeknight Table</div>`);
+    html(`<div style="left:${60 * u}px;top:${96 * u}px;font:700 ${58 * u}px/1.04 NY;width:${520 * u}px">Caprese Salad for a Hot Evening</div>`);
+    html(`<div style="left:${60 * u}px;top:${300 * u}px;font:400 ${19 * u}px/1.5 NY;width:${470 * u}px;color:#5b5552">Ripe tomatoes, mozzarella and basil with good olive oil. There is nothing to cook, so everything depends on the tomatoes. Leave them out of the fridge and slice them just before you eat.</div>`);
+    html(`<div style="left:${640 * u}px;top:${44 * u}px;width:${580 * u}px;height:${H}px;border-radius:${18 * u}px;background:url(../photos/new/pexels-36094517.jpg) center/cover"></div>`);
+  }
+  html('<div style="inset:0;background:rgba(0,0,0,.28)"></div>');
+  const src = `../screens/real/raw/${smart ? 'smartsheet' : phone ? 'share' : 'sharewide'}.${d}.png`;
+  const paper = smart ? '#F2F2F7' : '#FDF7EC';
+  if (phone) {
+    const y = d === 'iphone' ? H - 640 * u : 86 * u;
+    html(`<div style="left:0;top:${y}px;width:${W}px;height:${H}px;background:${paper};border-radius:${38 * u}px ${38 * u}px 0 0;overflow:hidden"><img src="${src}" style="width:100%;display:block"></div>`);
+    html(`<div style="left:${(W - 36 * u) / 2}px;top:${y + 8 * u}px;width:${36 * u}px;height:${5 * u}px;border-radius:9px;background:#c9c9cd"></div>`);
+  } else {
+    const w = 560 * u;
+    html(`<div style="left:${(W - w) / 2}px;top:${(d === 'mac' ? 60 : 74) * u}px;width:${w}px;background:${paper};border-radius:${(d === 'mac' ? 16 : 34) * u}px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.35)"><img src="${src}" style="width:100%;display:block"></div>`);
+  }
+  await decodeAll();
+})();
+</script>
