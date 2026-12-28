@@ -98,7 +98,7 @@ struct MealieSharingPage: View {
                 }
             }
             .onMove { discover.move(from: $0, to: $1) }
-            Button { addingServer = true } label: { Label("Add Server", systemImage: "plus") }
+            Button { addingServer = true } label: { Label("Add Server", systemImage: "plus.circle") }
         } header: {
             Text("Browse in Discover")
         } footer: {
