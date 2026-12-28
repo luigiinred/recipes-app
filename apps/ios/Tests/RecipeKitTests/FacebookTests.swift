@@ -95,7 +95,23 @@ final class FacebookTests: XCTestCase {
         XCTAssertTrue(grounded(["1 can refried beans", "2 egg"], "Pour a can of refried beans and two eggs"))
     }
 
+    func testAmountsTheSourceNeverGivesAreDropped() {
+        func ingredients(_ list: [String], _ source: String) -> [String]? {
+            SocialPostImporter.grounded(.init(ingredients: list, steps: ["Cook."], servings: nil, summary: ""), in: source)?.ingredients
+        }
+        XCTAssertEqual(
+            ingredients(["1 1/2 cups butter", "1 tsp salt", "6 eggs"], "a couple of slices of butter, just a teaspoon salt, crack the eggs"),
+            ["butter", "1 tsp salt", "eggs"]
+        )
+        XCTAssertEqual(
+            ingredients(["1 1/2 cups flour", "200 g sugar", "2 eggs"], "one and a half cups of flour, 200g sugar and two eggs"),
+            ["1 1/2 cups flour", "200 g sugar", "2 eggs"]
+        )
+        XCTAssertNil(ingredients(["1 cheesecake", "1 1/2 cups flour"], "thanks for watching, subscribe for more"))
+    }
+
     func testUnitRepeatedInTheQuantity() {
+        XCTAssertEqual(TranscriptRecipeExtractor.ingredientText(quantity: "pepper", unit: "pinches", item: "pepper"), "pepper")
         func text(_ quantity: String, _ unit: String, _ item: String) -> String {
             TranscriptRecipeExtractor.ingredientText(quantity: quantity, unit: unit, item: item)
         }
