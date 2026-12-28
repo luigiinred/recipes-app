@@ -79,11 +79,19 @@ The system SHALL store each planned meal as an entry with `id`, `recipeID` (opti
 - **THEN** an entry is saved with `recipeID` set to Chili's id, `title` "Chili", `day` "2026-10-21" and `meal` "dinner"
 
 ### Requirement: My Week view
-The system SHALL show one week of seven days, each a section headed by weekday and date with its entries sorted by meal (breakfast, lunch, dinner, snack) then title, followed by an "Add meal" row. Today's header carries a "Today" badge.
+The system SHALL show one week of seven days, each a section headed by weekday and date with an add button, and its entries sorted by meal (breakfast, lunch, dinner, snack), one line each: the meal's name, a bar in the meal's color, and the title. Today's header carries a "Today" badge. On iPhone this list is the default, and a toolbar button switches to one day at a time.
 
 #### Scenario: Day sections
 - **WHEN** the user opens My Week
 - **THEN** the current week is shown with seven day sections and today's section is badged "Today"
+
+### Requirement: Month view
+The system SHALL, on iPad, Mac and other regular widths, open Plan on a month grid with a Week / Month switch that is remembered. Each day shows its meals as chips in the meal's color; meals that don't fit are counted in an "N more" button that lists them. Picking a day highlights it and shows its add button, and a tall window lists the picked day's meals under the grid. Chips and Up Next items can be dragged onto any day.
+
+#### Scenario: Planning from the month
+- **GIVEN** Plan shows October on an iPad
+- **WHEN** the user drags a recipe from Up Next onto October 21
+- **THEN** it is planned for that day and shows as a chip there
 
 ### Requirement: Week navigation and week start
 The system SHALL let the user move to the previous or next week with chevron buttons, show a "Today" button when the shown week is not the current one, and start weeks on the day chosen in Settings > Planner > "Week starts on" (system default otherwise).

@@ -19,10 +19,10 @@ final class MealBoardDragUITests: XCTestCase {
         _ = try library.recipes.save(Recipe(title: "Lentil Stew", ingredients: ["1 cup lentils"], steps: ["Stew."]))
     }
 
-    private func launch() {
+    private func launch(asList: Bool = false) {
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-planShowsList", "NO"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-planShowsList", asList ? "YES" : "NO"]
         app.launch()
         openPlan()
         XCTAssertTrue(element("board.upNext").waitForExistence(timeout: 15), "Plan opens the board")
@@ -163,6 +163,28 @@ final class MealBoardDragUITests: XCTestCase {
 }
 
 extension MealBoardDragUITests {
+    func testDraggingAMealInTheListMovesItAhead() throws {
+        let plan = Library(root: root).mealPlan
+        try plan.save(MealPlanEntry(title: "Toast", day: today, meal: .dinner, position: 0))
+        try plan.save(MealPlanEntry(title: "Soup", day: today, meal: .dinner, position: 1))
+        launch(asList: true)
+        guard isPhone else { return }
+        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"))
+        waitFor({
+            let meals = try self.plan()
+            let soup = meals.first { $0.title == "Soup" }?.position ?? .infinity
+            let toast = meals.first { $0.title == "Toast" }?.position ?? -.infinity
+            return soup < toast
+        }, "Soup moves ahead of Toast")
+    }
+
+    func testDraggingFromUpNextIntoTheListPlansIt() throws {
+        launch(asList: true)
+        guard isPhone else { return }
+        drag(card("Queued Curry", in: "board.upNext"), onto: element("board.day.\(today)"))
+        waitFor({ try self.plan().contains { $0.title == "Queued Curry" && $0.day == self.today } }, "Queued Curry is planned today")
+    }
+
     func testDraggingAMealOntoAnotherMovesItAheadInTheDay() throws {
         let plan = Library(root: root).mealPlan
         try plan.save(MealPlanEntry(title: "Toast", day: today, meal: .dinner, position: 0))
