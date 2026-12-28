@@ -397,7 +397,7 @@ struct RecipeEditorView: View {
                         Label(hasPhoto ? "Change Photo" : "Add Photo", systemImage: "photo")
                     }
                     if hasPhoto {
-                        Button("Remove Photo", role: .destructive) { imageChange = .remove }
+                        Button("Remove Photo", systemImage: "trash", role: .destructive) { imageChange = .remove }
                             .buttonStyle(.borderless)
                     }
                 }

@@ -158,7 +158,7 @@ struct AddMealieServerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton() }
             }
             .safeAreaInset(edge: .bottom) { continueButton }
             .onAppear { focused = .address }
