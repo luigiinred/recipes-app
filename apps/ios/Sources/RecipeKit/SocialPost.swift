@@ -51,7 +51,7 @@ enum SocialPostImporter {
             progress?(.began(2))
             switch await TranscriptRecipeExtractor.run(title: recipe.title, transcript: source) {
             case .extracted(let extracted):
-                if isGrounded(extracted, in: source) { (recipe, complete) = build(from: post, extracted: extracted) }
+                if let extracted = grounded(extracted, in: source) { (recipe, complete) = build(from: post, extracted: extracted) }
             case .unavailable(let status): aiNote = status.explanation
             case .failed(let reason): aiNote = "Apple Intelligence couldn't write the recipe: \(reason)"
             }
@@ -84,6 +84,18 @@ enum SocialPostImporter {
             }
         }
         return named.count >= 2 && named.count * 2 > extracted.ingredients.count
+    }
+
+    /// Nil when the recipe is made up; otherwise the recipe without the amounts its source never gives.
+    static func grounded(_ extracted: TranscriptRecipeExtractor.Extracted, in source: String) -> TranscriptRecipeExtractor.Extracted? {
+        guard isGrounded(extracted, in: source) else { return nil }
+        var result = extracted
+        let amounts = SourceAmounts(source)
+        result.ingredients = extracted.ingredients.map { text in
+            let ingredient = Ingredient(parsing: text)
+            return ingredient.item.isEmpty || amounts.support(ingredient) ? text : ingredient.item
+        }
+        return result
     }
 
     static func build(from post: SocialPost, extracted: TranscriptRecipeExtractor.Extracted?) -> (Recipe, Bool) {
@@ -207,5 +219,41 @@ enum SocialPage {
 
     static func queryValue(_ name: String, in url: URL) -> String? {
         URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
+    }
+}
+
+/// The numbers and units a text mentions, in digits or in words.
+struct SourceAmounts {
+    private let numbers: Set<String>
+    private let units: Set<IngredientUnit>
+
+    private static let spoken: [String: String] = [
+        "a": "1", "an": "1", "one": "1", "two": "2", "couple": "2", "pair": "2", "three": "3", "four": "4",
+        "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "eleven": "11",
+        "twelve": "12", "dozen": "12", "fifteen": "15", "twenty": "20", "thirty": "30", "forty": "40",
+        "fifty": "50", "hundred": "100", "half": "1/2", "third": "1/3", "thirds": "2/3",
+        "quarter": "1/4", "quarters": "3/4",
+    ]
+
+    init(_ source: String) {
+        let words = source.lowercased().split { !$0.isLetter }.map(String.init)
+        numbers = Set(Self.numbers(in: source)).union(words.compactMap { Self.spoken[$0] })
+        units = Set(words.compactMap { IngredientUnit(alias: $0) })
+    }
+
+    func support(_ ingredient: Ingredient) -> Bool {
+        if let unit = ingredient.unit, !units.contains(unit) { return false }
+        return Self.numbers(in: ingredient.quantity).allSatisfy(numbers.contains)
+    }
+
+    private static func numbers(in text: String) -> [String] {
+        let fractions = ["½": " 1/2", "⅓": " 1/3", "⅔": " 2/3", "¼": " 1/4", "¾": " 3/4", "⅛": " 1/8"]
+        let plain = fractions.reduce(text) { $0.replacingOccurrences(of: $1.key, with: $1.value) }
+        return plain.matches(of: #/\d+(?:[./]\d+)?/#).flatMap { match -> [String] in
+            switch String(match.output) {
+            case let number where number.hasSuffix(".5"): [String(number.dropLast(2)), "1/2"].filter { $0 != "0" }
+            case let number: [number]
+            }
+        }
     }
 }

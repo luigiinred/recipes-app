@@ -58,7 +58,8 @@ public enum YouTubeImporter {
         if !complete, let transcript = video.transcript, AppleIntelligence.status.isAvailable {
             progress?(.began(2))
             switch await TranscriptRecipeExtractor.run(title: video.title, transcript: transcript) {
-            case .extracted(let extracted): (recipe, complete) = build(from: video, extracted: extracted)
+            case .extracted(let extracted):
+                if let extracted = SocialPostImporter.grounded(extracted, in: transcript) { (recipe, complete) = build(from: video, extracted: extracted) }
             case .unavailable(let status): aiNote = status.explanation
             case .failed(let reason): aiNote = "Apple Intelligence couldn't write the recipe: \(reason)"
             }
