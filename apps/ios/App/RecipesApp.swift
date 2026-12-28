@@ -34,6 +34,9 @@ struct RecipesApp: App {
                 .sizedFromEnvironment()
                 #endif
                 .task { await library.run() }
+                #if os(macOS)
+                .task { AppIconChoice.current.showInDock() }
+                #endif
                 .task { await mealie.run() }
                 .onChange(of: library.recipes) { mealie.request(); rescheduleReminders() }
                 .onChange(of: library.mealPlan) {

@@ -55,6 +55,13 @@ struct AppearanceSettingsPage: View {
                     .buttonStyle(.plain)
                     Text("Text size follows your device's settings.").appFont(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
                 }
+                group("App icon") {
+                    AppIconPicker()
+                    #if os(macOS)
+                    Text("On a Mac, your icon shows in the Dock while Recipes is open.")
+                        .appFont(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    #endif
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
