@@ -9,6 +9,7 @@ struct RootView: View {
     @EnvironmentObject private var cook: CookSession
     @EnvironmentObject private var router: AppRouter
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.appAccent) private var accent
     @State private var tab: AppSection
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var visit = 0
@@ -86,11 +87,13 @@ struct RootView: View {
                 RecipesTab(path: $recipesPath, query: $query, searchAtBottom: true)
             } else {
                 NavigationSplitView(columnVisibility: $columns) {
-                    AppSidebar(section: Binding(get: { tab }, set: choose))
+                    AppSidebar(section: Binding(get: { tab }, set: choose)).tint(accent)
                 } detail: {
                     page.id(PageID(section: tab, visit: visit))
                 }
                 .navigationSplitViewStyle(.balanced)
+                // A tint set here would color the toolbar icons too; pages get the accent from the window.
+                .tint(nil)
                 .environment(\.sidebarVisibility, $columns)
             }
         }
