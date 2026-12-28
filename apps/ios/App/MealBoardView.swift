@@ -30,7 +30,10 @@ struct MealBoardView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @AppStorage(AppSettings.Key.weekStart) private var weekStartSetting = AppSettings.WeekStart.system.rawValue
-    @AppStorage(AppSettings.Key.boardShowsUpNext) private var showsUpNext = true
+    @AppStorage(AppSettings.Key.boardShowsUpNext) private var keepsUpNextOpen = true
+    /// Beside a narrow calendar Up Next starts put away, without changing what a wide one remembers.
+    @State private var opensUpNextWhenNarrow = false
+    @State private var isNarrow = false
     /// A Mac window's search lists its results where Up Next sits, so Up Next steps aside while there are any.
     @Environment(\.windowSearchIsShowing) private var windowSearchIsShowing
     let open: (UUID) -> Void
@@ -77,6 +80,8 @@ struct MealBoardView: View {
         _smartPlanning = State(initialValue: showsSmartPlan)
     }
 
+    private var showsUpNext: Bool { isNarrow ? opensUpNextWhenNarrow : keepsUpNextOpen }
+
     private var isCompact: Bool {
         #if os(iOS)
         sizeClass != .regular
@@ -117,7 +122,9 @@ struct MealBoardView: View {
             }
             if !isCompact {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showsUpNext.toggle() } label: {
+                    Button {
+                        withAnimation(.snappy) { if isNarrow { opensUpNextWhenNarrow.toggle() } else { keepsUpNextOpen.toggle() } }
+                    } label: {
                         Label(showsUpNext ? "Hide Up Next" : "Show Up Next", systemImage: "sidebar.trailing")
                     }
                     .help(showsUpNext ? "Hide Up Next" : "Show Up Next")
@@ -180,7 +187,7 @@ struct MealBoardView: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: showsUpNext)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 640 } action: { isNarrow = $0 }
     }
 
     private var upNextColumn: some View {
