@@ -72,7 +72,9 @@ private struct ReviewPromptAccessory: ViewModifier {
     }
 }
 
-/// iPad shows the banner at the bottom of the recipe list, so it never changes the tab view's own safe area.
+#endif
+
+/// iPad and Mac show the banner at the bottom of the Kitchen.
 private struct ReviewPromptInset: ViewModifier {
     @EnvironmentObject private var library: RecipeLibrary
     @AppStorage(AppSettings.Key.onboardingCompleted) private var onboarded = false
@@ -88,7 +90,8 @@ private struct ReviewPromptInset: ViewModifier {
 }
 
 extension View {
+    #if os(iOS)
     func reviewPrompt() -> some View { modifier(ReviewPromptAccessory()) }
+    #endif
     func reviewPromptInset() -> some View { modifier(ReviewPromptInset()) }
 }
-#endif

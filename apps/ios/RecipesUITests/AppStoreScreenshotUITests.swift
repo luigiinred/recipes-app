@@ -34,7 +34,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
         sleep(3)
         let regular = app.windows.firstMatch.frame.width > 700
         // Hiding the sidebar would also dismiss the popover asking to open a link.
-        if regular, env["APP_STORE_OPEN_URL"]?.isEmpty ?? true { showTopTabBar() }
+        if regular, env["APP_STORE_OPEN_URL"]?.isEmpty ?? true { hideSidebar() }
 
         switch scene {
         case "home":
@@ -430,8 +430,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
     }
 
-    /// iPad remembers whether the tab bar is in the sidebar; the App Store shots show it across the top.
-    private func showTopTabBar() {
+    private func hideSidebar() {
         let hide = app.buttons["Hide Sidebar"].firstMatch
         guard hide.waitForExistence(timeout: 5) else { return }
         hide.tap()

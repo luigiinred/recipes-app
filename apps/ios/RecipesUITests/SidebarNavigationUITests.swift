@@ -17,45 +17,49 @@ final class SidebarNavigationUITests: XCTestCase {
         try? FileManager.default.removeItem(at: library)
     }
 
-    func testSidebarItemsSwitchPages() {
+    private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = library.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
-
-        XCTAssertTrue(app.staticTexts["Test Shakshuka"].waitForExistence(timeout: 15), "recipe list should show the recipe")
-
-        app.staticTexts["Plan"].firstMatch.click()
-        XCTAssertTrue(app.descendants(matching: .any)["board.upNext"].firstMatch.waitForExistence(timeout: 10), "Plan page should open on the board")
-
-        app.staticTexts["Groceries"].firstMatch.click()
-        XCTAssertTrue(app.textFields["Add item"].firstMatch.waitForExistence(timeout: 10), "Groceries page should show the add field")
-
-        app.staticTexts["All Recipes"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts["Test Shakshuka"].waitForExistence(timeout: 10), "All Recipes should list recipes again")
-
-        app.staticTexts["Favorites"].firstMatch.click()
-        XCTAssertFalse(app.staticTexts["Test Shakshuka"].waitForExistence(timeout: 2), "Favorites should be empty")
+        XCTAssertTrue(element(app, "Test Shakshuka").waitForExistence(timeout: 15), "the Kitchen should show the recipe")
+        return app
     }
 
-    func testClickingACategoryShowsItsRecipes() {
-        let app = XCUIApplication()
-        app.launchEnvironment["RECIPES_DIR"] = library.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO"]
-        app.launch()
+    private func element(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", label, label)).firstMatch
+    }
 
-        XCTAssertTrue(app.staticTexts["Test Carbonara"].waitForExistence(timeout: 15), "recipe list should show the recipe")
+    private func page(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        app.outlines["sidebar"].staticTexts[name].firstMatch
+    }
 
-        app.staticTexts["Breakfast"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts["Test Shakshuka"].waitForExistence(timeout: 10), "Breakfast should list its recipe")
-        XCTAssertFalse(app.staticTexts["Test Carbonara"].waitForExistence(timeout: 2), "Breakfast should hide other recipes")
+    func testSidebarItemsSwitchPages() {
+        let app = launch()
 
-        app.staticTexts["Dinner"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts["Test Carbonara"].waitForExistence(timeout: 10), "a parent category should list its children's recipes")
-        XCTAssertFalse(app.staticTexts["Test Shakshuka"].waitForExistence(timeout: 2), "Dinner should hide other recipes")
+        page(app, "Plan").click()
+        XCTAssertTrue(app.descendants(matching: .any)["board.upNext"].firstMatch.waitForExistence(timeout: 10), "Plan page should open on the board")
 
-        app.staticTexts["Pasta"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts["Test Carbonara"].waitForExistence(timeout: 10), "a subcategory should list its recipe")
+        page(app, "Groceries").click()
+        XCTAssertTrue(app.textFields["Add item"].firstMatch.waitForExistence(timeout: 10), "Groceries page should show the add field")
+
+        page(app, "Kitchen").click()
+        XCTAssertTrue(element(app, "Test Shakshuka").waitForExistence(timeout: 10), "the Kitchen should list recipes again")
+        XCTAssertFalse(page(app, "Breakfast").exists, "tags stay out of the sidebar")
+    }
+
+    func testClickingATagTileShowsItsRecipes() {
+        let app = launch()
+
+        element(app, "Dinner").click()
+        XCTAssertTrue(element(app, "Test Carbonara").waitForExistence(timeout: 10), "a parent tag should list its children's recipes")
+        XCTAssertFalse(element(app, "Test Shakshuka").waitForExistence(timeout: 2), "Dinner should hide other recipes")
+
+        element(app, "Pasta").click()
+        XCTAssertTrue(element(app, "Test Carbonara").waitForExistence(timeout: 10), "a subtag should list its recipe")
+
+        page(app, "Kitchen").click()
+        XCTAssertTrue(element(app, "Test Shakshuka").waitForExistence(timeout: 10), "clicking Kitchen again goes back to its top")
     }
 }
 #endif

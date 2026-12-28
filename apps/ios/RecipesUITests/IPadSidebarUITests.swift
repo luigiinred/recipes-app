@@ -18,26 +18,28 @@ final class IPadSidebarUITests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    func testSidebarNestsCollectionsAndCategoriesUnderRecipes() throws {
+    func testSidebarListsOnlyThePages() throws {
         let app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
         try XCTSkipUnless(app.windows.firstMatch.frame.width > 700, "needs an iPad-sized window")
 
-        for name in ["Recipes", "Plan", "Groceries", "Settings"] {
-            XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 15), "\(name) stays in the top tab bar")
+        let sidebar = app.descendants(matching: .any)["sidebar"].firstMatch
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 15))
+        for name in ["Kitchen", "Discover", "Plan", "Groceries", "Settings"] {
+            XCTAssertTrue(sidebar.staticTexts[name].firstMatch.exists, "\(name) is in the sidebar")
         }
+        XCTAssertFalse(sidebar.staticTexts["Breakfast"].exists, "tags stay in the Kitchen")
 
-        app.buttons["Toggle sidebar"].firstMatch.tap()
-        func row(_ label: String) -> XCUIElement {
-            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
-        }
-        let breakfast = row("Breakfast")
-        XCTAssertTrue(breakfast.waitForExistence(timeout: 10), "categories are listed under Recipes in the sidebar")
-        XCTAssertTrue(row("Most Recent").exists)
+        sidebar.staticTexts["Groceries"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["Add item"].firstMatch.waitForExistence(timeout: 10), "Groceries opens beside the sidebar")
+
+        sidebar.staticTexts["Kitchen"].firstMatch.tap()
+        let breakfast = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Breakfast'")).firstMatch
+        XCTAssertTrue(breakfast.waitForExistence(timeout: 10))
         breakfast.tap()
-        XCTAssertTrue(app.staticTexts["Pancakes"].firstMatch.waitForExistence(timeout: 10), "the category opens its recipes")
+        XCTAssertTrue(app.staticTexts["Pancakes"].firstMatch.waitForExistence(timeout: 10), "a tag tile opens its recipes")
         XCTAssertFalse(app.staticTexts["Brownies"].firstMatch.exists, "and only its recipes")
     }
 }

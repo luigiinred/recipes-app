@@ -691,7 +691,6 @@ struct DrinkPage: View {
     }
 }
 
-#if os(iOS)
 /// The favorite drinks as a row of cards for the Recipes home.
 struct HomeDrinksShelf: View {
     @EnvironmentObject private var library: RecipeLibrary
@@ -708,4 +707,3 @@ struct HomeDrinksShelf: View {
         }
     }
 }
-#endif

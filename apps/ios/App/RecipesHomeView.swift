@@ -1,4 +1,3 @@
-#if os(iOS)
 import RecipeKit
 import SwiftUI
 
@@ -376,7 +375,11 @@ struct RecipesHomeView: View {
     @State private var online = OnlineRecipeSearch()
     @StateObject private var drinkLookup = DrinksController()
     @State private var drinkMatches: [CocktailSummary] = []
+    #if os(iOS)
     @State private var keyboardShown = false
+    #else
+    private let keyboardShown = false
+    #endif
     @State private var freeTextItem: FreeTextItem?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.referenceDate) private var referenceDate
@@ -436,7 +439,13 @@ struct RecipesHomeView: View {
     @State private var showingSettings = false
 
     private var ratingStyle: RatingStyle { RatingStyle(rawValue: ratingStyleRaw) ?? .favorites }
-    private var isRegular: Bool { sizeClass == .regular }
+    private var isRegular: Bool {
+        #if os(iOS)
+        sizeClass == .regular
+        #else
+        true
+        #endif
+    }
     private var margin: CGFloat { isRegular ? 28 : 20 }
     private var sort: RecipeSort { remembersSort ? savedSort : chosenSort ?? defaultSort }
     private var sortBinding: Binding<RecipeSort> {
@@ -525,8 +534,10 @@ struct RecipesHomeView: View {
         .recipeActions(selection: $selection, addsAtTrailing: isHome, addsBesideSearch: addsBesideSearch)
         .task(id: onlineQuery) { await searchOnline() }
         .task(id: drinksEnabled ? onlineQuery : "") { await searchDrinks() }
+        #if os(iOS)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
+        #endif
         .toolbar {
             if !library.recipes.isEmpty, !isHome {
                 ToolbarItem(placement: .primaryAction) { sortMenu }
@@ -566,12 +577,10 @@ struct RecipesHomeView: View {
                 ForEach(HomeSection.blocks(sections)) { block in
                     switch block {
                     case .pages(let pages):
-                        #if os(iOS)
                         HomePages(pages: pages)
                             .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: Self.sectionGap, trailing: margin))
                             .listRowSeparator(.hidden)
                             .themedRow()
-                        #endif
                     case .section(let section):
                         listSection(section, items: items, total: all.count)
                     }
@@ -707,6 +716,7 @@ struct RecipesHomeView: View {
             }
             .padding(.vertical, 16)
         }
+        .defaultScrollAnchor(.top, for: .sizeChanges)
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
         .refreshable { await refresh() }
@@ -859,6 +869,7 @@ struct RecipesHomeView: View {
                 ? .init(title: tagsExpanded ? "Show Less" : "Show All", symbol: "chevron.down", turned: tagsExpanded,
                         accessibilityLabel: tagsExpanded ? "Show Fewer Tags" : "Show All Tags") { toggleTags() }
                 : nil)
+            .categoryRootDrop()
             .padding(.horizontal, margin)
             if tagsExpanded {
                 tagGrid(tagRows)
@@ -968,6 +979,8 @@ struct RecipesHomeView: View {
         let collection = RecipeCollection.category(node.path)
         return TagTile(title: node.name, collection: collection, symbol: node.children.isEmpty ? "tag" : "folder",
                        count: count(in: collection), isOn: isWithin(node), width: tagWidth, route: .tag(node.path))
+            .categoryDragAndDrop(node.path, axis: .horizontal)
+            .frame(width: tagWidth)
     }
 
     private func isWithin(_ node: CategoryNode) -> Bool {
@@ -1064,11 +1077,9 @@ struct RecipesHomeView: View {
         .accessibilityValue(sort.title)
     }
 
-    #if os(iOS)
     private var showsSettingsButton: Bool {
         isTabRoot && query.isEmpty && !isRegular && (showsPages || !AppSettings.tabs(hiddenTabsRaw).contains(.settings))
     }
-    #endif
 
     static func countText(_ count: Int) -> String { count == 1 ? "1 recipe" : "\(count) recipes" }
 
@@ -1084,7 +1095,6 @@ struct RecipesHomeView: View {
                 if !isHome { countLabel(count) }
             }
             Spacer(minLength: 0)
-            #if os(iOS)
             if showsSettingsButton {
                 Button { showingSettings = true } label: {
                     Image(systemName: "gearshape").font(.title3).frame(width: 36, height: 36)
@@ -1094,7 +1104,6 @@ struct RecipesHomeView: View {
                 .tint(.primary)
                 .accessibilityLabel("Settings")
             }
-            #endif
         }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).midY < 0 } action: { hidden in
             withAnimation(.easeInOut(duration: 0.2)) { titleInBar = hidden }
@@ -1481,12 +1490,14 @@ private struct HomeFilterSheet: View {
             }
             .navigationTitle("Filters")
             .navigationSubtitle("\(remaining) of \(library.recipes.count) recipes")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .primaryAction) {
                     Button("Reset") { withAnimation(.snappy) { filter = HomeFilter(query: filter.query) } }
                         .disabled(!filter.isActive)
                 }
@@ -1587,9 +1598,7 @@ private struct TimeHistogram: View {
     }
 }
 
-#endif
 
-#if os(iOS)
 /// A run of page tiles on Home, two to a row, in the order Settings → Layout gives them.
 struct HomePages: View {
     @EnvironmentObject private var library: RecipeLibrary
@@ -1636,8 +1645,3 @@ struct HomePages: View {
         }
     }
 }
-#endif
-
-#if os(iOS)
-/// Every Home section's heading: the title, and at most one accessory, always a tinted link with a small chevron.
-#endif
