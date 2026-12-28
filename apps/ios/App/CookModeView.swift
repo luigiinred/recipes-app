@@ -17,6 +17,11 @@ struct CookModeView: View {
     private var recipe: Recipe? { library.recipe(id: session.current)?.scaled(by: session.scale) }
 
     private static let margin: CGFloat = 20
+    #if os(macOS)
+    private static let wideWidth: CGFloat = 740
+    #else
+    private static let wideWidth: CGFloat = 860
+    #endif
     /// Room at the bottom of a step so its last line can scroll clear of the floating buttons.
     private static let floatingControlsClearance: CGFloat = 96
     private static let timerScheme = "recipes-timer"
@@ -24,7 +29,7 @@ struct CookModeView: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
-                let wide = geometry.size.width >= 860
+                let wide = geometry.size.width >= Self.wideWidth
                 let phone = geometry.size.width < 500
                 let short = geometry.size.height < 500
                 let fold = geometry.verticalFold
@@ -64,10 +69,16 @@ struct CookModeView: View {
                 .overlay(alignment: .bottom) {
                     if let recipe { controls(recipe, wide: wide) }
                 }
+                #if os(iOS)
                 .toolbar { toolbarContent }
+                #endif
             }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #else
+            // A Mac sheet's toolbar drops the title and all but one trailing button, so these are drawn here.
+            .safeAreaInset(edge: .top, spacing: 0) { titleView.frame(maxWidth: .infinity).padding(.vertical, 12) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { stepBar }
             #endif
         }
         .background(.background)
@@ -81,6 +92,32 @@ struct CookModeView: View {
         #endif
     }
 
+    #if os(macOS)
+    private var stepBar: some View {
+        HStack {
+            Button("Close") { session.isPresented = false }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close Cook Mode")
+            Spacer()
+            if let recipe, recipe.steps.count > 1 {
+                let step = stepIndex(recipe), count = recipe.steps.count
+                // A key press can run an action from an earlier render, so these read the step when pressed.
+                Button("Previous Step") { move(recipe, to: stepIndex(recipe) - 1, count: count) }
+                    .keyboardShortcut(.leftArrow, modifiers: [])
+                    .disabled(step == 0)
+                Button("Next Step") { move(recipe, to: stepIndex(recipe) + 1, count: count) }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
+                    .buttonStyle(.borderedProminent)
+                    .disabled(step == count - 1)
+            }
+        }
+        .controlSize(.large)
+        .padding(Self.margin)
+        .overlay(alignment: .top) { Divider() }
+    }
+    #endif
+
+    #if os(iOS)
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
@@ -89,6 +126,7 @@ struct CookModeView: View {
         }
         ToolbarItem(placement: .principal) { titleView }
     }
+    #endif
 
     private var titleView: some View {
         VStack(spacing: 2) {
@@ -123,12 +161,6 @@ struct CookModeView: View {
                 .id(recipe.id)
                 #else
                 stepPage(recipe, index: stepIndex(recipe), fontSize: fontSize)
-                    .background {
-                        Button("Previous Step") { move(recipe, to: stepIndex(recipe) - 1, count: steps.count) }
-                            .keyboardShortcut(.leftArrow, modifiers: []).opacity(0)
-                        Button("Next Step") { move(recipe, to: stepIndex(recipe) + 1, count: steps.count) }
-                            .keyboardShortcut(.rightArrow, modifiers: []).opacity(0)
-                    }
                 #endif
             }
         }
