@@ -91,7 +91,13 @@ struct SettingsView: View {
         }
         Section {
             if let writeReview {
-                Link(destination: writeReview) { Label("Leave a Review", systemImage: "star.bubble") }
+                Link(destination: writeReview) {
+                    #if os(iOS)
+                    Label { Text("Leave a Review").foregroundStyle(Color.primary) } icon: { Image(systemName: "star.bubble").foregroundStyle(.tint) }
+                    #else
+                    Label("Leave a Review", systemImage: "star.bubble").foregroundStyle(Color.primary)
+                    #endif
+                }
             }
             NavigationLink(value: SettingsPage.about) { Label("About & Feedback", systemImage: "info.circle") }
         } footer: {
@@ -183,8 +189,8 @@ private struct AboutSettingsPage: View {
                 }
             }
             Section {
-                Link(destination: FeedbackLink.url(for: .bug)) { Label("Report a Bug", systemImage: "ladybug") }
-                Link(destination: FeedbackLink.url(for: .feature)) { Label("Suggest a Change", systemImage: "lightbulb") }
+                Link(destination: FeedbackLink.url(for: .bug)) { Label("Report a Bug", systemImage: "ladybug").foregroundStyle(.tint) }
+                Link(destination: FeedbackLink.url(for: .feature)) { Label("Suggest a Change", systemImage: "lightbulb").foregroundStyle(.tint) }
             } header: {
                 Text("Feedback")
             } footer: {
@@ -193,7 +199,7 @@ private struct AboutSettingsPage: View {
             Section {
                 Button(action: showTour) { Label("Show Welcome Tour", systemImage: "sparkles") }
                 Link(destination: URL(string: "https://github.com/luigiinred/recipes-app")!) {
-                    Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right").foregroundStyle(.tint)
                 }
             }
         }
