@@ -94,8 +94,10 @@ struct RecipeListView: View {
         return List(selection: $selection) {
             #if os(iOS)
             if !subcategories.isEmpty {
-                Section("Categories") {
+                Section {
                     ForEach(subcategories) { CategoryRow(node: $0) }
+                } header: {
+                    SectionHeader(title: "Categories")
                 }
             }
             #endif
@@ -111,7 +113,7 @@ struct RecipeListView: View {
                 }
             } header: {
                 #if os(iOS)
-                if !subcategories.isEmpty, !items.isEmpty { Text("Recipes") }
+                if !subcategories.isEmpty, !items.isEmpty { SectionHeader(title: "Recipes") }
                 #endif
             }
             .listSectionSeparator(.hidden, edges: .top)

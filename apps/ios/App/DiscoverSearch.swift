@@ -155,16 +155,20 @@ struct DiscoverSearchResults: View {
     var body: some View {
         List {
             if !mine.isEmpty {
-                Section("My Recipes") {
+                Section {
                     ForEach(mine) { recipeLink($0).themedRow() }
+                } header: {
+                    SectionHeader(title: "My Recipes")
                 }
             }
             if !text.isEmpty {
                 ForEach(OnlineRecipeSearch.Group.allCases) { group in
                     let results = search.results(in: group)
                     if !results.isEmpty {
-                        Section(group.rawValue) {
+                        Section {
                             ForEach(results) { OnlineResultLink(result: $0).themedRow() }
+                        } header: {
+                            SectionHeader(title: group.rawValue)
                         }
                     }
                 }
