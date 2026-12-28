@@ -623,8 +623,6 @@ struct CategoryRow: View {
 /// A collection, category or Discover to open, as a tile.
 struct FolderTile: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @Environment(\.appearance) private var appearance
-    @Environment(\.appAccent) private var accent
     @Environment(\.discover) private var scope
     private let route: RecipesRoute
     private let title: String
@@ -642,22 +640,7 @@ struct FolderTile: View {
 
     var body: some View {
         NavigationLink(value: route) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol)
-                    .appFont(.title2)
-                    .foregroundStyle(accent)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).appFont(.headline).lineLimit(1)
-                    if let detail { Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(appearance.surface ?? Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            LinkTile(symbol: symbol, title: title, detail: detail)
         }
         .buttonStyle(.plain)
         .categoryDragAndDrop(scope == nil ? categoryPath : nil, axis: .horizontal)

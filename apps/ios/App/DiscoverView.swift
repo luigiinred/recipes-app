@@ -174,8 +174,6 @@ struct DiscoverSourcesView: View {
 
 /// Home's way into Discover: straight into the server when only one has been shared.
 struct DiscoverEntryTile: View {
-    @Environment(\.appearance) private var appearance
-    @Environment(\.appAccent) private var accent
     @Environment(\.openRecipesRoute) private var openRoute
     let sources: [DiscoverSource]
 
@@ -185,22 +183,7 @@ struct DiscoverEntryTile: View {
 
     var body: some View {
         Button { openRoute(.discoverHome(sources)) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "binoculars")
-                    .appFont(.title2)
-                    .foregroundStyle(accent)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Browse Shared Recipes").appFont(.headline).lineLimit(1)
-                    Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(appearance.surface ?? Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            LinkTile(symbol: "binoculars", title: "Browse Shared Recipes", detail: detail)
         }
         .buttonStyle(.borderless)
         .foregroundStyle(.primary)
@@ -349,8 +332,6 @@ struct MealieServersShelf: View {
 }
 
 struct MealieServerTile: View {
-    @Environment(\.appearance) private var appearance
-    @Environment(\.appAccent) private var accent
     let title: String
     let detail: String
     let symbol: String
@@ -370,19 +351,7 @@ struct MealieServerTile: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).appFont(.title2).foregroundStyle(accent).frame(width: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).appFont(.headline).lineLimit(1)
-                if !detail.isEmpty { Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(appearance.surface ?? Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        LinkTile(symbol: symbol, title: title, detail: detail)
     }
 }
 

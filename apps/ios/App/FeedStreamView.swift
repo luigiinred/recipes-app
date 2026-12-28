@@ -260,18 +260,7 @@ struct FeedStreamView: View {
 
     private var drinksLink: some View {
         NavigationLink { DrinksView() } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "wineglass").appFont(.title2).foregroundStyle(accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Drinks").appFont(.headline)
-                    Text("By spirit or ingredient").appFont(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
-            }
-            .padding(16)
-            .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            LinkTile(symbol: "wineglass", title: "Drinks", detail: "By spirit or ingredient")
         }
         .buttonStyle(.plain)
         .padding(.horizontal)
@@ -281,7 +270,7 @@ struct FeedStreamView: View {
         HStack(spacing: 8) {
             NavigationLink { FeedDiscoverPage() } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: "flame").appFont(.title2).foregroundStyle(accent)
+                    Image(systemName: "flame").appFont(.title2).foregroundStyle(accent).frame(width: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Popular Feeds").appFont(.headline)
                         Text("Recipe sites by kind of cooking").appFont(.subheadline).foregroundStyle(.secondary)
@@ -306,7 +295,7 @@ struct FeedStreamView: View {
         .padding(.vertical, 16)
         .padding(.leading, 16)
         .padding(.trailing, 8)
-        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .tintedCard()
         .padding(.horizontal)
     }
 

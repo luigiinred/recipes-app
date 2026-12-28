@@ -1608,7 +1608,10 @@ struct HomePages: View {
 
     private func tile(_ page: HomeSection) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: page.symbol)
+            // Symbols differ in height; a hidden one evens out the tiles in a row.
+            Image(systemName: "calendar")
+                .hidden()
+                .overlay(alignment: .leading) { Image(systemName: page.symbol).fixedSize() }
                 .appFont(.title2)
                 .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 2) {
@@ -1618,8 +1621,7 @@ struct HomePages: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .tintedCard()
     }
 
     private func detail(_ page: HomeSection) -> String {

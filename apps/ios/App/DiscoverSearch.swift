@@ -429,8 +429,7 @@ struct SearchTheWebLink: View {
                     Spacer(minLength: 0)
                 }
                 .padding(14)
-                .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .contentShape(Rectangle())
+                .tintedCard()
             }
         }
     }

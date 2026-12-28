@@ -33,7 +33,7 @@ struct InlineAlert: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .tintedCard()
         .scaleEffect(dismissing ? 0.94 : 1, anchor: .top)
         .opacity(dismissing ? 0 : 1)
         .blur(radius: dismissing ? 3 : 0)
