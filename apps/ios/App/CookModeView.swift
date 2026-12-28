@@ -138,8 +138,9 @@ struct CookModeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Step \(index + 1) of \(recipe.steps.count)")
-                    .font(.app(.subheadline, weight: .semibold, family: fontFamily).smallCaps())
-                    .tracking(1.2)
+                    .font(.app(.subheadline, weight: .semibold, family: fontFamily))
+                    .tracking(1)
+                    .textCase(.uppercase)
                     .foregroundStyle(accent)
                 timerHighlighted(recipe.steps[index], ingredients: recipe.ingredients)
                     .font(fontFamily.map { .custom($0, fixedSize: fontSize) } ?? .system(size: fontSize))
@@ -415,7 +416,7 @@ struct CookStepIngredients: View {
         let used = IngredientMatcher.indices(in: recipe.steps[step], ingredients: recipe.ingredients)
         if !used.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("FOR THIS STEP").appFont(.caption, weight: .semibold).tracking(1.5).foregroundStyle(.secondary)
+                Text("For This Step").eyebrow().foregroundStyle(.secondary)
                 ForEach(used, id: \.self) { index in
                     IngredientLine(text: recipe.ingredients[index]).appFont(.title3)
                         .conversionMenu(for: recipe.ingredients[index])

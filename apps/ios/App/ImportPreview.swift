@@ -136,7 +136,7 @@ struct RecipePreviewContent: View {
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased()).appFont(.caption, weight: .bold).tracking(1.2).foregroundStyle(.secondary)
+            Text(title).eyebrow().foregroundStyle(.secondary)
             content()
         }
     }

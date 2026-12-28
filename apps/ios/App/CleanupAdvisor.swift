@@ -300,7 +300,7 @@ private struct ChangeRow: View {
 
     private func side(_ label: String, _ lines: [String], removed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased()).appFont(.caption2, weight: .bold).foregroundStyle(removed ? Color.red.opacity(0.8) : accent)
+            Text(label).eyebrow().foregroundStyle(removed ? Color.red.opacity(0.8) : accent)
             if lines.isEmpty {
                 Text("Nothing").italic().foregroundStyle(.secondary)
             }
