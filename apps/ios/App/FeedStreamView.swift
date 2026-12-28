@@ -905,6 +905,8 @@ struct RecipeFeedsPage: View {
                 Text("Your Feeds")
             } footer: {
                 Text("Everything you follow. Tap one to preview its newest posts, or swipe to unsubscribe. Search YouTube by channel name, or paste any recipe site's address and Recipes finds its feed.")
+                    .appFont(.footnote)
+                    .foregroundStyle(.secondary)
             }
             ForEach(PopularFeed.Kind.allCases, id: \.self) { kind in
                 Section("Discover: \(kind.rawValue)") {
