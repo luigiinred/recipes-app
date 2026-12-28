@@ -27,7 +27,10 @@ public enum RecipeImporter {
 
     public static func importResult(from url: URL, progress: ImportProgress? = nil) async throws -> ImportResult {
         if YouTubeImporter.videoID(from: url) != nil { return try await YouTubeImporter.importResult(from: url, progress: progress) }
-        if FacebookImporter.handles(url) { return try await FacebookImporter.importResult(from: url, progress: progress) }
+        if FacebookImporter.handles(url) { return try await SocialPostImporter.importResult(progress: progress) { try await FacebookImporter.fetchPost(from: url) } }
+        if InstagramImporter.handles(url) { return try await SocialPostImporter.importResult(progress: progress) { try await InstagramImporter.fetchPost(from: url) } }
+        if TikTokImporter.handles(url) { return try await SocialPostImporter.importResult(progress: progress) { try await TikTokImporter.fetchPost(from: url) } }
+        if PinterestImporter.handles(url) { return try await PinterestImporter.importResult(from: url, progress: progress) }
         progress?(.plan(["Fetching the page", "Reading the recipe", "Downloading photos"]))
         progress?(.began(0))
         let html = try await fetchHTML(from: url)
