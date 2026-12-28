@@ -75,3 +75,23 @@ struct RecipeRowsSkeleton: View {
         .allowsHitTesting(false)
     }
 }
+
+/// An article that's still opening in the reader: a title, a photo and paragraphs.
+struct ArticleSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("An article title that wraps onto two lines").appFont(.largeTitle, weight: .bold)
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.quaternary).aspectRatio(16 / 10, contentMode: .fit)
+            ForEach(0..<4, id: \.self) { _ in
+                Text("A paragraph of the article, a few lines long, standing in for the words while the page is read and laid out.")
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .frame(maxWidth: 700, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .loadingPlaceholder()
+        .allowsHitTesting(false)
+    }
+}

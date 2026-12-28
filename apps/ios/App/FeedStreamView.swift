@@ -435,7 +435,7 @@ private struct FeedStream: View {
                 }
             }
             if allViewed, loader.hasMore(library.feeds) {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                FeedCard(entry: .placeholder(0), source: "Recipe site").loadingPlaceholder()
             } else if !all.isEmpty, !loader.hasMore(library.feeds) {
                 FeedCaughtUp().padding(.top, allViewed ? 0 : 8)
             }
@@ -555,7 +555,8 @@ private struct FeedSwipeStream: View {
                     EmptyStateView(symbol: "dot.radiowaves.up.forward", title: "No posts yet", message: "New posts from the feeds you follow show up here.")
                         .containerRelativeFrame([.horizontal, .vertical])
                 } else if items.isEmpty, loader.hasMore(library.feeds) {
-                    ProgressView()
+                    FeedSwipePage(item: FeedStreamItem(entry: .placeholder(0), source: "Recipe site"), viewed: false)
+                        .loadingPlaceholder()
                         .containerRelativeFrame([.horizontal, .vertical])
                         .task(id: loader.items(for: library.feeds).count) { await loader.loadMore(library.feeds) }
                 } else if items.isEmpty || !loader.hasMore(library.feeds) {

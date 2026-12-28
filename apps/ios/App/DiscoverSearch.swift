@@ -402,12 +402,14 @@ private struct OnlineResultImage: View {
 
 struct OnlineSearchProgress: View {
     var body: some View {
-        HStack(spacing: 10) {
-            ProgressView().controlSize(.small)
-            Text("Searching online…").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "Searching online…")
+            VStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { _ in RecipeRow(recipe: .placeholder) }
+            }
+            .loadingPlaceholder()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 6)
+        .allowsHitTesting(false)
     }
 }
 
@@ -549,7 +551,7 @@ struct RecipeWebBrowser: View {
             if let page {
                 WebView(page).ignoresSafeArea(edges: .bottom)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                RecipeRowsSkeleton().padding(.top, 16)
             }
         }
         .navigationTitle(title)

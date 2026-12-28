@@ -184,7 +184,7 @@ struct ArticleReader: View {
             } else if failed {
                 WebView(url: entry.link)
             } else {
-                ProgressView("Opening in Reader…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ArticleSkeleton()
             }
         }
         .preferredColorScheme(page == nil ? nil : theme.colorScheme)
