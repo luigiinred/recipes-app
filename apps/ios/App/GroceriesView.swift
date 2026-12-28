@@ -52,7 +52,7 @@ struct GroceriesView: View {
                     }
                 } else {
                     ForEach(groups) { group in
-                        Section(group.title) { ForEach(group.items) { row($0) } }
+                        section(group.title) { ForEach(group.items) { row($0) } }
                     }
                     Section { addField }
                 }
@@ -99,7 +99,7 @@ struct GroceriesView: View {
     @ViewBuilder
     private func section(_ title: String?, @ViewBuilder content: () -> some View) -> some View {
         if let title {
-            Section(title) { content() }
+            Section { content() } header: { SectionHeader(title: title) }
         } else {
             Section { content() }
         }
