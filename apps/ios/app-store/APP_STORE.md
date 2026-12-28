@@ -194,6 +194,10 @@ Upload in file order: the food only lines up when neighbors stay together. App S
 
 The header, search and universal images put the pot icon and "Every recipe, one place" among the same foods. They carry no pricing, URLs, other platforms or awards, per Apple's guidance. Preview them in App Store Connect's template before uploading, because Apple's safe areas differ slightly between the three.
 
+### Preview video
+
+[`preview/iphone.mp4`](preview/iphone.mp4) is the iPhone app preview, in the same style. It needs the music credit in [`preview/music/CREDITS.md`](preview/music/CREDITS.md) wherever it is shown. [`preview/README.md`](preview/README.md) has how to change it.
+
 ### Notes on the screenshots
 
 - **The screens are the app's own views**, drawn by a test with the recipes in [`ScreenshotData/`](../ScreenshotData/), not photographed on a device. Developer Tools can add the same recipes to the app. The status bar, device frames and enlarged callouts are added by the templates.

@@ -40,7 +40,7 @@ for recipe in reversed(demo["recipes"]):
 today = datetime.date.today()
 sunday = today - datetime.timedelta(days=(today.weekday() + 1) % 7)
 for entry in demo["plan"]:
-    # The preview videos fill the week's open dinners, so they start with most of them empty.
+    # The preview video adds a dinner, so its week starts with open ones.
     if os.environ.get("APP_PREVIEW_SPARSE") and entry["meal"] == "dinner" and entry["weekday"] < 5:
         continue
     run("plan", "add", entry["title"], "--date", str(sunday + datetime.timedelta(days=entry["weekday"])), "--meal", entry["meal"])
@@ -56,35 +56,4 @@ checked = [item["text"].lower() for item in demo["groceries"] if item["checked"]
 for entry in json.loads(run("groceries", "list", "--json")):
     if any(text.endswith(entry["name"].lower()) for text in checked):
         run("groceries", "check", entry["id"][:8])
-if os.environ.get("APP_PREVIEW_LASAGNA"):
-    # A real recipe imported from the web, so the preview videos can follow one recipe through the app.
-    src = f"{HERE}/../preview/seed/lasagna"
-    for folder in ("Recipes", "Images", "StepImages"):
-        os.makedirs(f"{lib}/{folder}", exist_ok=True)
-        for name in os.listdir(f"{src}/{folder}"):
-            shutil.copy(f"{src}/{folder}/{name}", f"{lib}/{folder}/{name}")
-    # First in Up Next, so the week's recipe picker offers it at the top.
-    for name in os.listdir(f"{lib}/Recipes"):
-        path = f"{lib}/Recipes/{name}"
-        recipe = json.load(open(path))
-        if recipe["title"] == "World's Best Lasagna":
-            recipe.update(wantToCook=True, queuedAt="2020-01-01T00:00:00Z")
-            if os.environ.get("APP_PREVIEW_MESSY"):
-                # How a list looks when it is copied from some blogs: bullets, and labels sitting in the list. Clean Up turns them into sections.
-                items = ["▢ " + i for i in recipe["ingredients"]]
-                items.insert(0, "FOR THE SAUCE:")
-                items.insert(items.index("▢ 12 lasagna noodles"), "FOR THE LAYERS:")
-                recipe["ingredients"] = items
-            json.dump(recipe, open(path, "w"))
-    if os.environ.get("APP_PREVIEW_WEEK"):
-        run("add", "--title", "Taco night")
-        run("plan", "add", "World's Best Lasagna", "--date", str(sunday), "--meal", "dinner")
-        run("plan", "add", "Taco night", "--date", str(sunday + datetime.timedelta(days=1)), "--meal", "dinner")
-        # Planned recipes leave Up Next, so Smart Plan doesn't pick the lasagna a second time.
-        for name in os.listdir(f"{lib}/Recipes"):
-            path = f"{lib}/Recipes/{name}"
-            recipe = json.load(open(path))
-            if recipe["title"] == "World's Best Lasagna":
-                recipe.pop("queuedAt", None); recipe["wantToCook"] = False
-                json.dump(recipe, open(path, "w"))
 print(lib)
