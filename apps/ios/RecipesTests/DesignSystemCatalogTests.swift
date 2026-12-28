@@ -79,11 +79,11 @@ struct DesignSystemCatalogTests {
             item("chip-tag", "Chips", "Tag chip", width: 140, source: "TagEditor.swift · TagChip", note: "12 × 6 padding, capsule.") {
                 Text("Dinner").appFont(.subheadline, weight: .medium).tagChip().fixedSize()
             },
-            item("chip-filter", "Chips", "Filter chip, off", width: 140, source: "DrinksView.swift · DrinkChip") {
-                DrinkChip(title: "Rum") {}.fixedSize()
+            item("chip-filter", "Chips", "Filter chip, off", width: 140, source: "FilterChip.swift · FilterChip") {
+                FilterChip(title: "Rum") {}.fixedSize()
             },
-            item("chip-filter-on", "Chips", "Filter chip, on", width: 140, source: "DrinksView.swift · DrinkChip(selected:)") {
-                DrinkChip(title: "Rum", selected: true) {}.fixedSize()
+            item("chip-filter-on", "Chips", "Filter chip, on", width: 140, source: "FilterChip.swift · FilterChip(selected:)") {
+                FilterChip(title: "Rum", selected: true) {}.fixedSize()
             },
             item("header-section", "Headers", "Section header (the one standard heading)", width: phoneContent, source: "SectionHeader.swift · SectionHeader") {
                 SectionHeader(title: "Favorites", accessory: header)
