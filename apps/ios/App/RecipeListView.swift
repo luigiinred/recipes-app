@@ -204,7 +204,7 @@ struct EmptyLibraryView: View {
             EmptyStateView(symbol: "book.closed", title: "No recipes yet",
                            message: "Tap + to add one, share one from Safari, or use the recipes command-line tool.")
         } else if let message = library.errorMessage {
-            ContentUnavailableView("Couldn't load recipes", systemImage: "exclamationmark.triangle", description: Text(message))
+            EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipes", message: message)
         } else {
             RecipeRowsSkeleton()
                 .padding(.top, 16)
@@ -284,10 +284,7 @@ struct CategoryScanSheet: View {
             .listStyle(.plain)
             .overlay {
                 if candidates.isEmpty {
-                    ContentUnavailableView(
-                        "Nothing to add", systemImage: "checkmark.circle",
-                        description: Text("No other recipes look like they belong in \(CategoryTree.displayName(category)).")
-                    )
+                    EmptyStateView(symbol: "checkmark.circle", title: "Nothing to add", message: "No other recipes look like they belong in \(CategoryTree.displayName(category)).")
                 }
             }
             .panelTitle("Add to \(CategoryTree.components(category).last ?? category)")

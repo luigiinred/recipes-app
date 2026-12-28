@@ -107,7 +107,7 @@ struct CookModeView: View {
         let steps = recipe.steps
         return Group {
             if steps.isEmpty {
-                ContentUnavailableView("No steps", systemImage: "list.number")
+                EmptyStateView(symbol: "list.number", title: "No steps")
             } else {
                 #if os(iOS)
                 PageCurl(count: steps.count, index: Binding(get: { stepIndex(recipe) }, set: { move(recipe, to: $0, count: steps.count) })) { index in

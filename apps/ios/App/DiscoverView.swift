@@ -35,7 +35,7 @@ struct DiscoverPage: View {
         if let catalog = discover.catalog(for: sourceID) {
             DiscoverCatalogPage(catalog: catalog, route: route, open: open)
         } else {
-            ContentUnavailableView("Server Removed", systemImage: "binoculars", description: Text("This server isn't in Discover anymore."))
+            EmptyStateView(symbol: "binoculars", title: "Server removed", message: "This server isn't in Discover anymore.")
         }
     }
 }
@@ -101,7 +101,7 @@ private struct DiscoverRecipePage: View {
                 )
                 .transition(.opacity)
             } else if let failure {
-                ContentUnavailableView("Couldn't Load Recipe", systemImage: "exclamationmark.triangle", description: Text(failure))
+                EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipe", message: failure)
             } else {
                 RecipeDetailSkeleton(hasPhoto: library.hasImage(id))
             }
@@ -126,15 +126,11 @@ struct DiscoverStatusView: View {
         case .loading:
             RecipeRowsSkeleton().padding(.top, 16)
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Couldn't Reach \(catalog.source.name)", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
+            EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't reach \(catalog.source.name)", message: message) {
                 Button("Try Again") { Task { await catalog.load() } }
             }
         case .loaded:
-            ContentUnavailableView("No Recipes", systemImage: "binoculars", description: Text("\(catalog.source.name) has no recipes to browse yet."))
+            EmptyStateView(symbol: "binoculars", title: "No recipes", message: "\(catalog.source.name) has no recipes to browse yet.")
         }
     }
 }

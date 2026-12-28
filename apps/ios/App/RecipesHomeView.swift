@@ -1107,7 +1107,7 @@ struct RecipesHomeView: View {
         return query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Online results stand in for "No Results" until they're in and there are none.
+    /// Online results stand in for "No results" until they're in and there are none.
     private var showsNoMatches: Bool {
         onlineQuery.isEmpty || filter.isActive || (!online.isSearching && online.isEmpty)
     }
@@ -1174,27 +1174,19 @@ struct RecipesHomeView: View {
     @ViewBuilder
     private var noMatches: some View {
         if nothingFound {
-            ContentUnavailableView {
-                Label("No Results for “\(onlineQuery)”", systemImage: "magnifyingglass")
-            } description: {
-                Text("Nothing in your recipes or online matches.")
-            } actions: {
+            EmptyStateView(symbol: "magnifyingglass", title: "No results for “\(onlineQuery)”", message: "Nothing in your recipes or online matches.") {
                 SearchTheWebLink(query: onlineQuery, inList: !isRegular)
             }
             .frame(maxWidth: .infinity)
         } else if !filter.isActive, !query.isEmpty {
-            ContentUnavailableView.search(text: query).frame(maxWidth: .infinity)
+            EmptyStateView.search(query).frame(maxWidth: .infinity)
         } else {
             filteredOut
         }
     }
 
     private var filteredOut: some View {
-        ContentUnavailableView {
-            Label("No Matches", systemImage: "line.3.horizontal.decrease.circle")
-        } description: {
-            Text("No recipes match these filters.")
-        } actions: {
+        EmptyStateView(symbol: "line.3.horizontal.decrease.circle", title: "No matches", message: "No recipes match these filters.") {
             Button("Clear Filters") { filter = HomeFilter() }
         }
         .frame(maxWidth: .infinity)

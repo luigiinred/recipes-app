@@ -21,7 +21,7 @@ struct EmptyStateView<Actions: View>: View {
             if let message {
                 Text(message).appFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-            actions.padding(.top, 6)
+            actions.buttonStyle(.bordered).padding(.top, 6)
         }
         .padding(28)
         .frame(maxWidth: 360)
@@ -33,6 +33,10 @@ struct EmptyStateView<Actions: View>: View {
 extension EmptyStateView where Actions == EmptyView {
     init(symbol: String, title: String, message: String? = nil) {
         self.init(symbol: symbol, title: title, message: message) { EmptyView() }
+    }
+
+    static func search(_ text: String) -> Self {
+        Self(symbol: "magnifyingglass", title: "No results for “\(text)”", message: "Check the spelling or try a new search.")
     }
 }
 

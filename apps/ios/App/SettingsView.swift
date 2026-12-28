@@ -65,7 +65,7 @@ struct SettingsView: View {
                 #endif
         } detail: {
             NavigationStack {
-                if let page { destination(page) } else { ContentUnavailableView("Settings", systemImage: "gearshape") }
+                if let page { destination(page) } else { EmptyStateView(symbol: "gearshape", title: "Settings") }
             }
         }
     }
