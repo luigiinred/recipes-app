@@ -89,7 +89,7 @@ struct AddToPlanSheet: View {
             .listStyle(.plain)
             .overlay {
                 if otherRecipes.isEmpty, queuedRecipes.isEmpty, queuedNotes.isEmpty, typed.isEmpty {
-                    ContentUnavailableView.search(text: search)
+                    EmptyStateView.search(search)
                 }
             }
             .searchable(text: $search, isPresented: $isSearching, prompt: "Search recipes or type a meal")

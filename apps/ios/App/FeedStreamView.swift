@@ -523,8 +523,7 @@ struct ViewedPostsPage: View {
         }
         .overlay {
             if items.isEmpty {
-                ContentUnavailableView("No Viewed Posts", systemImage: "clock.arrow.circlepath",
-                                       description: Text("Posts you've opened or swiped past show up here."))
+                EmptyStateView(symbol: "clock.arrow.circlepath", title: "No viewed posts", message: "Posts you've opened or swiped past show up here.")
             }
         }
         .themedCanvas()
@@ -566,8 +565,7 @@ private struct FeedSwipeStream: View {
                         .loadingPlaceholder()
                         .containerRelativeFrame([.horizontal, .vertical])
                 } else if items.isEmpty && loader.items(for: library.feeds).isEmpty {
-                    ContentUnavailableView("No Posts Yet", systemImage: "dot.radiowaves.up.forward",
-                                           description: Text("New posts from the feeds you follow show up here."))
+                    EmptyStateView(symbol: "dot.radiowaves.up.forward", title: "No posts yet", message: "New posts from the feeds you follow show up here.")
                         .containerRelativeFrame([.horizontal, .vertical])
                 } else if items.isEmpty, loader.hasMore(library.feeds) {
                     ProgressView()
@@ -1108,7 +1106,7 @@ struct FeedPreviewPage: View {
                 }
                 .scrollDisabled(true)
             case .failed(let message):
-                ContentUnavailableView("Couldn't load feed", systemImage: "exclamationmark.triangle", description: Text(message))
+                EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load feed", message: message)
             case .loaded(let entries):
                 ScrollView {
                     GridSection(title: nil, minimum: 300, spacing: 20) {

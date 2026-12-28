@@ -345,8 +345,7 @@ struct RecipesToTidyView: View {
         }
         .overlay {
             if recipes.isEmpty {
-                ContentUnavailableView("Everything Looks Tidy", systemImage: "sparkles",
-                                       description: Text("Recipes that could be cleaned up show here as they're checked."))
+                EmptyStateView(symbol: "sparkles", title: "Everything looks tidy", message: "Recipes that could be cleaned up show here as they're checked.")
             }
         }
         .navigationTitle("Recipes to Tidy")
@@ -515,8 +514,7 @@ private struct WaitingRecipesView: View {
         }
         .overlay {
             if waiting.isEmpty {
-                ContentUnavailableView("All Checked", systemImage: "checkmark.circle",
-                                       description: Text("Every recipe has been checked. New and changed recipes show up here until they are."))
+                EmptyStateView(symbol: "checkmark.circle", title: "All checked", message: "Every recipe has been checked. New and changed recipes show up here until they are.")
             }
         }
         .navigationTitle("Waiting to Be Checked")

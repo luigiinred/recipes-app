@@ -290,11 +290,7 @@ private struct DrinksContent: View {
         case .loading:
             DrinkShelvesSkeleton()
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Couldn't Load Drinks", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
+            EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load drinks", message: message) {
                 Button("Try Again") { Task { await drinks.loadShelves() } }
             }
         case .loaded(let all):
@@ -311,11 +307,7 @@ private struct DrinksContent: View {
         case .loading:
             DrinkCardGridSkeleton()
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Couldn't Load Drinks", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
+            EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load drinks", message: message) {
                 Button("Try Again") {
                     Task {
                         if ingredients.isEmpty { await drinks.search(text) } else { await drinks.filter(spirits: spirits, ingredients: ingredients, text: text) }
@@ -324,9 +316,9 @@ private struct DrinksContent: View {
             }
         case .loaded(let found) where found.isEmpty:
             if ingredients.isEmpty {
-                ContentUnavailableView.search(text: text)
+                EmptyStateView.search(text)
             } else {
-                ContentUnavailableView("No Drinks", systemImage: "wineglass", description: Text("Nothing has \(ingredients.map(\.title).formatted(.list(type: .and))). Try removing one."))
+                EmptyStateView(symbol: "wineglass", title: "No drinks", message: "Nothing has \(ingredients.map(\.title).formatted(.list(type: .and))). Try removing one.")
             }
         case .loaded(let found):
             VStack(alignment: .leading, spacing: 4) {
@@ -658,11 +650,7 @@ struct DrinkPage: View {
                     previewSaveTitle: "Favorite", previewSaveSymbol: "heart", previewSavedTitle: "Favorited", previewSavedSymbol: "heart.fill", previewSaved: saved != nil
                 )
             } else if let failure {
-                ContentUnavailableView {
-                    Label("Couldn't Load This Drink", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(failure)
-                } actions: {
+                EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load this drink", message: failure) {
                     Button("Try Again") { Task { await load() } }
                 }
             } else {
