@@ -37,7 +37,13 @@ struct MealBoardView: View {
 
     @State private var weekStart: Date
     @State private var adding: PlanDestination?
-    @AppStorage("planShowsList") private var showsList = false
+    @AppStorage("planShowsList") private var showsList = true
+    @AppStorage("planShowsMonth") private var showsMonth = true
+    /// The month's picked day; its month is the one shown.
+    @State private var pickedDay: Date?
+    /// The day whose meals didn't all fit in its cell, listed in a popover.
+    @State private var overflowDay: Date?
+    @State private var wideHeight: CGFloat = 0
     @State private var smartPlanning: Bool
     @State private var creatingPlan = false
     @State private var openNote: UpNextNote?
@@ -144,9 +150,26 @@ struct MealBoardView: View {
     private var wideBoard: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                WeekBar(weekStart: $weekStart, calendar: calendar, today: today)
-                board
+                HStack(spacing: 0) {
+                    if showsMonth {
+                        MonthBar(selectedDay: monthDay, calendar: calendar, today: today)
+                    } else {
+                        WeekBar(weekStart: $weekStart, calendar: calendar, today: today)
+                    }
+                    Picker("Calendar", selection: calendarMode) {
+                        Text("Week").tag(false)
+                        Text("Month").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .padding(.trailing, 16)
+                    .accessibilityIdentifier("board.calendarMode")
+                }
+                .padding(.vertical, 4)
+                if showsMonth { monthBoard } else { board }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wideHeight = $0 }
             .frame(minWidth: 0, maxWidth: .infinity)
             .clipped()
             if showsUpNext, !windowSearchIsShowing {
@@ -243,6 +266,120 @@ struct MealBoardView: View {
         .animation(.snappy, value: library.upNext.map(\.id))
         .animation(.snappy, value: targetedColumn)
         .animation(.snappy, value: upNextHover)
+    }
+
+    // MARK: Month
+
+    private var monthDay: Binding<Date> {
+        Binding { pickedDay ?? today } set: { day in
+            pickedDay = day
+            // Smart Plan and "Plan for" work on the picked day's week.
+            weekStart = calendar.dateInterval(of: .weekOfYear, for: day)?.start ?? day
+        }
+    }
+
+    /// Switching to the month opens it on the week that was showing.
+    private var calendarMode: Binding<Bool> {
+        Binding { showsMonth } set: { month in
+            if month, !days.contains(where: { calendar.isDate($0, inSameDayAs: monthDay.wrappedValue) }) {
+                pickedDay = days.contains(today) ? today : weekStart
+            }
+            withAnimation(.snappy) { showsMonth = month }
+        }
+    }
+
+    /// A tall window lists the picked day's meals under the month; a short one gives the month all the room.
+    private var monthBoard: some View {
+        VStack(spacing: 0) {
+            MonthGrid(month: monthDay.wrappedValue, calendar: calendar) { day, capacity in
+                monthCell(day, capacity: capacity)
+            }
+            if wideHeight > 850 {
+                Divider()
+                ScrollView { agendaDay(monthDay.wrappedValue).padding(.horizontal, 20).padding(.vertical, 12) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: 260)
+            }
+        }
+        .animation(.snappy, value: library.mealPlan.map(\.id))
+        .animation(.snappy, value: targetedColumn)
+    }
+
+    private func monthCell(_ day: Date, capacity: Int) -> some View {
+        let key = DayKey.string(from: day, calendar: calendar)
+        let meals = entries(on: day)
+        let shown = meals.count > capacity ? max(0, capacity - 1) : meals.count
+        let isToday = calendar.isDate(day, inSameDayAs: today)
+        let isPicked = calendar.isDate(day, inSameDayAs: monthDay.wrappedValue)
+        let isInMonth = calendar.isDate(day, equalTo: monthDay.wrappedValue, toGranularity: .month)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 0) {
+                Button { monthDay.wrappedValue = day } label: {
+                    Text(day, format: .dateTime.day())
+                        .appFont(.footnote, weight: isToday ? .bold : .medium).monospacedDigit()
+                        .foregroundStyle(isToday ? AnyShapeStyle(.white) : isInMonth ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                        .frame(minWidth: 24, minHeight: 24)
+                        .background { if isToday { Circle().fill(accent) } }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).month().day())), \(meals.count) meals")
+                .accessibilityAddTraits(isPicked ? .isSelected : [])
+                Spacer(minLength: 0)
+                if isPicked {
+                    Button { adding = .day(day) } label: {
+                        Image(systemName: "plus").appFont(.footnote, weight: .semibold)
+                            .foregroundStyle(accent)
+                            .frame(width: 32, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add to \(day.formatted(.dateTime.weekday(.wide)))")
+                    .accessibilityIdentifier("board.add.\(key)")
+                }
+            }
+            ForEach(meals.prefix(shown)) { entry in
+                mealButton(entry, collapses: true) { MealChip(entry: entry) }
+                    .dropDestination(for: BoardCard.self) { cards, _ in drop(cards, on: day, before: entry) } isTargeted: { target(key, $0) }
+            }
+            if shown < meals.count {
+                Button { overflowDay = day } label: {
+                    Text("\(meals.count - shown) more").appFont(.caption2, weight: .medium)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: MealChip.height, alignment: .leading)
+                        .padding(.leading, 7)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: Binding { overflowDay == day } set: { if !$0 { overflowDay = nil } }) {
+                    ScrollView { agendaDay(day).padding(20) }
+                        .frame(width: 340, height: 320)
+                }
+            }
+        }
+        .padding(3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(accent.opacity(targetedColumn == key ? 0.2 : isPicked ? 0.08 : 0))
+        .contentShape(Rectangle())
+        .onTapGesture { monthDay.wrappedValue = day }
+        .dropDestination(for: BoardCard.self) { cards, _ in drop(cards, on: day) } isTargeted: { target(key, $0) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("board.day.\(key)")
+    }
+
+    /// A day as a heading over one line per meal.
+    private func agendaDay(_ day: Date) -> some View {
+        let meals = entries(on: day)
+        return VStack(alignment: .leading, spacing: 0) {
+            dayHeader(day)
+            ForEach(meals) { entry in
+                mealButton(entry, collapses: true) { MealAgendaRow(entry: entry) }
+                    .overlay(alignment: .top) {
+                        if mealHover == entry.id { Capsule().fill(accent).frame(height: 2) }
+                    }
+                    .dropDestination(for: BoardCard.self) { cards, _ in drop(cards, on: day, before: entry) } isTargeted: { hoverMeal(entry.id, $0) }
+                if entry.id != meals.last?.id { Divider().padding(.leading, 78) }
+            }
+        }
     }
 
     // MARK: iPhone
@@ -359,14 +496,21 @@ struct MealBoardView: View {
     /// The picked week's days one under another, for an overview; the strip's day scrolls into view.
     private var weekList: some View {
         ScrollView {
-            LazyVStack(spacing: 12) {
+            LazyVStack(spacing: 4) {
                 ForEach(days, id: \.self) { day in
-                    dayColumn(day).id(DayKey.string(from: day, calendar: calendar))
+                    let key = DayKey.string(from: day, calendar: calendar)
+                    agendaDay(day)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 4)
+                        .background(accent.opacity(targetedColumn == key ? 0.12 : 0))
+                        .contentShape(Rectangle())
+                        .dropDestination(for: BoardCard.self) { cards, _ in drop(cards, on: day) } isTargeted: { target(key, $0) }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("board.day.\(key)")
+                        .id(key)
                 }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
         }
         .contentMargins(.bottom, sheetClearance, for: .scrollContent)
         .scrollPosition(id: $centered, anchor: .top)
@@ -610,22 +754,26 @@ struct MealBoardView: View {
 
     // MARK: Days
 
+    private func dayHeader(_ day: Date) -> some View {
+        let isToday = calendar.isDate(day, inSameDayAs: today)
+        return HStack(spacing: 6) {
+            Text(day, format: .dateTime.weekday(.wide)).appFont(.headline)
+            Text(day, format: .dateTime.month(.abbreviated).day()).appFont(.subheadline).foregroundStyle(.secondary)
+            if isToday {
+                Text("Today").appFont(.caption2, weight: .bold).textCase(.uppercase)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Theme.accent, in: Capsule()).foregroundStyle(.white)
+            }
+            Spacer(minLength: 8)
+            addToDayButton(day)
+        }
+        .foregroundStyle(isToday ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.primary))
+    }
+
     private func dayColumn(_ day: Date) -> some View {
         let key = DayKey.string(from: day, calendar: calendar)
-        let isToday = calendar.isDate(day, inSameDayAs: today)
         return BoardColumn(isTargeted: targetedColumn == key) {
-            HStack(spacing: 6) {
-                Text(day, format: .dateTime.weekday(.wide)).appFont(.headline)
-                Text(day, format: .dateTime.month(.abbreviated).day()).appFont(.subheadline).foregroundStyle(.secondary)
-                if isToday {
-                    Text("Today").appFont(.caption2, weight: .bold).textCase(.uppercase)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Theme.accent, in: Capsule()).foregroundStyle(.white)
-                }
-                Spacer(minLength: 8)
-                addToDayButton(day)
-            }
-            .foregroundStyle(isToday ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.primary))
+            dayHeader(day)
         } cards: {
             ForEach(Meal.allCases, id: \.self) { meal in mealSection(meal, on: day) }
             if entries(on: day).isEmpty, targetedColumn != key, dragging == nil {
@@ -677,12 +825,20 @@ struct MealBoardView: View {
     private func mealCard(_ entry: MealPlanEntry, tile: Bool = false) -> some View {
         let recipe = library.recipe(id: entry.recipeID)
         let subtitle: String? = recipe == nil ? "No recipe yet" : nil
+        return mealButton(entry, collapses: !tile) {
+            BoardCardView(recipe: recipe, title: entry.title, subtitle: tile ? entry.meal.title : subtitle, symbol: tile ? entry.meal.symbol : nil, tile: tile)
+        }
+    }
+
+    /// Whatever a meal looks like, it opens, drags and offers the same menu.
+    private func mealButton(_ entry: MealPlanEntry, collapses: Bool, @ViewBuilder label: () -> some View) -> some View {
+        let recipe = library.recipe(id: entry.recipeID)
         return Button {
             if let recipe { open(recipe.id) } else { typedMeal = entry }
-        } label: { BoardCardView(recipe: recipe, title: entry.title, subtitle: tile ? entry.meal.title : subtitle, symbol: tile ? entry.meal.symbol : nil, tile: tile) }
+        } label: { label() }
         .buttonStyle(.plain)
         .accessibilityIdentifier("board.card.\(entry.title)")
-        .movable(.meal(entry.id), dragging: $dragging, collapses: !tile) { BoardCardView(recipe: recipe, title: entry.title, subtitle: nil).dragPreviewEnvironment(library, accent: accent, appearance: appearance) }
+        .movable(.meal(entry.id), dragging: $dragging, collapses: collapses) { BoardCardView(recipe: recipe, title: entry.title, subtitle: nil).dragPreviewEnvironment(library, accent: accent, appearance: appearance) }
         .contextMenu {
             Menu("Meal", systemImage: "fork.knife") {
                 ForEach(Meal.allCases, id: \.self) { meal in
@@ -693,15 +849,21 @@ struct MealBoardView: View {
                     }
                 }
             }
-            Menu("Move to", systemImage: "calendar") { dayButtons { day in move(entry, to: day) } }
+            Menu("Move to", systemImage: "calendar") { dayButtons(week(of: entry)) { day in move(entry, to: day) } }
             Button("Back to Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") { Task { await library.unplan(entry) } }
             Divider()
             Button("Remove", systemImage: "trash", role: .destructive) { Task { await library.remove(entry) } }
         }
     }
 
-    private func dayButtons(_ action: @escaping (Date) -> Void) -> some View {
-        ForEach(days, id: \.self) { day in
+    private func week(of entry: MealPlanEntry) -> [Date] {
+        guard let day = DayKey.date(from: entry.day, calendar: calendar),
+              let start = calendar.dateInterval(of: .weekOfYear, for: day)?.start else { return days }
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    private func dayButtons(_ choices: [Date]? = nil, _ action: @escaping (Date) -> Void) -> some View {
+        ForEach(choices ?? days, id: \.self) { day in
             Button(day.formatted(.dateTime.weekday(.wide))) { action(day) }
         }
     }
