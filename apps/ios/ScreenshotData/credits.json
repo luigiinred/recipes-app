@@ -98,5 +98,20 @@
   "file": "A well garnished pizza (Unsplash).jpg",
   "license": "CC0",
   "page": "https://commons.wikimedia.org/wiki/File:A_well_garnished_pizza_(Unsplash).jpg"
+ },
+ "caprese": {
+  "file": "Anya Dunes on Pexels",
+  "license": "Pexels License",
+  "page": "https://www.pexels.com/photo/fresh-caprese-salad-with-cherry-tomatoes-36094517/"
+ },
+ "burrata": {
+  "file": "Valeria Boltneva on Pexels",
+  "license": "Pexels License",
+  "page": "https://www.pexels.com/photo/gourmet-burrata-with-tomato-sauce-dish-29380175/"
+ },
+ "tomato-soup": {
+  "file": "Sacha Moreau on Pexels",
+  "license": "Pexels License",
+  "page": "https://www.pexels.com/photo/a-creamy-tomato-soup-17302314/"
  }
 }

@@ -25,6 +25,8 @@ targets:
       - App
       - path: DrinksData
         type: folder
+      - path: ScreenshotData
+        type: folder
     dependencies:
       - package: RecipeKit
         product: RecipeKit

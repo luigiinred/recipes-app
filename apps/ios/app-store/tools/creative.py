@@ -9,7 +9,7 @@ import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ICON = os.path.abspath(f"{HERE}/../images/icon/app-icon.png")
-PHOTOS = [f"file://{HERE}/seed/photos/{n}.jpg" for n in
+PHOTOS = [f"file://{HERE}/../../ScreenshotData/photos/{n}.jpg" for n in
           ["pesto-pasta", "butternut-soup", "red-curry", "cookies", "pappardelle", "shakshuka", "fig-toast", "lemon-loaf", "braised-beef", "clams", "noodle-soup", "pancakes", "lentil-salad", "fried-rice"]]
 TARGETS = {"header": (3840, 1646), "search": (3840, 2560), "universal": (5244, 2950)}
 
