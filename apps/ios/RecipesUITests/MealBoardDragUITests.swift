@@ -10,6 +10,10 @@ final class MealBoardDragUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        #if os(iOS)
+        // Up Next starts hidden beside a portrait iPad's calendar.
+        if !isPhone { XCUIDevice.shared.orientation = .landscapeLeft }
+        #endif
         root = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-ui-\(UUID().uuidString)")
         let library = Library(root: root)
         _ = try library.recipes.save(Recipe(title: "Queued Curry", ingredients: ["1 can chickpeas"], steps: ["Simmer."],
@@ -37,6 +41,8 @@ final class MealBoardDragUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Plan"].firstMatch.waitForExistence(timeout: 15))
         app.staticTexts["Plan"].firstMatch.click()
         #else
+        let sidebar = element("sidebar")
+        if !isPhone, sidebar.waitForExistence(timeout: 15) { return sidebar.staticTexts["Plan"].firstMatch.tap() }
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plan")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 15))
         tile.tap()
