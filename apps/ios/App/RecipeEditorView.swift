@@ -110,8 +110,8 @@ struct RecipeEditorView: View {
                 }
                 Section {
                     LabeledContent("Servings") { PlainField("", text: $servings).multilineTextAlignment(.trailing) }
-                    LabeledContent("Prep minutes") { PlainField("", text: $prep).multilineTextAlignment(.trailing) }
-                    LabeledContent("Cook minutes") { PlainField("", text: $cook).multilineTextAlignment(.trailing) }
+                    LabeledContent("Prep Minutes") { PlainField("", text: $prep).multilineTextAlignment(.trailing) }
+                    LabeledContent("Cook Minutes") { PlainField("", text: $cook).multilineTextAlignment(.trailing) }
                 }
                 Section {
                     ForEach($ingredients) { $line in

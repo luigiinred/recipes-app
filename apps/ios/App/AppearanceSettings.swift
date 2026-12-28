@@ -82,7 +82,7 @@ struct AppearanceSettingsPage: View {
         return Button { appearance = mode.rawValue } label: {
             VStack(spacing: 8) {
                 PhonePreview(light: swatch(lightTheme, .light), dark: swatch(darkTheme, .dark), mode: mode)
-                Text(mode == .system ? "System" : mode.title)
+                Text(mode.title)
                     .appFont(.subheadline, weight: selected ? .bold : .regular)
                     .foregroundStyle(selected ? .primary : .secondary)
             }
@@ -95,7 +95,7 @@ struct AppearanceSettingsPage: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(mode == .system ? "System" : mode.title) appearance")
+        .accessibilityLabel("\(mode.title) appearance")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -186,7 +186,7 @@ struct AppearanceSettingsPage: View {
                     .accessibilityAddTraits(accentHex.caseInsensitiveCompare(preset.hex) == .orderedSame ? .isSelected : [])
                 }
             }
-            ColorPicker("Custom color", selection: customAccent, supportsOpacity: false)
+            ColorPicker("Custom Color", selection: customAccent, supportsOpacity: false)
         }
         .padding(16)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

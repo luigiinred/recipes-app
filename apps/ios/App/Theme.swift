@@ -32,7 +32,7 @@ enum Appearance: String, CaseIterable, Identifiable {
         switch self {
         case .light: "Light"
         case .dark: "Dark"
-        case .system: "Auto"
+        case .system: "System"
         }
     }
 

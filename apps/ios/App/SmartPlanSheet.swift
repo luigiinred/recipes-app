@@ -62,7 +62,7 @@ struct SmartPlanSheet: View {
                     )) { Label(meal.title, systemImage: meal.symbol) }
                 }
             } header: {
-                Text("Plan these meals")
+                Text("Plan These Meals")
             } footer: {
                 Text("Only empty slots this week are filled. Recipes in Up Next come first, then favorites, and they leave the queue once planned.")
             }
