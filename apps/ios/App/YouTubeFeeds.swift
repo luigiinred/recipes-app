@@ -25,7 +25,7 @@ struct YouTubeChannelSearch: View {
         } footer: {
             Text("Their newest videos show up in Discover. Tap one to read its recipe, or save it to find the recipe later.")
         }
-        if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+        if let errorMessage { WarningLabel(message: errorMessage) }
         if !results.isEmpty {
             Section("Channels") {
                 ForEach(results) { channel in

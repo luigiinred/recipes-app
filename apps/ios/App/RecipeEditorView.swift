@@ -91,7 +91,7 @@ struct RecipeEditorView: View {
             container {
                 if let notice {
                     Section {
-                        Label(notice, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        WarningLabel(message: notice, tint: .orange)
                     }
                 }
                 photoSection
