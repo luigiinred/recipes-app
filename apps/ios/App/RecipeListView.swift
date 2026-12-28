@@ -714,18 +714,19 @@ struct RecipeFacts: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.discover) private var scope
     let recipe: Recipe
+    var onPhoto = false
 
     var body: some View {
         line
-            .appFont(.subheadline)
-            .foregroundStyle(.secondary)
+            .appFont(.subheadline, weight: onPhoto ? .medium : nil)
+            .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
             .lineLimit(1)
     }
 
     private var line: Text {
         let groups = [marks, facts].filter { !$0.isEmpty }.map { $0.dropFirst().reduce($0[0]) { $0 + Text("  ") + $1 } }
         guard let first = groups.first else { return Text(verbatim: "") }
-        return groups.dropFirst().reduce(first) { $0 + Text("  ·  ").foregroundStyle(.tertiary) + $1 }
+        return groups.dropFirst().reduce(first) { $0 + Text("  ·  ").foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.7)) : AnyShapeStyle(.tertiary)) + $1 }
     }
 
     private var marks: [Text] {
@@ -765,7 +766,7 @@ struct RecipeCard: View {
         PhotoCard(title: recipe.title) {
             RecipeImageView(recipe: recipe)
         } detail: {
-            RecipeFacts(recipe: recipe)
+            RecipeFacts(recipe: recipe, onPhoto: true)
         }
         .recipeZoomSource(recipe.id, in: "card", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
     }

@@ -446,7 +446,7 @@ struct DrinkCard: View {
             }
         } detail: {
             if !drink.ingredients.isEmpty {
-                Text(drink.ingredients.joined(separator: ", ")).appFont(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
+                Text(drink.ingredients.joined(separator: ", ")).appFont(.subheadline, weight: .medium).lineLimit(2)
             }
         }
         .overlay(alignment: .topTrailing) {
