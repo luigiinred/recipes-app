@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><style>
+body,#stage,.fill{width:100vw;height:100vh}
+#stage{background:#E23D28}
+.lockup{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*5)}
+.lockup img{width:calc(var(--u)*30);border-radius:22.5%;box-shadow:0 calc(var(--u)*1.2) calc(var(--u)*3.4) rgba(60,10,0,.35)}
+.lockup div{font:800 calc(var(--u)*17.5)/.87 Bricolage;letter-spacing:-.045em;color:#FFF6E6;text-align:center;white-space:pre}
+</style><div id="stage"></div><script src="../config.js"></script><script src="lib.js"></script><script src="shapes.js"></script><script>
+window.READY = (async () => {
+  await ready(['800 200px Bricolage']);
+  const W = innerWidth, H = innerHeight, u = Math.min(H / 100, W * .0045), k = W / 3840 * (W / H < 1.6 ? 1.12 : 1); document.body.style.setProperty('--u', u + 'px');
+  const at = (n, x, y, s, r = 0) => F(n, x * W, y * H, s * k * 1.15, r);
+  html(`<svg class="fill" viewBox="0 0 ${W} ${H}">${lemon(W * .045, H * .2, 330 * k, 100)}${at('avocado', .2, .1, .85, -24)}${at('mushroom', W / H > 2 ? .19 : .165, W / H > 2 ? .55 : .4, .85, -12)}${at('carrot', .05, .74, .95, 24)}${at('strawberry', .2, .93, .8, 12)}
+    ${leaf(W * .8, H * .17, 330 * k, 40)}${leaf(W * .8, H * .17, 330 * k, 120, '#1F8451')}${at('egg', .955, .2, .95, 10)}${at('onion', W / H > 2 ? .815 : .85, W / H > 2 ? .6 : .56, .8)}${at('kiwi', .955, .66, .75)}${at('peas', .8, .95, .8, -32)}${at('bread', .955, .98, .75, 12)}</svg>`);
+  html('<div class="lockup"><img src="../icons/n-pot.png"><div>Every recipe,\none place</div></div>');
+  await decodeAll();
+})();
+</script>

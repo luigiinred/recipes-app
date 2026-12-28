@@ -1,0 +1,21 @@
+@font-face{font-family:Bricolage;src:url(../fonts/BricolageGrotesque-800.ttf);font-weight:800}
+@font-face{font-family:Figtree;src:url(../fonts/Figtree-600.ttf);font-weight:600}
+@font-face{font-family:NY;src:url(/System/Library/Fonts/NewYork.ttf);font-weight:400 900}
+@font-face{font-family:NY;src:url(/System/Library/Fonts/NewYorkItalic.ttf);font-weight:400 900;font-style:italic}
+@font-face{font-family:SF;src:url(/System/Library/Fonts/SFNS.ttf);font-weight:100 900}
+*{margin:0;box-sizing:border-box}
+body{width:1320px;height:2868px;overflow:hidden}
+#stage{position:relative;width:1320px;height:2868px;overflow:hidden}
+.fill{position:absolute;inset:0;width:1320px;height:2868px;overflow:visible}
+.phone{position:absolute;aspect-ratio:1/2.12;background:#0c0b0b;border-radius:calc(var(--w)*.158);padding:calc(var(--w)*.026)}
+.phone .screen{position:relative;height:100%;border-radius:calc(var(--w)*.134);overflow:hidden;background:#fff}
+.phone .screen>img{display:block;width:100%}
+.phone .status{position:absolute;left:0;top:0;width:100%}
+.phone.metal{box-shadow:0 0 0 5px #3a3634,0 0 0 9px #77706b,0 50px 110px rgba(20,5,0,.34)}
+.callout{position:absolute;overflow:hidden;background:#fff;box-shadow:0 26px 70px rgba(40,15,0,.32),0 0 0 2px rgba(0,0,0,.06)}
+.callout img{position:absolute}
+.logos{position:absolute;left:80px;right:80px;display:flex;justify-content:space-between}
+.logos span{width:168px;height:168px;border-radius:44px;background:#fff;display:grid;place-items:center}
+.logos img,.logos svg{width:112px;height:112px;object-fit:contain}
+.logos .youtube img{width:142px;height:auto}.logos .instagram img{border-radius:50%}
+.logos.bare{left:80px;right:80px;background:#fff}

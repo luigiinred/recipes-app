@@ -1,0 +1,101 @@
+diff --git a/apps/ios/App/AppSidebar.swift b/apps/ios/App/AppSidebar.swift
+index e924f26..a882682 100644
+--- a/apps/ios/App/AppSidebar.swift
++++ b/apps/ios/App/AppSidebar.swift
+@@ -49,6 +49,10 @@ struct AppSidebar: View {
+             }
+         }
+         .listStyle(.sidebar)
++        #if os(iOS)
++        .scrollContentBackground(.hidden)
++        .background { Color(red: 0.925, green: 0.91, blue: 0.902).ignoresSafeArea() }
++        #endif
+         .accessibilityIdentifier("sidebar")
+         #if os(macOS)
+         .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+diff --git a/apps/ios/App/FeedStreamView.swift b/apps/ios/App/FeedStreamView.swift
+index 14824ca..3806745 100644
+--- a/apps/ios/App/FeedStreamView.swift
++++ b/apps/ios/App/FeedStreamView.swift
+@@ -787,6 +787,10 @@ extension FeedEntry {
+ struct FeedPhoto: View {
+     let url: URL?
+     @State private var saved: CGImage?
++    init(url: URL?) {
++        self.url = url
++        _saved = State(initialValue: url.flatMap { try? Data(contentsOf: $0) }.flatMap { RecipeImageProcessing.thumbnail(from: $0, maxPixelSize: 800) })
++    }
+ 
+     var body: some View {
+         Group {
+diff --git a/apps/ios/App/RootView.swift b/apps/ios/App/RootView.swift
+index c4fc458..512f6ea 100644
+--- a/apps/ios/App/RootView.swift
++++ b/apps/ios/App/RootView.swift
+@@ -10,7 +10,8 @@ struct RootView: View {
+     @EnvironmentObject private var router: AppRouter
+     @Environment(\.horizontalSizeClass) private var sizeClass
+     @State private var tab: AppSection
+-    @State private var columns = NavigationSplitViewVisibility.all
++    static var hidesSidebar = false
++    @State private var columns: NavigationSplitViewVisibility = RootView.hidesSidebar ? .detailOnly : .all
+     @State private var visit = 0
+     @State private var query: String
+     @State private var browsing = HomeBrowsing()
+diff --git a/apps/ios/App/SmartPlanSheet.swift b/apps/ios/App/SmartPlanSheet.swift
+index 1bf5d01..bc7bc6c 100644
+--- a/apps/ios/App/SmartPlanSheet.swift
++++ b/apps/ios/App/SmartPlanSheet.swift
+@@ -9,9 +9,10 @@ struct SmartPlanSheet: View {
+ 
+     @AppStorage(AppSettings.Key.weekStart) private var weekStartSetting = AppSettings.WeekStart.system.rawValue
+     @State private var meals: Set<Meal> = [.dinner]
+-    @State private var phase = Phase.options
+-    @State private var suggestions: [PlanSuggestion] = []
+-    @State private var usedAppleIntelligence = false
++    nonisolated(unsafe) static var captured: [PlanSuggestion]?
++    @State private var phase = SmartPlanSheet.captured == nil ? Phase.options : .review
++    @State private var suggestions: [PlanSuggestion] = SmartPlanSheet.captured ?? []
++    @State private var usedAppleIntelligence = SmartPlanSheet.captured != nil
+ 
+     private enum Phase { case options, working, review }
+ 
+diff --git a/apps/ios/ShareExtension/ShareView.swift b/apps/ios/ShareExtension/ShareView.swift
+index 68b271a..10abbc7 100644
+--- a/apps/ios/ShareExtension/ShareView.swift
++++ b/apps/ios/ShareExtension/ShareView.swift
+@@ -11,10 +11,12 @@ final class ShareModel: ObservableObject {
+         var following: Bool
+     }
+ 
+-    @Published var state = State.loading
++    static var captured: State?
++    static var capturedSource: Source?
++    @Published var state = ShareModel.captured ?? .loading
+     @Published private(set) var host: String?
+     /// The blog or channel behind a shared post or video, offered to follow beside the recipe.
+-    @Published private(set) var source: Source?
++    @Published private(set) var source: Source? = ShareModel.capturedSource
+     let progress = ImportProgressModel()
+ 
+     private(set) var result: ImportResult?
+@@ -22,6 +24,7 @@ final class ShareModel: ObservableObject {
+     private var library: Library?
+ 
+     func load(url: URL?) async {
++        if ShareModel.captured != nil { return }
+         guard let url else {
+             state = .failed("No web page to import.")
+             return
+diff --git a/apps/ios/project.yml b/apps/ios/project.yml
+index 93e82be..0f56875 100644
+--- a/apps/ios/project.yml
++++ b/apps/ios/project.yml
+@@ -27,6 +27,7 @@ targets:
+         type: folder
+       - path: ScreenshotData
+         type: folder
++      - ShareExtension/ShareView.swift
+     dependencies:
+       - package: RecipeKit
+         product: RecipeKit

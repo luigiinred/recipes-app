@@ -31,7 +31,7 @@ Claims were checked against the code before they went into the copy:
 |---|---|
 | Free | Yes. There is no StoreKit or purchase code |
 | Open source | Yes. [`LICENSE`](../../../LICENSE) is MIT. Without a license file the public repo would not have granted anyone permission to reuse it, which is why it was added before advertising this |
-| Import from anywhere on the web | Yes. Web pages, YouTube, scanned pages and the Share sheet |
+| Import from anywhere on the web | Yes. Web pages, YouTube, public Instagram, TikTok, Facebook and Pinterest posts, scanned pages and the Share sheet |
 | Plan with recipes or ideas | Yes. The Add Meal sheet takes free text (`NewIdeaSheet`); the plan model already allowed an entry with no recipe |
 | Apple Intelligence for add, organize and plan | Yes, and no wider than that. Image Playground photos are separate |
 | iPhone, iPad and Mac | Yes, and each has its own screenshot set |
@@ -41,17 +41,16 @@ Claims were checked against the code before they went into the copy:
 
 **One Apple rule shapes the wording.** Price words such as "free" can't appear in the app name, subtitle or screenshots (App Review Guideline 2.3.7; worth re-reading before each submission). So "free and open source" lives in the description and promotional text, the subtitle says "Open source recipe manager", and the screenshots show the product, not the price. Competitor names also can't appear in any metadata. **Mealie is in the keywords anyway**, by choice: the app syncs with it, so people searching for a Mealie client should find it. Apple discourages other apps' names in keywords, so a reviewer may ask for it to come out; if they do, drop it from the keywords and keep "Works with Mealie" in the description, where naming an integration is allowed. A competing listing was used for structure only (short ALL-CAPS feature sections), never its wording.
 
-Marketing ideas not yet done: a light-background variant of each set for product page optimization tests.
 
 ## Asset index
 
 | What | File | Size | Upload to |
 |---|---|---|---|
-| App icon | [`images/icon/app-icon-1024.png`](images/icon/app-icon-1024.png) | 1024 × 1024, opaque | Approximate flat copy, cropped slightly to drop the rounded bevel. The shipping icon comes from the binary (`App/AppIcon.icon`). [`app-icon.png`](images/icon/app-icon.png) is the rendered Home Screen icon that the card and creative images use |
+| App icon | [`images/icon/app-icon-1024.png`](images/icon/app-icon-1024.png) | 1024 × 1024, opaque | Flat copy of the default pot icon. The shipping icon comes from the binary (`App/AppIcon.icon`) |
 | iPhone screenshots (10) | [`images/iphone/`](images/iphone/) | 1320 × 2868 | iPhone 6.9" display |
 | iPad screenshots (10) | [`images/ipad/`](images/ipad/) | 2752 × 2064, landscape | iPad 13" display |
-| Mac screenshots (10) | [`images/mac/`](images/mac/) | 2880 × 1800 | Mac |
-| iPhone Duo screenshots, open (6) | [`images/iphone-duo-open/`](images/iphone-duo-open/) | 2853 × 2007 | iPhone Duo |
+| Mac screenshots (9) | [`images/mac/`](images/mac/) | 2880 × 1800 | Mac |
+| iPhone Duo screenshots, open (10) | [`images/iphone-duo-open/`](images/iphone-duo-open/) | 2853 × 2007 | iPhone Duo |
 | iPhone Duo screenshots, closed (10) | [`images/iphone-duo/`](images/iphone-duo/) | 1398 × 2034 | iPhone Duo, if the open set isn't used |
 | Product page header | [`images/creative/header.png`](images/creative/header.png) | 3840 × 1646 (21:9) | Product page header |
 | Search result image | [`images/creative/search.png`](images/creative/search.png) | 3840 × 2560 (3:2) | Search results |
@@ -160,60 +159,48 @@ Welcome to Recipes. Save recipes from the web or a video, plan your week, and co
 
 ### The story
 
-Every set tells the same story as the [preview videos](preview/), in the same look: warm paper, a serif caption with its second line in orange, and one orange line that runs under every caption and carries from screenshot to screenshot, ending on a dark card with the icon. Captions live in [`tools/captions.json`](tools/captions.json) so they can be localized without redoing artwork.
+Each frame sells one thing in two or three words. Most people only see the first three in search results, so those carry the library, saving and Mealie.
 
-1. **The hook.** *Every recipe you find, in one place.* Recipes live in browser tabs, screenshots, videos and cookbooks. The first frame shows them gathered in one library, on every device.
-2. **Save.** *Save recipes from anywhere on the web.* The review screen after importing a fictional page served from this machine (`tools/seed/site`), so no third-party brand, photo or URL appears.
-3. **Follow.** *Follow your favorite cooks, right on Home.* Home with Feeds on top, then the tags and the first recipes. The feed is a fictional blog, "Weeknight Table", served from this machine (`tools/seed/site/feed.xml`), with its own CC0 photos.
-4. **Discover.** *Browse a friend's recipes, keep the ones you like.* A shared Mealie server under Discover. It is a local demo server (`tools/mealie-demo.sh`) holding the demo recipes.
-5. **Sync.** *Sync with your own Mealie server.* Settings, Mealie, after a sync with an empty demo server.
-6. **Plan.** *Plan your week with recipes or ideas.* "Taco night" sits in the week beside real recipes.
-7. **Apple Intelligence.** *Apple Intelligence plans the gaps.* The Smart Plan sheet (see the notes below).
-8. **Cook.** *Turn the page, start the timer.* Cook mode turns its steps like the pages of a cookbook, and every time in a step is a timer.
-9. **Shop.** *Shopping lists that stay in sync* with Reminders.
-10. **The close.** *Open source. No account. No ads.* The paper gives way to the dark card with the icon and the OpenRecipes wordmark.
+| # | Caption | Line under it | Screen |
+|---|---|---|---|
+| 1 | Every recipe | Saved, synced and cooked from one place. | A recipe (the Kitchen on the Mac) |
+| 2 | Save from anywhere | Videos, posts and any website. | The Share sheet just after a save, under the source logos |
+| 3 | Sync with Mealie | Your own server, synced both ways. | The library, under the Mealie and Recipes icons |
+| 4 | Cook step by step | Tap a time to start its timer. | Cook mode with a running timer |
+| 5 | Plan your week | Add recipes, or just an idea. | The plan, with "Pizza night" beside real recipes |
+| 6 | Shop from one list | It stays in sync with Reminders. | Groceries |
+| 7 | Fill the gaps | Apple Intelligence plans your empty days. | Smart Plan's review page |
+| 8 | Follow great cooks | Sites, YouTube channels and Reddit. | Discover |
+| 9 | Borrow from a friend | Browse a shared Mealie server. | A shared library. Not in the Mac set |
+| 10 | Just recipes | Open source. No account. No ads. Pick the icon you like. | The pot icon and the other choices |
 
-Apple takes at most 10 screenshots per set, so the library, recipe page and Clean Up frames made way for Feeds, Discover and Mealie. Their captures (`library`, `recipe`, `cleanup`) still work if a set needs them back.
-
-For marketing beyond the store, the same arc in one line: *every recipe you find, saved, planned and cooked from one place, open source and yours.* The pillars and their wording come from [Positioning](#positioning).
+The iPhone captions are in [`design/config.js`](design/config.js), and the other devices share the ones in [`design/devices.js`](design/devices.js).
 
 ### Style
 
 | Role | Value |
 |---|---|
-| Paper | `#FFF1E0`, flat |
-| Ink | `#2B2320` |
-| Accent (caption second line, the line) | `#E8672A` on paper, `#FF8A4C` on the dark card |
-| Closing card | `#2B2320` with a soft `#FF8A4C` glow behind the icon |
-| Type | New York semibold for captions and the wordmark |
-| Screens | Real captures with a warm soft shadow; the iPhone in Apple's Cosmic Orange frame when [`preview/assets`](preview/assets) has it (see [`preview/README.md`](preview/README.md)) |
+| Backgrounds, in order | Tomato `#E23D28`, basil `#14714A`, blueberry `#3448B8`, lemon `#FFC42E`, then repeat |
+| Text | Cream `#FFF6E6`, or ink `#33190B` on lemon |
+| Type | Bricolage Grotesque ExtraBold for captions, Figtree SemiBold for the line under them (both OFL, in [`design/fonts`](design/fonts)) |
+| Food | Cut-paper shapes with a cream edge that cross from one frame into the next. No food repeats within a set |
+| Devices | Large, and cut off by the bottom edge |
 
 ### Sets
 
-| Set | Size | Upload to | Frames |
-|---|---|---|---|
-| [`images/iphone/`](images/iphone/) | 1320 × 2868 | iPhone 6.9" | hook (all devices), save, Home with Feeds, Discover, Mealie, plan, Smart Plan, cook, groceries, card |
-| [`images/ipad/`](images/ipad/) | 2752 × 2064, landscape | iPad 13" | the same ten |
-| [`images/mac/`](images/mac/) | 2880 × 1800 | Mac | the same ten |
-| [`images/iphone-duo-open/`](images/iphone-duo-open/) | 2853 × 2007, inner display, book posture | iPhone Duo | recipe across both pages, cook mode as a two-page spread, Up Next beside My Week, groceries, home, card |
-| [`images/iphone-duo/`](images/iphone-duo/) | 1398 × 2034, outer display | iPhone Duo (alternative) | the iPhone story on the closed device, opening on Home instead of the device lineup |
-
-App Store Connect takes one iPhone Duo set per language at either display size. The open, book-posture set is the one to upload: it is what the Duo does that no other iPhone can. Its captions tell the folding version of the story: *Open it like a cookbook*, *Ingredients on one page, steps on the other*, *Your queue and your week, side by side*, *What to buy and what's in the basket*.
-
-The Mac set's cook frame keeps *Step by step, in large, clear type*: the page curl is iOS-only.
+Upload in file order: the food only lines up when neighbors stay together. App Store Connect takes one iPhone Duo set per language, at either display size; use the open one.
 
 ### Creative assets
 
-The header, search and universal images use a mosaic of the demo recipe photos behind the app icon and "Your recipes, *beautifully kept.*" They carry no pricing, URLs, other platforms or awards, per Apple's guidance. Preview them in App Store Connect's template before uploading, because Apple's safe areas differ slightly between the three.
+The header, search and universal images put the pot icon and "Every recipe, one place" among the same foods. They carry no pricing, URLs, other platforms or awards, per Apple's guidance. Preview them in App Store Connect's template before uploading, because Apple's safe areas differ slightly between the three.
 
 ### Notes on the screenshots
 
-- The app UI is the real app. The recipes, plan, grocery list, feed and Mealie server are fictional, and the photos are CC0 or Pexels-licensed images credited [below](#photo-credits).
-- The Feeds tab is hidden in the captures (`-hiddenTabs feeds`) so the tab bar shows Home, Up Next, Plan and Groceries; Feeds still shows on Home.
-- The iPhone and iPad status bar is set to 9:41 with full battery and signal.
-- **Smart Plan shows the screen, not a result.** The simulator has no on-device model, so running it would show the fallback (a simple rotation) instead of Apple Intelligence. The sheet and the button text are what the caption claims. To show a result, capture on a Mac or iPhone with Apple Intelligence turned on.
-- The page turn, timers and Live Activity don't come across in stills; the [preview videos](preview/) show them.
-- **The wordmark says OpenRecipes**, like the videos, while the listing name is "Recipes: Cook, Plan & Shop". Settle on one before submitting.
+- **The screens are the app's own views**, drawn by a test with the recipes in [`ScreenshotData/`](../ScreenshotData/), not photographed on a device. Developer Tools can add the same recipes to the app. The status bar, device frames and enlarged callouts are added by the templates.
+- **Mac windows are finished by hand.** macOS draws the sidebar highlight and window buttons outside the app's view, so [`design/capture/mac.html`](design/capture/mac.html) lays them over the capture.
+- **Smart Plan shows sample suggestions**, filled in by the capture test. Apple Intelligence wasn't run to make them.
+- **The page behind the Share sheet is made up**, with a licensed photo.
+- **Logos.** Meta's brand rules discourage showing its marks beside other networks, and Pinterest asks for its logo to link to a profile. If App Review or a brand objects, remove names from `logos` in `design/config.js` and render again.
 - The captions never use price words ("free"), see [Positioning](#positioning).
 
 ## App information
@@ -265,111 +252,37 @@ Verify the Developer Tools path on the final build, and decide whether you want 
 
 ## Before you submit
 
-- [ ] **Recapture the Mac set** with the new lineup (`capture-mac.sh`, see [Regenerating the assets](#regenerating-the-assets)); `images/mac/` and the Mac screen in each set's first frame still show the older UI. The first run on a machine asks to allow UI automation; approve it, or the run times out with "Timed out while enabling automation mode".
-- [ ] **Recapture the open iPhone Duo set** (`images/iphone-duo-open/`), which needs the simulator unfolded in DeviceHub.
-- [ ] **Decide on the Mealie frame's server row.** It reads `http://localhost:9926`, from the local demo server.
+- [ ] **Ship a build with the pot icon and the Instagram, TikTok and Pinterest import** before or with these screenshots, since they show both.
 - [ ] **Support and privacy policy URLs.** Required, and neither exists in the repo.
 - [ ] **Reserve the app name** (see alternates above).
 - [x] **Set the Apple ID** in `App/AppStoreLink.swift`. Without it Settings hides the "Help Support Us" section, and the "Rate us" banner falls back to the in-app rating dialog, which iOS may not show.
-- [x] **Mac screenshots.** Captured in a 1280 × 800 point window (2560 × 1600 pixels) from the capture tool, see [Regenerating the assets](#regenerating-the-assets). Re-run them whenever the Mac layout changes.
-- [ ] **Decide the accent.** The icon is peach, terracotta and orange, while the app's accent is a tomato red. The artwork keeps its dark brown ground with the icon's orange. See [`design.markdown`](../../../design.markdown).
 - [ ] **Preview the creative assets** in App Store Connect's template for header, search and universal.
-- [ ] **Localize** `tools/captions.json` and the copy above if you ship in other languages.
+- [ ] **Localize** the captions in `design/` and the copy above if you ship in other languages.
 - [ ] **App Privacy answers** (YouTube embed question above).
-- [ ] **Optional:** a dark-mode variant of the screenshots for product page optimization tests.
 
 ## Regenerating the assets
 
-All commands run from `apps/ios`. Needs Xcode, XcodeGen, Google Chrome and ImageMagick, plus the identifiers in `apps/ios/.env`. The pipeline is: seed a fake library, drive the app with UI tests to save a raw screenshot per scene, then compose each raw capture with its caption.
+### Change a caption, color or food
+
+The captured screens are in [`design/screens`](design/screens), so this needs only Node and Google Chrome:
 
 ```bash
-set -a; source .env; set +a                # XcodeGen reads the bundle ID from here; without it the build has no CFBundleIdentifier
-swift build -c release --product recipes   # the CLI that seeds the demo library
-xcodegen generate
+node app-store/design/render.mjs              # every set, written to images/
+node app-store/design/render.mjs ipad mac     # some sets
+node app-store/design/render.mjs iphone/03    # one frame
 ```
 
-### iPhone and iPad (simulators)
+Delete a set's old files first if you rename or reorder frames, since files are named by position.
 
-```bash
-xcrun simctl create "Recipes Shots iPhone" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max com.apple.CoreSimulator.SimRuntime.iOS-27-2
-xcrun simctl create "Recipes Shots iPad" com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB com.apple.CoreSimulator.SimRuntime.iOS-27-2
-xcrun simctl create "Recipes Shots Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4
-xcodebuild build-for-testing -project Recipes.xcodeproj -scheme Recipes -destination "id=<sim id>" -derivedDataPath /tmp/shots
-# See the widget note below, then:
-eval "$(app-store/tools/mealie-demo.sh)"   # the demo Mealie server for discover and mealie; needs Docker
-app-store/tools/capture.sh iphone <iphone sim id> /tmp/shots library import home discover idea smartplan cook groceries mealie
-app-store/tools/capture.sh ipad <ipad sim id> /tmp/shots library import home discover idea smartplan cook groceries mealie
-app-store/tools/capture.sh iphone-duo <duo sim id> /tmp/shots library import home discover idea smartplan cook groceries mealie   # folded
-```
+### Capture the screens again
 
-Scenes are named in [`AppStoreScreenshotUITests.swift`](../RecipesUITests/AppStoreScreenshotUITests.swift): `home library list recipe ingredients cook plan upnext groceries settings search import idea smartplan cleanup discover mealie` (add `-dark` to any for dark mode). `home` puts Feeds, Tags and Recipes first; `library` is the top of the default Home.
+Needed when the app's UI changes. The capture test needs small temporary edits to the app, so do this in a separate worktree and don't commit it.
 
-`mealie-demo.sh` starts two servers: one holding the demo recipes for `discover`, and an empty one for `mealie`, which would otherwise report every recipe as already there. Re-run it for clean servers. A scene that fails prints its log path. Build for the simulator you capture on: the iPhone and iPad runs share one derived-data folder, so rebuild when you switch.
+1. Apply [`design/capture/capture.patch`](design/capture/capture.patch) and copy [`CaptureTests.swift`](design/capture/CaptureTests.swift) into `RecipesTests/`, then run `bin/generate.sh`. The patch goes stale as the app changes; it hides the sidebar for the recipe frame, gives it a solid color elsewhere, loads feed photos at once, and fills in Smart Plan and the Share sheet.
+2. Run `CaptureTests` on an iPhone simulator for the iPhone, iPad and iPhone Duo screens, and on `platform=macOS` for the Mac. Images go to `$CAPTURE_OUT/raw`.
+3. Combine the Share sheet, Smart Plan and Mac windows with `design/capture/save.html` and `mac.html`, then save each screen as `design/screens/<device>/<scene>.jpg`.
 
-### iPhone Duo, open
-
-UI tests launch the app on the main display, which is the outer one even while the Duo is open, so the open set is captured without them: unfold the simulator in DeviceHub and hold it in book posture (landscape), then launch the app on the inner display with a seeded library and a link to open.
-
-```bash
-lib=$(mktemp -d)/library; python3 app-store/tools/seed.py "$lib"
-inner=$(xcrun simctl io <duo sim id> enumerate | awk '/Port:/{p=""} /UUID:/{if(p=="")p=$2} /Default width: 2007/{print p}')
-shot() {   # shot <name> <recipes:// link or "">
-  xcrun simctl terminate <duo sim id> "$RECIPES_BUNDLE_ID"
-  SIMCTL_CHILD_RECIPES_DIR="$lib" SIMCTL_CHILD_RECIPES_OPEN_URL="$2" xcrun simctl launch <duo sim id> "$RECIPES_BUNDLE_ID" \
-    -onboardingCompleted YES -syncGroceriesWithReminders NO -recipeListStyle cards -reviewPromptDismissed YES -homeCustomizeTipDismissed YES -hiddenTabs feeds
-  sleep 9; xcrun simctl io <duo sim id> screenshot --display="$inner" "app-store/tools/raw/iphone-duo-open/$1.png"
-}
-shot home ""; shot recipe "recipes://recipe/<id>"; shot cook "recipes://cook/<id>"; shot plan recipes://plan; shot groceries recipes://groceries
-```
-
-`<id>` is the Brown Butter Chocolate Chip Cookies file name in `$lib/Recipes`. `RECIPES_OPEN_URL` does nothing unless it is set. Don't use `simctl openurl` for this: it leaves an "Open in Recipes?" prompt on screen that only a tap clears.
-
-### Mac
-
-Discover and Mealie aren't captured on the Mac: there the app keeps servers in the signed-in iCloud Keychain, so the demo server would be added to every device on that account. The Mac set keeps the library and Clean Up frames instead.
-
-The Mac app needs a window server, so run this **from a Terminal tab in your desktop session**, not from a headless shell, and don't touch the mouse: the UI test drives it for about a minute per scene.
-
-```bash
-xcodebuild build-for-testing -project Recipes.xcodeproj -scheme Recipes -destination "platform=macOS" -derivedDataPath /tmp/shots-mac -quiet \
-  DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS= PROVISIONING_PROFILE_SPECIFIER= ENABLE_APP_SANDBOX=NO
-app-store/tools/capture-mac.sh /tmp/shots-mac                    # library import home idea smartplan cleanup cook groceries
-```
-
-Why it is built this way:
-
-- **Ad hoc signing, no sandbox.** There is no Mac development certificate on the build machine, so the app is signed ad hoc with the entitlements removed and `ENABLE_APP_SANDBOX=NO`. The UI-test *runner* is still sandboxed and can't write into the repo, so the test saves the PNG to its own temp folder and prints `APP_STORE_SHOT <path>`; `capture-mac.sh` copies it out of the log.
-- **`-ApplePersistenceIgnoreState YES`.** Without it the app can restore "no windows" and never open one, which looks like the UI test timing out waiting for the library.
-- **A fixed window.** The window's default size and position depend on which display it last used (on a two-display machine it opened half off the edge of the external display and the screenshot picked up other apps' windows). `App/ScreenshotWindow.swift` sizes the window from `RECIPES_WINDOW_SIZE=1280x800` and puts it on the primary display, and `RECIPES_APPEARANCE=light` forces light mode. Both do nothing unless the UI test sets them. 1280 × 800 points is 2560 × 1600 pixels, an accepted Mac App Store size.
-- **Clean saved state.** The app remembers split-view widths between runs, so `capture-mac.sh` clears those keys first. The sidebar's category groups are folded by the test so the sidebar doesn't run into its footer.
-- **No other window in front.** The shot is the screen region under the window, so a notification, a permission prompt or another app on top ends up in it. Headless Chrome used to trigger a "find devices on local networks" prompt; the compose scripts now pass `--disable-features=MediaRouter` to avoid it, but dismiss any prompt on screen before capturing.
-- **Screen Recording is not needed.** `screencapture -l <window id>` was tried and fails without that permission, so the test takes its own screenshot instead.
-
-### Compose
-
-```bash
-python3 app-store/tools/compose.py iphone     # also ipad, mac, iphone-duo and iphone-duo-open; ends each set on the closing card
-"/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool" App/AppIcon.icon --export-image \
-  --output-file app-store/images/icon/app-icon.png --platform iOS --rendition Default --width 1024 --height 1024 --scale 1
-python3 app-store/tools/creative.py           # after an icon change
-```
-
-`compose.py` skips a scene whose raw capture is missing and prints it, which also shifts the numbering, so capture everything before composing for real. Delete old `images/<device>/*.jpg` first when the lineup changes, since files are named by position and caption id.
-
-### Notes from making these
-
-- **iPad needs an iOS 27 simulator.** The sidebar's category groups start folded only on iOS 27; on 26.x every group is expanded and the list runs off the bottom.
-- **Use a dedicated simulator.** One last used by another app shows that app's "back" link in the status bar.
-- **Fresh install every run.** `capture.sh` reinstalls the app because it remembers which sidebar sections are open. It seeds a new library each run with `tools/seed.py` (from [`ScreenshotData/`](../ScreenshotData/), which Developer Tools also adds in the app) and points the app at it with `RECIPES_DIR`.
-- **The widget extension crashes the simulator test runner.** `TimerWidget` crashes at launch ("Critical process TimerWidget crashed", an assertion in `_EXRunningExtension._start`) and fails the run. Delete it from the *built* app and re-sign ad hoc: `rm -rf <DerivedData>/Build/Products/Debug-iphonesimulator/Recipes.app/PlugIns/TimerWidget.appex && codesign --force --sign - --preserve-metadata=entitlements <that .app>`. A rebuild brings it back, so repeat this after every `build-for-testing`. The crash itself is worth a look.
-- **`xcodebuild` lingers after the test passes.** It sits on package resolution until a timeout, which used to cost two minutes per scene. `capture.sh` and `capture-mac.sh` now stop it as soon as the screenshot exists, so a "failed" message means a real failure.
-- **The UI tests do nothing unless `APP_STORE_SCENE` is set**, so they are safe to leave in the suite.
-- **The import scene needs the fake page.** `capture.sh` and `capture-mac.sh` serve `tools/seed/site` on port 8765 and the test imports `http://localhost:8765/lemon-herb-gnocchi.html`.
-  If another process already listens on `*:8765`, the page 404s and the import never previews. Serve it on the loopback addresses too, which take precedence: `python3 -m http.server 8765 --bind 127.0.0.1` and `--bind ::1`, both from `tools/seed/site`.
-  On iPad the review can appear after the test stops waiting; the screenshot is written before the check, so look at `raw/ipad/import.png` before retrying.
-- **Landscape captures carry an orientation flag.** `capture.sh` ends each scene with `magick -auto-orient`.
-- **Free disk space.** The simulator, Mac and Xcode builds together are several GB, and a full disk fails builds with confusing "database or disk is full" errors.
-- **Both capture sets are safe to commit.** Only fictional data and CC0 photos appear. The raw captures in `tools/raw/` are git-ignored; check any Mac raw capture for other apps' windows before sharing it.
+`tools/capture.sh` and `capture-mac.sh` drive the real app instead. They still work for one-off screenshots, but the Mac one needs macOS to allow UI automation.
 
 ## Photo credits
 
