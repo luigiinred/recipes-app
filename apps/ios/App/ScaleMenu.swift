@@ -18,7 +18,7 @@ struct ScaleMenu: View {
         } label: {
             Label("Scale \(title)", systemImage: "slider.horizontal.3")
                 .appFont(.caption, weight: .semibold)
-                .foregroundStyle(scale == 1 ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.accent))
+                .foregroundStyle(scale == 1 ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Theme.accent))
         }
         .accessibilityLabel("Scale recipe")
         .accessibilityValue(title)
