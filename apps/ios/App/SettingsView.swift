@@ -199,7 +199,7 @@ private struct AboutSettingsPage: View {
             Section {
                 Button(action: showTour) { Label("Show Welcome Tour", systemImage: "sparkles") }
                 Link(destination: URL(string: "https://github.com/luigiinred/recipes-app")!) {
-                    Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right").foregroundStyle(.tint)
                 }
             }
         }
