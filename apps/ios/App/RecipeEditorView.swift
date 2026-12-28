@@ -391,7 +391,7 @@ struct RecipeEditorView: View {
             HStack(spacing: 14) {
                 photoPreview
                     .frame(width: 96, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.small))
                 VStack(alignment: .leading, spacing: 8) {
                     PhotosPicker(selection: $pickedItem, matching: .images) {
                         Label(hasPhoto ? "Change Photo" : "Add Photo", systemImage: "photo")

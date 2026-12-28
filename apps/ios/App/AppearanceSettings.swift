@@ -41,7 +41,7 @@ struct AppearanceSettingsPage: View {
                     ThemePreview()
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                     NavigationLink { FontSettingsPage() } label: {
                         HStack {
                             Label("Font", systemImage: "textformat")
@@ -50,7 +50,7 @@ struct AppearanceSettingsPage: View {
                             Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
                         }
                         .padding(16)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     Text("Text size follows your device's settings.").appFont(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
@@ -88,9 +88,9 @@ struct AppearanceSettingsPage: View {
             }
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                     .strokeBorder(selected ? accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1)
             }
         }
@@ -112,12 +112,12 @@ struct AppearanceSettingsPage: View {
         }
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                 .strokeBorder(both ? accent.opacity(0.6) : Color.secondary.opacity(0.2), lineWidth: both ? 1.5 : 1)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         .onTapGesture {
             lightRaw = theme.rawValue
             darkRaw = ""
@@ -189,7 +189,7 @@ struct AppearanceSettingsPage: View {
             ColorPicker("Custom Color", selection: customAccent, supportsOpacity: false)
         }
         .padding(16)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
     }
 }
 

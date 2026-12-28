@@ -598,7 +598,7 @@ private struct FeedSwipePage: View {
             .overlay(alignment: .topTrailing) {
                 if viewed { FeedViewedBadge().padding(16) }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
@@ -678,7 +678,7 @@ struct FeedEntryRow: View {
     var body: some View {
         ThumbnailRow(title: entry.title) {
             FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
-                .recipeZoomSource(entry.zoomID, in: "feedRow", cornerRadius: 14)
+                .recipeZoomSource(entry.zoomID, in: "feedRow", cornerRadius: Radius.small)
         } subtitle: {
             if let date = entry.published { Text(date, format: .relative(presentation: .named)) }
         }

@@ -127,7 +127,7 @@ struct FreeTextRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
                 .fill(accent.opacity(0.12))
                 .frame(width: 64, height: 64)
                 .overlay { Image(systemName: "text.quote").appFont(.title3).foregroundStyle(accent) }

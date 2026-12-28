@@ -526,7 +526,7 @@ struct RecipeDetailView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
     }
 
     private var ingredients: some View {
@@ -545,8 +545,8 @@ struct RecipeDetailView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(12)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
+                        .contentShape(RoundedRectangle(cornerRadius: Radius.medium))
                         .textSelection(.disabled)
                         .conversionMenu(for: text)
                     }

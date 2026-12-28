@@ -707,8 +707,8 @@ struct ThemeThumbnail: View {
             .padding(9)
         }
         .aspectRatio(0.75, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator))
+        .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(.separator))
         .accessibilityHidden(true)
     }
 
@@ -742,7 +742,7 @@ struct ThemeTile<Thumbnail: View>: View {
                     .padding(3)
                     .overlay {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(accent, lineWidth: 3)
+                            RoundedRectangle(cornerRadius: Radius.small + 3, style: .continuous).strokeBorder(accent, lineWidth: 3)
                         }
                     }
                 Text(title)

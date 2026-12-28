@@ -424,7 +424,7 @@ struct CookStepIngredients: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+            .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
         }
     }
 }

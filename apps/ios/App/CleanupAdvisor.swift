@@ -157,7 +157,7 @@ struct CleanupSuggestionCard: View {
         .padding(.leading, 16)
         .padding(.trailing, 14)
         .padding(.vertical, 12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
         .frame(maxWidth: 560)
@@ -315,7 +315,7 @@ private struct ChangeRow: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background((removed ? Color.red.opacity(0.06) : accent.opacity(0.08)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background((removed ? Color.red.opacity(0.06) : accent.opacity(0.08)), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
     }
 }
 

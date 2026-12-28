@@ -1382,13 +1382,13 @@ struct TagTile: View {
                         .appFont(.title2)
                         .foregroundStyle(accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                 }
             }
             .frame(width: width - 8, height: width - 8)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                     .strokeBorder(isOn ? accent : .clear, lineWidth: 3)
             }
             .overlay(alignment: .topTrailing) {
