@@ -626,7 +626,7 @@ struct AddToCalendarSheet: View {
     private let add: @MainActor (RecipeLibrary, Date, Meal) async -> Void
 
     init(recipe: Recipe) {
-        title = "Add to Planner"
+        title = "Add to Plan"
         add = { await $0.plan(recipe, on: $1, meal: $2) }
     }
 

@@ -468,7 +468,7 @@ struct AIImprovementsPage: View {
                     LabeledContent("Checking now") { Text("\(progress.done) of \(progress.total)").monospacedDigit() }
                 }
             } header: {
-                Text("Your recipes")
+                Text("Your Recipes")
             } footer: {
                 if !AppleIntelligence.status.isAvailable {
                     Text("Without Apple Intelligence, ingredients, labels and numbered steps are still tidied. Grouping ingredients and splitting long steps need it. " + AppleIntelligence.status.explanation)

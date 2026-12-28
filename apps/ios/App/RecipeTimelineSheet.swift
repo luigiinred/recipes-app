@@ -16,7 +16,7 @@ struct RecipeTimelineSheet: View {
         NavigationStack {
             List {
                 if let recipe {
-                    Section("Made it") {
+                    Section("Made It") {
                         DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                         TextField("Notes (optional)", text: $note, axis: .vertical)
                         Button("Log It", systemImage: "checkmark.circle.fill") {

@@ -205,7 +205,7 @@ struct AddToGroceriesSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            .panelTitle("Groceries")
+            .panelTitle("Add to Groceries")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

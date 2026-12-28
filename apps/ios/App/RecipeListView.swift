@@ -204,7 +204,7 @@ struct EmptyLibraryView: View {
     var body: some View {
         if library.isLoaded {
             EmptyStateView(symbol: "book.closed", title: "No recipes yet",
-                           message: "Tap + to add one, share one from Safari, or use the recipes command-line tool.")
+                           message: "Tap the pencil to add one, share one from Safari, or use the recipes command-line tool.")
         } else if let message = library.errorMessage {
             EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipes", message: message)
         } else {
@@ -485,7 +485,7 @@ private struct RecipeActionsModifier: ViewModifier {
                 return try RecipeScanner.recognizeText(in: try RecipeScanner.images(from: url))
             }
         }
-        .alert("Couldn't scan", isPresented: Binding(get: { scanError != nil }, set: { if !$0 { scanError = nil } })) {
+        .alert("Couldn't Scan", isPresented: Binding(get: { scanError != nil }, set: { if !$0 { scanError = nil } })) {
             Button("OK") { scanError = nil }
         } message: {
             Text(scanError ?? "")
