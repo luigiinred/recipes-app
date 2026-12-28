@@ -95,6 +95,28 @@ final class ShareModel: ObservableObject {
         if let result { await saveDirectly(result) }
     }
 
+    func setQueued(_ recipe: Recipe, _ queued: Bool) async {
+        var changed = recipe
+        changed.wantToCook = queued
+        changed.queuedAt = queued ? Date() : nil
+        await update(changed)
+    }
+
+    func setFavorite(_ recipe: Recipe, _ favorite: Bool) async {
+        var changed = recipe
+        changed.isFavorite = favorite
+        await update(changed)
+    }
+
+    /// Saves a change made from the confirmation, staying on it.
+    private func update(_ recipe: Recipe) async {
+        guard let library, case .saved(_, let note) = state else { return }
+        switch await Task.detached(operation: { Result { try library.recipes.save(recipe) } }).value {
+        case .success(let saved): state = .saved(saved, note: note)
+        case .failure(let error): state = .failed(error.localizedDescription)
+        }
+    }
+
     var notice: String? {
         guard let result, !result.isComplete else { return nil }
         return result.message ?? "No full recipe was found. Check the details below."
@@ -211,9 +233,24 @@ struct ShareView: View {
                     Text(note ?? "It will sync to your other devices through iCloud.")
                         .appFont(.caption).foregroundStyle(note == nil ? Color.secondary : Color.orange).multilineTextAlignment(.center)
                     VStack(spacing: 10) {
-                        Button { openApp(RecipeLink.url(for: recipe.id)) } label: { Label("Open in Recipes", systemImage: "arrow.up.forward.app") }
-                            .buttonStyle(PaperButtonStyle())
-                            .keyboardShortcut(.defaultAction)
+                        Button { Task { await model.setQueued(recipe, !recipe.wantToCook) } } label: {
+                            Label(recipe.wantToCook ? "In Up Next" : "Add to Up Next",
+                                  systemImage: recipe.wantToCook ? "checkmark" : "text.line.first.and.arrowtriangle.forward")
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                        .buttonStyle(PaperButtonStyle(prominent: !recipe.wantToCook))
+                        .keyboardShortcut(.defaultAction)
+                        .sensoryFeedback(.selection, trigger: recipe.wantToCook)
+                        HStack(spacing: 10) {
+                            if !recipe.steps.isEmpty {
+                                quickAction("Cook Now", systemImage: "frying.pan") { openApp(RecipeLink.cookURL(for: recipe.id)) }
+                            }
+                            quickAction(recipe.isFavorite ? "Favorited" : "Favorite", systemImage: recipe.isFavorite ? "heart.fill" : "heart") {
+                                Task { await model.setFavorite(recipe, !recipe.isFavorite) }
+                            }
+                            quickAction("Open", systemImage: "arrow.up.forward.app") { openApp(RecipeLink.url(for: recipe.id)) }
+                                .accessibilityLabel("Open in Recipes")
+                        }
                         followSourceButton
                         Button("Done", action: finish)
                             .buttonStyle(PaperButtonStyle(prominent: false))
@@ -246,6 +283,20 @@ struct ShareView: View {
         .animation(.snappy, value: model.state.tag)
         .tint(Theme.defaultAccent)
         .task { await model.load(url: await loadURL()) }
+    }
+
+    private func quickAction(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage).font(.title3).frame(height: 24)
+                Text(title).appFont(.caption, weight: .semibold).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(Theme.accent)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

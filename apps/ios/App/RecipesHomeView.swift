@@ -89,7 +89,7 @@ enum QuickFilter: String, CaseIterable {
         case .upNext: recipe.wantToCook
         case .ideas: recipe.isIdea
         case .notMade: recipe.timeline.isEmpty && !recipe.isIdea
-        case .videos: recipe.youTubeVideoID != nil
+        case .videos: recipe.video != nil
         }
     }
 }
@@ -136,57 +136,113 @@ enum QuickChip: Hashable {
     }
 }
 
-/// A block on the Home page; Settings → Home orders them and hides any.
+/// A block on the Home page; Settings → Layout orders them and hides any. Page tiles next to each other share a grid.
 enum HomeSection: String, CaseIterable, Identifiable {
-    case today, upNext, favorites, tags, discover, feeds, recipes
+    case discoverPage = "page.feeds", planPage = "page.plan", groceriesPage = "page.groceries",
+         recipesPage = "page.recipes", drinksPage = "page.drinks"
+    case today, upNext, favorites, tags, discover, feeds, drinks, recipes
+
+    var isPage: Bool { rawValue.hasPrefix("page.") }
+
+    /// The tab a page tile stood for before Home held them, so its old order and visibility carry over.
+    var tab: TabItem? {
+        switch self {
+        case .discoverPage: .feeds
+        case .planPage: .plan
+        case .groceriesPage: .groceries
+        case .recipesPage: .recipes
+        default: nil
+        }
+    }
+
+    var route: RecipesRoute? {
+        switch self {
+        case .discoverPage: .feeds
+        case .planPage: .plan
+        case .groceriesPage: .groceries
+        case .recipesPage: .allRecipes
+        case .drinksPage: .drinks
+        default: nil
+        }
+    }
+
+    var needsDrinks: Bool { self == .drinks || self == .drinksPage }
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .discoverPage: "Discover"
+        case .planPage: "Plan"
+        case .groceriesPage: "Groceries"
+        case .recipesPage: "All Recipes"
+        case .drinksPage: "Drinks"
         case .today: "Today"
         case .upNext: "Up Next"
         case .favorites: "Favorites"
         case .tags: "Tags"
         case .discover: "Discover"
         case .feeds: "Feeds"
+        case .drinks: "Drinks"
         case .recipes: "Recipes"
         }
     }
 
     var symbol: String {
         switch self {
+        case .discoverPage: "safari"
+        case .planPage: "calendar"
+        case .groceriesPage: "checklist"
+        case .recipesPage: "book.closed"
+        case .drinksPage: "wineglass"
         case .today: "sun.max"
         case .upNext: "text.line.first.and.arrowtriangle.forward"
         case .favorites: "heart"
         case .tags: "tag"
         case .discover: "binoculars"
         case .feeds: "dot.radiowaves.up.forward"
+        case .drinks: "wineglass"
         case .recipes: "book.closed"
         }
     }
 
     var detail: String {
         switch self {
+        case .discoverPage: "A tile that opens your feeds and search sources."
+        case .planPage: "A tile that opens your week of meals."
+        case .groceriesPage: "A tile that opens your shopping list."
+        case .recipesPage: "A tile that opens every recipe."
+        case .drinksPage: "A tile that opens cocktails by spirit or ingredient."
         case .today: "What's planned for today."
         case .upNext: "The recipes you've queued to cook."
         case .favorites: "The recipes you've hearted."
         case .tags: "Your top-level tags as photo tiles."
         case .discover: "Mealie servers shared with you."
         case .feeds: "The newest posts from recipe sites you follow."
+        case .drinks: "Your favorite drinks."
         case .recipes: "Your first five recipes, with View All."
         }
     }
 
-    var isOnByDefault: Bool { self != .discover }
+    var isOnByDefault: Bool { self != .discover && self != .recipesPage }
 
     private static func parse(_ raw: String) -> [HomeSection] {
         raw.split(separator: ",").compactMap { HomeSection(rawValue: String($0)) }
     }
 
+    /// Page tiles in the old tab order, for a saved Home order from before it held them.
+    private static func pages(tabs: [TabItem]) -> [HomeSection] {
+        let pages = allCases.filter(\.isPage)
+        return pages.sorted { a, b in
+            let i = a.tab.flatMap(tabs.firstIndex) ?? Int.max, j = b.tab.flatMap(tabs.firstIndex) ?? Int.max
+            return i != j ? i < j : pages.firstIndex(of: a)! < pages.firstIndex(of: b)!
+        }
+    }
+
     /// Every section in its saved order; ones the saved order doesn't list go after the section they follow by default.
-    static func order(_ raw: String) -> [HomeSection] {
+    static func order(_ raw: String, tabs: [TabItem] = AppSettings.tabs(UserDefaults.standard.string(forKey: AppSettings.Key.tabOrder) ?? "")) -> [HomeSection] {
         var order = parse(raw)
+        if !order.contains(where: \.isPage) { order = pages(tabs: tabs) + order }
         for section in allCases where !order.contains(section) {
             let previous = allCases.prefix { $0 != section }.last { order.contains($0) }
             order.insert(section, at: previous.flatMap { order.firstIndex(of: $0) }.map { $0 + 1 } ?? 0)
@@ -194,10 +250,14 @@ enum HomeSection: String, CaseIterable, Identifiable {
         return order
     }
 
-    /// Sections the saved order doesn't list yet keep their default visibility.
-    static func hidden(_ raw: String, order orderRaw: String) -> Set<HomeSection> {
+    /// Sections the saved order doesn't list yet keep their default visibility; a page tile keeps its old tab's.
+    static func hidden(_ raw: String, order orderRaw: String, tabs: [TabItem] = AppSettings.tabs(UserDefaults.standard.string(forKey: AppSettings.Key.tabOrder) ?? "")) -> Set<HomeSection> {
         let known = parse(orderRaw)
-        return Set(parse(raw)).union(allCases.filter { !known.contains($0) && !$0.isOnByDefault })
+        return Set(parse(raw)).union(allCases.filter { section in
+            guard !known.contains(section) else { return false }
+            if let tab = section.tab { return !tabs.contains(tab) }
+            return !section.isOnByDefault
+        })
     }
 
     static func raw(_ sections: some Sequence<HomeSection>) -> String { sections.map(\.rawValue).joined(separator: ",") }
@@ -207,6 +267,31 @@ enum HomeSection: String, CaseIterable, Identifiable {
         var sections = Self.hidden(hidden, order: order)
         if shown { sections.remove(section) } else { sections.insert(section) }
         return (raw(Self.order(order)), raw(allCases.filter(sections.contains)))
+    }
+
+    /// Runs of page tiles become one grid; every other section stands alone.
+    static func blocks(_ sections: [HomeSection]) -> [HomeBlock] {
+        var blocks: [HomeBlock] = []
+        for section in sections {
+            if section.isPage, case .pages(let run) = blocks.last {
+                blocks[blocks.count - 1] = .pages(run + [section])
+            } else {
+                blocks.append(section.isPage ? .pages([section]) : .section(section))
+            }
+        }
+        return blocks
+    }
+}
+
+enum HomeBlock: Identifiable {
+    case pages([HomeSection])
+    case section(HomeSection)
+
+    var id: String {
+        switch self {
+        case .pages(let pages): pages.map(\.rawValue).joined(separator: "+")
+        case .section(let section): section.rawValue
+        }
     }
 }
 
@@ -275,6 +360,8 @@ struct RecipesHomeView: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var discover: DiscoverController
     @EnvironmentObject private var cook: CookSession
+    @EnvironmentObject private var mealie: MealieSyncController
+    @State private var refreshNote: String?
     @AppStorage(AppSettings.Key.ratingStyle) private var ratingStyleRaw = RatingStyle.favorites.rawValue
     @AppStorage(AppSettings.Key.homeSort) private var savedSort = RecipeSort.recent
     @AppStorage(AppSettings.Key.defaultSort) private var defaultSort = RecipeSort.recent
@@ -283,9 +370,12 @@ struct RecipesHomeView: View {
     @AppStorage(AppSettings.Key.homeSections) private var homeSectionsRaw = ""
     @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenHomeSectionsRaw = ""
     @AppStorage(AppSettings.Key.homeTipDismissed) private var homeTipDismissed = false
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
     @AppStorage(AppSettings.Key.tabOrder) private var hiddenTabsRaw = ""
     @State private var online = OnlineRecipeSearch()
+    @StateObject private var drinkLookup = DrinksController()
+    @State private var drinkMatches: [CocktailSummary] = []
     @State private var keyboardShown = false
     @State private var freeTextItem: FreeTextItem?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -308,6 +398,8 @@ struct RecipesHomeView: View {
     var isTabRoot = false
     /// Home Screen mode: a link to every other page, in place of the tab bar.
     var showsPages = false
+    /// The search lives in the bottom bar, so Add sits beside it at the bottom left.
+    var addsBesideSearch = false
     var onScroll: (() -> Void)?
 
     private var filter: HomeFilter {
@@ -362,7 +454,9 @@ struct RecipesHomeView: View {
     private var sections: [HomeSection] {
         guard isHome else { return [.tags, .recipes] }
         let hidden = HomeSection.hidden(hiddenHomeSectionsRaw, order: homeSectionsRaw)
-        return HomeSection.order(homeSectionsRaw).filter { !hidden.contains($0) }
+        return HomeSection.order(homeSectionsRaw).filter { section in
+            !hidden.contains(section) && (showsPages || !section.isPage) && (drinksEnabled || !section.needsDrinks)
+        }
     }
 
     private var todayPicks: [HeroPick] {
@@ -402,13 +496,13 @@ struct RecipesHomeView: View {
         case .today: todayPicks
         case .upNext: upNextPicks
         case .favorites: favoritePicks
-        case .tags, .discover, .feeds, .recipes: []
+        case .tags, .discover, .feeds, .drinks, .recipes, .discoverPage, .planPage, .groceriesPage, .recipesPage, .drinksPage: []
         }
     }
 
     private var title: String {
         guard filter.scope == .all else { return filter.scope.title }
-        if isHome { return "Home" }
+        if isHome { return "Kitchen" }
         return showsAllRecipes ? "Recipes" : "My Recipes"
     }
 
@@ -423,23 +517,17 @@ struct RecipesHomeView: View {
             }
         }
         .themedCanvas()
-        .navigationTitle(titleInBar ? title : "")
+        .navigationTitle(titleInBar && !isHome ? title : "")
         .navigationSubtitle(titleInBar && !isHome ? Self.countText(items.count) : "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .recipeActions(selection: $selection, addsAtTrailing: isHome)
+        .recipeActions(selection: $selection, addsAtTrailing: isHome, addsBesideSearch: addsBesideSearch)
         .task(id: onlineQuery) { await searchOnline() }
+        .task(id: drinksEnabled ? onlineQuery : "") { await searchDrinks() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         .toolbar {
-            #if os(iOS)
-            if isTabRoot, query.isEmpty, !isRegular, showsPages || !AppSettings.barTabs(hiddenTabsRaw).contains(.settings) {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
-                }
-            }
-            #endif
             if !library.recipes.isEmpty, !isHome {
                 ToolbarItem(placement: .primaryAction) { sortMenu }
             }
@@ -469,22 +557,24 @@ struct RecipesHomeView: View {
                         .listRowSeparator(.hidden)
                         .themedRow()
                 }
-                #if os(iOS)
-                if isHome, showsPages {
-                    HomePages()
-                        .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: Self.sectionGap, trailing: margin))
-                        .listRowSeparator(.hidden)
-                        .themedRow()
-                }
-                #endif
                 if isHome, !homeTipDismissed {
                     customizeTip
                         .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: Self.sectionGap, trailing: margin))
                         .listRowSeparator(.hidden)
                         .themedRow()
                 }
-                ForEach(sections) { section in
-                    listSection(section, items: items, total: all.count)
+                ForEach(HomeSection.blocks(sections)) { block in
+                    switch block {
+                    case .pages(let pages):
+                        #if os(iOS)
+                        HomePages(pages: pages)
+                            .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: Self.sectionGap, trailing: margin))
+                            .listRowSeparator(.hidden)
+                            .themedRow()
+                        #endif
+                    case .section(let section):
+                        listSection(section, items: items, total: all.count)
+                    }
                 }
             }
             .listSectionSeparator(.hidden)
@@ -495,6 +585,7 @@ struct RecipesHomeView: View {
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
         .refreshable { await refresh() }
+        .refreshNote(refreshNote)
         .animation(.snappy, value: items.map(\.id))
     }
 
@@ -540,6 +631,13 @@ struct RecipesHomeView: View {
                     .listRowSeparator(.hidden)
                     .themedRow()
             }
+        case .drinks:
+            if showsDrinks {
+                drinksRow
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: Self.sectionGap, trailing: 0))
+                    .listRowSeparator(.hidden)
+                    .themedRow()
+            }
         case .recipes:
             if let empty = emptyCard(section) {
                 empty
@@ -576,6 +674,12 @@ struct RecipesHomeView: View {
                         .contextMenu { recipeMenu(recipe) }
                     }
                 }
+                if !drinkMatches.isEmpty {
+                    DrinkSearchShelf(query: onlineQuery, drinks: drinkMatches, controller: drinkLookup, margin: margin)
+                        .listRowInsets(EdgeInsets(top: 16, leading: 0, bottom: 16, trailing: 0))
+                        .listRowSeparator(.hidden)
+                        .themedRow()
+                }
                 if items.isEmpty, showsNoMatches { noMatches.listRowSeparator(.hidden).themedRow() }
                 if !query.isEmpty, !discover.sources.isEmpty {
                     DiscoverSearchMatches(query: query)
@@ -585,6 +689,8 @@ struct RecipesHomeView: View {
                 }
                 if !onlineQuery.isEmpty { onlineRows }
             }
+        case .discoverPage, .planPage, .groceriesPage, .recipesPage, .drinksPage:
+            EmptyView()
         }
     }
 
@@ -595,7 +701,7 @@ struct RecipesHomeView: View {
             VStack(alignment: .leading, spacing: Self.sectionGap) {
                 header(count: all.count).padding(.horizontal, margin)
                 if isHome, !homeTipDismissed { customizeTip.padding(.horizontal, margin) }
-                ForEach(sections) { section in
+                ForEach(sections.filter { !$0.isPage }) { section in
                     gridSection(section, items: items, total: all.count)
                 }
             }
@@ -604,6 +710,7 @@ struct RecipesHomeView: View {
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
         .refreshable { await refresh() }
+        .refreshNote(refreshNote)
         .animation(.snappy, value: items.map(\.id))
         .reviewPromptInset()
     }
@@ -621,6 +728,8 @@ struct RecipesHomeView: View {
             if !discover.sources.isEmpty { discoverSection.padding(.horizontal, margin) }
         case .feeds:
             if showsFeedShelf { feedsRow } else if let empty = emptyCard(section) { empty.padding(.horizontal, margin) }
+        case .drinks:
+            if showsDrinks { drinksRow }
         case .recipes:
             if let empty = emptyCard(section) { empty.padding(.horizontal, margin) } else {
             if isHome { recipesHeader(count: total).padding(.horizontal, margin) }
@@ -633,16 +742,19 @@ struct RecipesHomeView: View {
                 }
             }
             .padding(.horizontal, margin)
+            if !drinkMatches.isEmpty { DrinkSearchShelf(query: onlineQuery, drinks: drinkMatches, controller: drinkLookup, margin: margin) }
             if items.isEmpty, showsNoMatches { noMatches }
             if !query.isEmpty, !discover.sources.isEmpty { DiscoverSearchMatches(query: query).padding(.horizontal, margin) }
             if !onlineQuery.isEmpty { onlineGrid }
             }
+        case .discoverPage, .planPage, .groceriesPage, .recipesPage, .drinksPage:
+            EmptyView()
         }
     }
 
     private var customizeTip: some View {
-        InlineAlert(symbol: "house", title: "Make Home yours", message: "Reorder sections or turn off the ones you don't use.",
-                    linkTitle: "Customize Home", action: {
+        InlineAlert(symbol: "house", title: "Make the Kitchen yours", message: "Reorder sections or turn off the ones you don't use.",
+                    linkTitle: "Customize the Kitchen", action: {
                         homeTipDismissed = true
                         openRoute(.homeSettings)
                     }, onDismiss: { homeTipDismissed = true })
@@ -650,7 +762,7 @@ struct RecipesHomeView: View {
 
     private func heroSection(_ section: HomeSection, picks: [HeroPick]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HomeSectionHeader(title: section.title, accessory: heroAccessory(section))
+            SectionHeader(title: section.title, accessory: heroAccessory(section))
                 .padding(.horizontal, margin)
             HeroCarousel(picks: picks, margin: margin) { openPick($0) } actions: { recipe in
                 if library.recipe(id: recipe.id) != nil {
@@ -743,7 +855,7 @@ struct RecipesHomeView: View {
     private var tagsRow: some View {
         let pages = tagPages
         return VStack(alignment: .leading, spacing: 20) {
-            HomeSectionHeader(title: "Tags", accessory: pages.count > 1
+            SectionHeader(title: "Tags", accessory: pages.count > 1
                 ? .init(title: tagsExpanded ? "Show Less" : "Show All", symbol: "chevron.down", turned: tagsExpanded,
                         accessibilityLabel: tagsExpanded ? "Show Fewer Tags" : "Show All Tags") { toggleTags() }
                 : nil)
@@ -805,9 +917,20 @@ struct RecipesHomeView: View {
 
     private var showsFeedShelf: Bool { isHome && !library.feeds.isEmpty }
 
+    private var showsDrinks: Bool { isHome && drinksEnabled && !library.favoriteDrinks.isEmpty }
+
+    private var drinksRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: HomeSection.drinks.title,
+                              accessory: .init(title: "View All", accessibilityLabel: "View All Drinks") { openRoute(.drinks) })
+                .padding(.horizontal, margin)
+            HomeDrinksShelf(margin: margin, cardWidth: isRegular ? 300 : 260)
+        }
+    }
+
     private var feedsRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HomeSectionHeader(title: HomeSection.feeds.title,
+            SectionHeader(title: HomeSection.feeds.title,
                               accessory: .init(title: "View All", accessibilityLabel: "View All Feeds") { openRoute(.feeds) })
                 .padding(.horizontal, margin)
             FeedShelf(margin: margin, cardWidth: isRegular ? 300 : 260)
@@ -815,10 +938,10 @@ struct RecipesHomeView: View {
     }
 
     private func sectionTitle(_ text: String) -> some View {
-        HomeSectionHeader(title: text)
+        SectionHeader(title: text)
     }
 
-    private func heroAccessory(_ section: HomeSection) -> HomeSectionHeader.Accessory? {
+    private func heroAccessory(_ section: HomeSection) -> SectionHeader.Accessory? {
         switch section {
         case .today: .init(title: "View Plan") { router.destination = .plan }
         case .upNext: .init(title: "View All", accessibilityLabel: "View All of Up Next") { openRoute(.plan) }
@@ -828,7 +951,7 @@ struct RecipesHomeView: View {
     }
 
     private func recipesHeader(count: Int) -> some View {
-        HomeSectionHeader(title: "Recipes", accessory: count > Self.homeRecipeLimit
+        SectionHeader(title: "Recipes", accessory: count > 0
             ? .init(title: "View All", accessibilityLabel: "View All Recipes") { openRoute(.allRecipes) }
             : nil)
     }
@@ -941,6 +1064,12 @@ struct RecipesHomeView: View {
         .accessibilityValue(sort.title)
     }
 
+    #if os(iOS)
+    private var showsSettingsButton: Bool {
+        isTabRoot && query.isEmpty && !isRegular && (showsPages || !AppSettings.tabs(hiddenTabsRaw).contains(.settings))
+    }
+    #endif
+
     static func countText(_ count: Int) -> String { count == 1 ? "1 recipe" : "\(count) recipes" }
 
     /// The page title sits here; once it scrolls under the bar, the bar shows it instead.
@@ -955,6 +1084,17 @@ struct RecipesHomeView: View {
                 if !isHome { countLabel(count) }
             }
             Spacer(minLength: 0)
+            #if os(iOS)
+            if showsSettingsButton {
+                Button { showingSettings = true } label: {
+                    Image(systemName: "gearshape").font(.title3).frame(width: 36, height: 36)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .tint(.primary)
+                .accessibilityLabel("Settings")
+            }
+            #endif
         }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).midY < 0 } action: { hidden in
             withAnimation(.easeInOut(duration: 0.2)) { titleInBar = hidden }
@@ -967,14 +1107,23 @@ struct RecipesHomeView: View {
         return query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Online results stand in for "No Results" until they're in and there are none.
+    /// Online results stand in for "No results" until they're in and there are none.
     private var showsNoMatches: Bool {
         onlineQuery.isEmpty || filter.isActive || (!online.isSearching && online.isEmpty)
     }
 
     /// Nothing in the library or online, so the empty state carries Search the Web.
     private var nothingFound: Bool {
-        !onlineQuery.isEmpty && !filter.isActive && items.isEmpty && !online.isSearching && online.isEmpty
+        !onlineQuery.isEmpty && !filter.isActive && items.isEmpty && !online.isSearching && online.isEmpty && drinkMatches.isEmpty
+    }
+
+    private func searchDrinks() async {
+        let text = drinksEnabled ? onlineQuery : ""
+        guard !text.isEmpty else { drinkMatches = []; return }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let found = await drinkLookup.matching(text)
+        if !Task.isCancelled { withAnimation(.snappy) { drinkMatches = found } }
     }
 
     private func searchOnline() async {
@@ -1025,27 +1174,19 @@ struct RecipesHomeView: View {
     @ViewBuilder
     private var noMatches: some View {
         if nothingFound {
-            ContentUnavailableView {
-                Label("No Results for “\(onlineQuery)”", systemImage: "magnifyingglass")
-            } description: {
-                Text("Nothing in your recipes or online matches.")
-            } actions: {
+            EmptyStateView(symbol: "magnifyingglass", title: "No results for “\(onlineQuery)”", message: "Nothing in your recipes or online matches.") {
                 SearchTheWebLink(query: onlineQuery, inList: !isRegular)
             }
             .frame(maxWidth: .infinity)
         } else if !filter.isActive, !query.isEmpty {
-            ContentUnavailableView.search(text: query).frame(maxWidth: .infinity)
+            EmptyStateView.search(query).frame(maxWidth: .infinity)
         } else {
             filteredOut
         }
     }
 
     private var filteredOut: some View {
-        ContentUnavailableView {
-            Label("No Matches", systemImage: "line.3.horizontal.decrease.circle")
-        } description: {
-            Text("No recipes match these filters.")
-        } actions: {
+        EmptyStateView(symbol: "line.3.horizontal.decrease.circle", title: "No matches", message: "No recipes match these filters.") {
             Button("Clear Filters") { filter = HomeFilter() }
         }
         .frame(maxWidth: .infinity)
@@ -1058,8 +1199,25 @@ struct RecipesHomeView: View {
     }
 
     private func refresh() async {
+        if mealie.isConnected {
+            refreshNote = "Syncing \(library.recipes.count.formatted()) recipes with Mealie…"
+            await mealie.syncNow()
+        }
+        refreshNote = "Checking \(library.recipes.count.formatted()) recipes…"
         await library.reload()
+        refreshNote = Self.refreshSummary(count: library.recipes.count, report: mealie.isConnected ? mealie.lastReport : nil)
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            withAnimation { refreshNote = nil }
+        }
         if sort == .shuffle { withAnimation(.snappy) { shuffleSeed = .random(in: .min ... .max) } }
+    }
+
+    private static func refreshSummary(count: Int, report: MealieSync.Report?) -> String {
+        let total = "\(count.formatted()) \(count == 1 ? "recipe" : "recipes")"
+        guard let report else { return total }
+        let changed = report.recipes.received + report.recipes.sent
+        return changed > 0 ? "\(total) · \(changed) updated with Mealie" : "\(total) · up to date with Mealie"
     }
 
     private func choose(_ newSort: RecipeSort) {
@@ -1070,6 +1228,23 @@ struct RecipesHomeView: View {
 }
 
 private extension View {
+    /// A line of progress that sits under the pull-to-refresh spinner.
+    func refreshNote(_ text: String?) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            if let text {
+                Text(text)
+                    .appFont(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .animation(.snappy, value: text)
+    }
+
     @ViewBuilder
     func glassButton(isOn: Bool) -> some View {
         if isOn { buttonStyle(.glassProminent) } else { buttonStyle(.glass).foregroundStyle(.primary) }
@@ -1131,7 +1306,7 @@ private struct HeroCarousel<Actions: View>: View {
     }
 }
 
-private struct HeroCard: View {
+struct HeroCard: View {
     let pick: HeroPick
 
     var body: some View {
@@ -1167,7 +1342,7 @@ private struct TagPageDots: View {
 }
 
 /// A tag as a photo tile, from the newest recipe in it that has one, badged with how many recipes choosing it shows.
-private struct TagTile: View {
+struct TagTile: View {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.appAccent) private var accent
     @Environment(\.openRecipesRoute) private var openRoute
@@ -1415,27 +1590,28 @@ private struct TimeHistogram: View {
 #endif
 
 #if os(iOS)
-/// Home Screen mode's way around the app: a tile for each page chosen in Settings → Tabs, in that order.
+/// A run of page tiles on Home, two to a row, in the order Settings → Layout gives them.
 struct HomePages: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
     @Environment(\.openRecipesRoute) private var open
     @Environment(\.appAccent) private var accent
-
-    private var pages: [TabItem] { AppSettings.tabs(tabOrderRaw).filter { $0 != .home && $0 != .settings } }
+    let pages: [HomeSection]
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(pages) { page in
-                Button { open(route(page)) } label: { tile(page) }
+                Button { if let route = page.route { open(route) } } label: { tile(page) }
                     .buttonStyle(.plain)
             }
         }
     }
 
-    private func tile(_ page: TabItem) -> some View {
+    private func tile(_ page: HomeSection) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: page.symbol)
+            // Symbols differ in height; a hidden one evens out the tiles in a row.
+            Image(systemName: "calendar")
+                .hidden()
+                .overlay(alignment: .leading) { Image(systemName: page.symbol).fixedSize() }
                 .appFont(.title2)
                 .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 2) {
@@ -1445,22 +1621,18 @@ struct HomePages: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .tintedCard()
     }
 
-    private func route(_ page: TabItem) -> RecipesRoute {
-        page.feature.map(RootView.route) ?? .allRecipes
-    }
-
-    private func detail(_ page: TabItem) -> String {
+    private func detail(_ page: HomeSection) -> String {
         let queued = library.upNext.count
         return switch page {
-        case .recipes: "\(library.recipes.count) \(library.recipes.count == 1 ? "recipe" : "recipes")"
-        case .feeds: "Feeds and search"
-        case .plan: queued == 0 ? "Your week of meals" : "Your week, \(queued) up next"
-        case .groceries: "Your shopping list"
-        case .home, .settings: ""
+        case .recipesPage: "\(library.recipes.count) \(library.recipes.count == 1 ? "recipe" : "recipes")"
+        case .discoverPage: "Feeds and servers"
+        case .planPage: queued == 0 ? "Your week of meals" : "Your week, \(queued) up next"
+        case .groceriesPage: "Your shopping list"
+        case .drinksPage: "Cocktails and more"
+        default: ""
         }
     }
 }
@@ -1468,39 +1640,4 @@ struct HomePages: View {
 
 #if os(iOS)
 /// Every Home section's heading: the title, and at most one accessory, always a tinted link with a small chevron.
-struct HomeSectionHeader: View {
-    struct Accessory {
-        let title: String
-        var symbol = "chevron.right"
-        /// Turns the chevron over, for a Show All that's open.
-        var turned = false
-        var accessibilityLabel: String?
-        let action: () -> Void
-    }
-
-    let title: String
-    var accessory: Accessory?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).appFont(.title3, weight: .semibold).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            if let accessory {
-                Button(action: accessory.action) {
-                    HStack(spacing: 4) {
-                        Text(accessory.title)
-                        Image(systemName: accessory.symbol)
-                            .appFont(.caption, weight: .semibold)
-                            .rotationEffect(.degrees(accessory.turned ? 180 : 0))
-                    }
-                    .appFont(.subheadline, weight: .medium)
-                    .foregroundStyle(.tint)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(accessory.accessibilityLabel ?? accessory.title)
-            }
-        }
-    }
-}
 #endif

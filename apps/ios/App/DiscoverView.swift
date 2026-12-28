@@ -35,7 +35,7 @@ struct DiscoverPage: View {
         if let catalog = discover.catalog(for: sourceID) {
             DiscoverCatalogPage(catalog: catalog, route: route, open: open)
         } else {
-            ContentUnavailableView("Server Removed", systemImage: "binoculars", description: Text("This server isn't in Discover anymore."))
+            EmptyStateView(symbol: "binoculars", title: "Server removed", message: "This server isn't in Discover anymore.")
         }
     }
 }
@@ -101,7 +101,7 @@ private struct DiscoverRecipePage: View {
                 )
                 .transition(.opacity)
             } else if let failure {
-                ContentUnavailableView("Couldn't Load Recipe", systemImage: "exclamationmark.triangle", description: Text(failure))
+                EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipe", message: failure)
             } else {
                 RecipeDetailSkeleton(hasPhoto: library.hasImage(id))
             }
@@ -126,15 +126,11 @@ struct DiscoverStatusView: View {
         case .loading:
             RecipeRowsSkeleton().padding(.top, 16)
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Couldn't Reach \(catalog.source.name)", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
+            EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't reach \(catalog.source.name)", message: message) {
                 Button("Try Again") { Task { await catalog.load() } }
             }
         case .loaded:
-            ContentUnavailableView("No Recipes", systemImage: "binoculars", description: Text("\(catalog.source.name) has no recipes to browse yet."))
+            EmptyStateView(symbol: "binoculars", title: "No recipes", message: "\(catalog.source.name) has no recipes to browse yet.")
         }
     }
 }
@@ -178,8 +174,6 @@ struct DiscoverSourcesView: View {
 
 /// Home's way into Discover: straight into the server when only one has been shared.
 struct DiscoverEntryTile: View {
-    @Environment(\.appearance) private var appearance
-    @Environment(\.appAccent) private var accent
     @Environment(\.openRecipesRoute) private var openRoute
     let sources: [DiscoverSource]
 
@@ -189,22 +183,7 @@ struct DiscoverEntryTile: View {
 
     var body: some View {
         Button { openRoute(.discoverHome(sources)) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "binoculars")
-                    .appFont(.title2)
-                    .foregroundStyle(accent)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Browse Shared Recipes").appFont(.headline).lineLimit(1)
-                    Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(appearance.surface ?? Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            LinkTile(symbol: "binoculars", title: "Browse Shared Recipes", detail: detail)
         }
         .buttonStyle(.borderless)
         .foregroundStyle(.primary)
@@ -308,13 +287,7 @@ private struct DiscoverCatalogMatches: View {
         Group {
             if !matches.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Label("On \(catalog.source.name)", systemImage: "binoculars").appFont(.headline)
-                        Spacer()
-                        if matches.count > Self.limit {
-                            Text("\(matches.count)").appFont(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                        }
-                    }
+                    SectionHeader(title: "On \(catalog.source.name)", subtitle: matches.count > Self.limit ? "\(matches.count) recipes" : nil)
                     ForEach(matches.prefix(Self.limit)) { recipe in
                         Button { openRoute(.discover(catalog.source.id, .recipe(recipe.id))) } label: {
                             RecipeRow(recipe: recipe).contentShape(Rectangle())
@@ -339,13 +312,7 @@ struct MealieServersShelf: View {
         Group {
             if !discover.sources.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("Mealie Servers").appFont(.title2, weight: .bold).accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        Button { adding = true } label: { Label("Add Server", systemImage: "plus") }
-                            .labelStyle(.iconOnly)
-                            .appFont(.title3, weight: .semibold)
-                    }
+                    SectionHeader(title: "Mealie Servers", accessory: .init(title: "Add Server", symbol: "plus") { adding = true })
                     ForEach(discover.sources) { source in
                         NavigationLink(value: RecipesRoute.discover(source.id, .home)) { MealieServerTile(source: source) }
                             .buttonStyle(.plain)
@@ -364,9 +331,7 @@ struct MealieServersShelf: View {
     }
 }
 
-private struct MealieServerTile: View {
-    @Environment(\.appearance) private var appearance
-    @Environment(\.appAccent) private var accent
+struct MealieServerTile: View {
     let title: String
     let detail: String
     let symbol: String
@@ -386,19 +351,7 @@ private struct MealieServerTile: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).appFont(.title2).foregroundStyle(accent).frame(width: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).appFont(.headline).lineLimit(1)
-                if !detail.isEmpty { Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(appearance.surface ?? Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        LinkTile(symbol: symbol, title: title, detail: detail)
     }
 }
 

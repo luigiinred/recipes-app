@@ -41,7 +41,7 @@ struct OnboardingView: View {
                     .foregroundStyle(Theme.accent)
                     .opacity(step == .look ? 0 : 1)
                     .disabled(step == .look)
-                    .accessibilityHint("Finishes setup and opens Home.")
+                    .accessibilityHint("Finishes setup and opens the Kitchen.")
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -176,7 +176,7 @@ struct OnboardingView: View {
                 if let cover = covers[source.id] {
                     Image(decorative: cover, scale: 1).resizable().scaledToFill().transition(.opacity)
                 } else if isLoadingPreviews, previews[source.id] == nil {
-                    ProgressView()
+                    Rectangle().fill(accent.opacity(0.16)).loadingPlaceholder()
                 } else {
                     Image(systemName: source.kind == .video ? "play.rectangle.fill" : "fork.knife")
                         .appFont(.largeTitle).foregroundStyle(Theme.accent.opacity(0.45))

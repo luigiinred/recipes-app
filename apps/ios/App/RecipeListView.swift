@@ -195,7 +195,7 @@ struct RecipeListView: View {
     }
 }
 
-/// Shown in place of the recipes: a spinner until the first load finishes, then the empty library.
+/// Shown in place of the recipes: shimmering rows until the first load finishes, then the empty library.
 struct EmptyLibraryView: View {
     @EnvironmentObject private var library: RecipeLibrary
 
@@ -204,7 +204,7 @@ struct EmptyLibraryView: View {
             EmptyStateView(symbol: "book.closed", title: "No recipes yet",
                            message: "Tap + to add one, share one from Safari, or use the recipes command-line tool.")
         } else if let message = library.errorMessage {
-            ContentUnavailableView("Couldn't load recipes", systemImage: "exclamationmark.triangle", description: Text(message))
+            EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipes", message: message)
         } else {
             RecipeRowsSkeleton()
                 .padding(.top, 16)
@@ -216,10 +216,7 @@ struct EmptyLibraryView: View {
 
     private var syncStatus: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Syncing recipes…").appFont(.headline)
-            }
+            Text("Syncing recipes…").appFont(.headline)
             if let detail = progressDetail {
                 Text(detail)
                     .appFont(.subheadline)
@@ -242,6 +239,21 @@ struct EmptyLibraryView: View {
         if progress.done == 0 { return "Found \(progress.total) \(noun)" }
         return "\(progress.done) of \(progress.total) \(noun) downloaded"
     }
+}
+
+private struct TagScanModifier: ViewModifier {
+    @EnvironmentObject private var library: RecipeLibrary
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { library.tagScans.first }, set: { if $0 == nil { library.finishTagScan() } })) { scan in
+            CategoryScanSheet(category: scan.tag, candidates: scan.candidates)
+        }
+    }
+}
+
+extension View {
+    /// Offers to file other recipes under a tag as soon as it is created.
+    func tagScanSheet() -> some View { modifier(TagScanModifier()) }
 }
 
 /// Recipes elsewhere in the library that look like they belong in a category, to tick and file in one go.
@@ -269,10 +281,7 @@ struct CategoryScanSheet: View {
             .listStyle(.plain)
             .overlay {
                 if candidates.isEmpty {
-                    ContentUnavailableView(
-                        "Nothing to add", systemImage: "checkmark.circle",
-                        description: Text("No other recipes look like they belong in \(CategoryTree.displayName(category)).")
-                    )
+                    EmptyStateView(symbol: "checkmark.circle", title: "Nothing to add", message: "No other recipes look like they belong in \(CategoryTree.displayName(category)).")
                 }
             }
             .panelTitle("Add to \(CategoryTree.components(category).last ?? category)")
@@ -310,8 +319,7 @@ struct GridSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
-                if takesCategories { Text(title).appFont(.title3, weight: .semibold).categoryRootDrop() }
-                else { Text(title).appFont(.title3, weight: .semibold) }
+                if takesCategories { SectionHeader(title: title).categoryRootDrop() } else { SectionHeader(title: title) }
             }
             LazyVGrid(columns: columns, spacing: spacing) { content }
                 .onGeometryChange(for: GridSpace.self) { GridSpace(width: $0.size.width, fold: $0.verticalFold) } action: { space = $0 }
@@ -351,6 +359,7 @@ private struct RecipeActionsModifier: ViewModifier {
     @Binding var selection: Recipe.ID?
     var findRecipes: FindRecipesAction?
     var addsAtTrailing = false
+    var addsBesideSearch = false
 
     @State private var showingNew = false
     @State private var showingImport = false
@@ -380,7 +389,11 @@ private struct RecipeActionsModifier: ViewModifier {
         if opensInPlace, showingNew {
             newRecipeEditor(closeInline: { showingNew = false })
         } else if opensInPlace, let draft {
-            ImportPreviewSheet(draft: draft, closeInline: { self.draft = nil }) { selection = $0.id }.id(draft.id)
+            ImportPreviewSheet(draft: draft, closeInline: { self.draft = nil }) { saved in
+                selection = saved.id
+                offerUpNext(saved)
+            }
+            .id(draft.id)
         } else {
             content
         }
@@ -410,13 +423,21 @@ private struct RecipeActionsModifier: ViewModifier {
             } else if let findRecipes {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Menu { addItems } label: { Label("Add Recipe", systemImage: "plus") }
+                        Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
                         Button("Find Recipes for \(findRecipes.title)", systemImage: "sparkle.magnifyingglass", action: findRecipes.perform)
                     } label: { Label("More", systemImage: "ellipsis") }
                 }
+            } else if addsBesideSearch {
+                #if os(iOS)
+                ToolbarItem(placement: .bottomBar) {
+                    Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                #endif
             } else {
                 ToolbarItem(placement: addPlacement) {
-                    Menu { addItems } label: { Label("Add Recipe", systemImage: "plus") }
+                    Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
                 }
             }
         }
@@ -430,14 +451,17 @@ private struct RecipeActionsModifier: ViewModifier {
             ImportURLView(
                 onReview: { result in
                     draft = ScanDraft(
-                        recipe: result.recipe, text: result.sourceText, textTitle: result.sourceTitle,
+                        recipe: library.filed(result.recipe), text: result.sourceText, textTitle: result.sourceTitle,
                         notice: result.message, imageData: result.imageData, stepImages: result.stepImageData
                     )
                 }
             )
         }
         .panel(item: opensInPlace ? .constant(nil) : $draft) { draft in
-            ImportPreviewSheet(draft: draft) { selection = $0.id }
+            ImportPreviewSheet(draft: draft) { saved in
+                selection = saved.id
+                offerUpNext(saved)
+            }
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $showingScanner) {
@@ -487,7 +511,14 @@ private struct RecipeActionsModifier: ViewModifier {
         #else
         Button("From a Photo or PDF…", systemImage: "doc.viewfinder") { showingFileImporter = true }
         #endif
-        Button("Write Your Own", systemImage: "square.and.pencil") { showingNew = true }
+        Button("Write Your Own", systemImage: "pencil.line") { showingNew = true }
+    }
+
+    private func offerUpNext(_ recipe: Recipe) {
+        guard !recipe.wantToCook, !recipe.isIdea else { return }
+        ToastCenter.shared.show("Added to My Recipes", offering: "Add to Up Next") {
+            await library.setQueued(library.recipe(id: recipe.id) ?? recipe, true)
+        }
     }
 
     private func scan(_ recognize: @escaping @Sendable () throws -> String) {
@@ -528,8 +559,11 @@ extension View {
         if enabled { draggable(RecipeDragItem(id: recipe.id)) } else { self }
     }
 
-    func recipeActions(selection: Binding<Recipe.ID?>, findRecipes: FindRecipesAction? = nil, addsAtTrailing: Bool = false) -> some View {
-        modifier(RecipeActionsModifier(selection: selection, findRecipes: findRecipes, addsAtTrailing: addsAtTrailing))
+    /// `addsBesideSearch` puts Add at the bottom left with the search button at the bottom right, on iPhone.
+    func recipeActions(selection: Binding<Recipe.ID?>, findRecipes: FindRecipesAction? = nil, addsAtTrailing: Bool = false,
+                       addsBesideSearch: Bool = false) -> some View {
+        modifier(RecipeActionsModifier(selection: selection, findRecipes: findRecipes, addsAtTrailing: addsAtTrailing,
+                                       addsBesideSearch: addsBesideSearch))
     }
 }
 
@@ -548,6 +582,8 @@ enum RecipesRoute: Hashable {
     case plan
     case groceries
     case homeSettings
+    case drinks
+    case drink(String)
 }
 
 private struct OpenRecipesRouteKey: EnvironmentKey {
@@ -584,8 +620,6 @@ struct CategoryRow: View {
 /// A collection, category or Discover to open, as a tile.
 struct FolderTile: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @Environment(\.appearance) private var appearance
-    @Environment(\.appAccent) private var accent
     @Environment(\.discover) private var scope
     private let route: RecipesRoute
     private let title: String
@@ -603,22 +637,7 @@ struct FolderTile: View {
 
     var body: some View {
         NavigationLink(value: route) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol)
-                    .appFont(.title2)
-                    .foregroundStyle(accent)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).appFont(.headline).lineLimit(1)
-                    if let detail { Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(appearance.surface ?? Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            LinkTile(symbol: symbol, title: title, detail: detail)
         }
         .buttonStyle(.plain)
         .categoryDragAndDrop(scope == nil ? categoryPath : nil, axis: .horizontal)
@@ -692,18 +711,19 @@ struct RecipeFacts: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.discover) private var scope
     let recipe: Recipe
+    var onPhoto = false
 
     var body: some View {
         line
-            .appFont(.subheadline)
-            .foregroundStyle(.secondary)
+            .appFont(.subheadline, weight: onPhoto ? .medium : nil)
+            .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
             .lineLimit(1)
     }
 
     private var line: Text {
         let groups = [marks, facts].filter { !$0.isEmpty }.map { $0.dropFirst().reduce($0[0]) { $0 + Text("  ") + $1 } }
         guard let first = groups.first else { return Text(verbatim: "") }
-        return groups.dropFirst().reduce(first) { $0 + Text("  ·  ").foregroundStyle(.tertiary) + $1 }
+        return groups.dropFirst().reduce(first) { $0 + Text("  ·  ").foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.7)) : AnyShapeStyle(.tertiary)) + $1 }
     }
 
     private var marks: [Text] {
@@ -743,7 +763,7 @@ struct RecipeCard: View {
         PhotoCard(title: recipe.title) {
             RecipeImageView(recipe: recipe)
         } detail: {
-            RecipeFacts(recipe: recipe)
+            RecipeFacts(recipe: recipe, onPhoto: true)
         }
         .recipeZoomSource(recipe.id, in: "card", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
     }

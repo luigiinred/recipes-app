@@ -11,6 +11,20 @@ public enum TranscriptRecipeExtractor {
         public var summary: String
     }
 
+    /// The model sometimes writes the unit into the quantity too ("1 can" and "cans"); the cook's own word wins.
+    static func ingredientText(quantity: String, unit: String, item: String) -> String {
+        let declared = unit == "none" ? nil : IngredientUnit(alias: unit)
+        let words = quantity.split(separator: " ").map(String.init)
+        let amount = words.prefix { $0 == "to" || $0 == "-" || $0.first?.isNumber == true && !$0.contains(where: \.isLetter) }
+        let rest = words.dropFirst(amount.count)
+        guard !amount.isEmpty, !rest.isEmpty else { return Ingredient(quantity: quantity, unit: declared, item: item).text }
+        let number = amount.joined(separator: " ")
+        if let written = rest.lazy.compactMap({ IngredientUnit(alias: $0) }).first {
+            return Ingredient(quantity: number, unit: written, item: item).text
+        }
+        return Ingredient(quantity: number, item: (rest + [item]).joined(separator: " ")).text
+    }
+
     public static var isAvailable: Bool { AppleIntelligence.status.isAvailable }
 
     /// Loads the on-device model ahead of time so the first request doesn't wait for it.
@@ -112,10 +126,7 @@ struct GeneratedIngredient {
     var item: String
 
     var standardText: String {
-        Ingredient(
-            quantity: quantity, unit: unit == "none" ? nil : IngredientUnit(alias: unit),
-            item: item
-        ).text
+        TranscriptRecipeExtractor.ingredientText(quantity: quantity, unit: unit, item: item)
     }
 }
 

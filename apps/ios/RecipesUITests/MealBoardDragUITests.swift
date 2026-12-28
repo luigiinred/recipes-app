@@ -22,7 +22,7 @@ final class MealBoardDragUITests: XCTestCase {
     private func launch() {
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-navigationStyle", "tabs", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-planShowsList", "NO"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-planShowsList", "NO"]
         app.launch()
         openPlan()
         XCTAssertTrue(element("board.upNext").waitForExistence(timeout: 15), "Plan opens the board")
@@ -37,8 +37,9 @@ final class MealBoardDragUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Plan"].firstMatch.waitForExistence(timeout: 15))
         app.staticTexts["Plan"].firstMatch.click()
         #else
-        let tab = app.tabBars.buttons["Plan"]
-        if tab.waitForExistence(timeout: 10) { tab.tap() } else { app.buttons["Plan"].firstMatch.tap() }
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plan")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 15))
+        tile.tap()
         #endif
     }
 

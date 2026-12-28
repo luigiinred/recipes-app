@@ -23,20 +23,6 @@ enum MainTab: String, CaseIterable {
     }
 }
 
-/// How the iPhone gets between pages: a tab bar, or Home with a link to each page and search at the bottom.
-enum NavigationStyle: String, CaseIterable {
-    case tabs, home
-
-    static let standard = NavigationStyle.home
-
-    var title: String {
-        switch self {
-        case .tabs: "Tabs"
-        case .home: "Home Screen"
-        }
-    }
-}
-
 /// When a feed post counts as viewed.
 enum FeedMarkMode: String, CaseIterable {
     case onClose, onOpen, manual
@@ -65,7 +51,7 @@ enum TabItem: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: "Home"
+        case .home: "Kitchen"
         case .recipes: "Recipes"
         case .settings: "Settings"
         default: feature?.title ?? rawValue
@@ -88,7 +74,7 @@ enum FirstTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .home: "Home"
+        case .home: "Kitchen"
         case .recipes: "Recipes"
         }
     }
@@ -144,13 +130,13 @@ enum AppSettings {
         static let feedMarkViewed = "feedMarkViewed"
         static let feedReader = "feedOpensInReader"
         static let feedDiscoverDismissed = "feedDiscoverCardDismissed"
+        static let drinksEnabled = "drinksEnabled"
         static let readerTextSize = "readerTextSize"
         static let readerFont = "readerFont"
         static let readerTheme = "readerTheme"
         static let settingsInTabBar = "settingsInTabBar"
         static let firstTab = "firstTab"
         static let tabOrder = "tabOrder"
-        static let navigationStyle = "navigationStyle"
         static let boardShowsUpNext = "boardShowsUpNext"
         static let mealCalendar = "syncMealPlanToCalendar"
         static let groceryGrouping = "groceryGrouping"
@@ -229,13 +215,6 @@ enum AppSettings {
 
     static func hiddenTabs(_ raw: String) -> Set<MainTab> {
         Set(MainTab.allCases).subtracting(tabs(raw).compactMap(\.feature))
-    }
-
-    static let tabBarLimit = 5
-
-    /// The tabs that fit in the iPhone tab bar.
-    static func barTabs(_ raw: String) -> [TabItem] {
-        Array(tabs(raw).prefix(tabBarLimit))
     }
 
     /// Adds a tab at the end of the bar, or takes it out.

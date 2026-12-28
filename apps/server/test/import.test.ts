@@ -3,7 +3,6 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { clean, importedTitle, jsonLdBlocks, minutes, openGraphImage, parseRecipePage } from "../src/importers/recipe-page.js";
 import { isPrivateAddress, safeFetch } from "../src/importers/safe-fetch.js";
-import { suggestTags } from "../src/importers/tags.js";
 import { client, makeServer, TINY_JPEG, type TestServer } from "./helpers.js";
 
 const PAGE = new URL("https://example.com/recipes/pancakes");
@@ -47,7 +46,7 @@ describe("recipe pages", () => {
       ingredients: ["1½ cups flour", "2 eggs"],
       steps: ["Whisk the eggs.", "Fry."],
       sourceURL: "https://example.com/recipes/pancakes",
-      tags: ["Breakfast"],
+      tags: [],
     });
     expect(parsed.imageURL).toBe("https://example.com/photos/pancakes.jpg");
   });
@@ -67,14 +66,12 @@ describe("recipe pages", () => {
     expect(parseRecipePage(html({ "@type": "Article", name: "News" }), PAGE)).toBeNull();
   });
 
-  it("cleans titles, durations and tags like the apps", () => {
+  it("cleans titles and durations like the apps", () => {
     expect(importedTitle("Amazing White Chocolate Chip Cookies | Preppy Kitchen")).toBe("Amazing White Chocolate Chip Cookies");
     expect(importedTitle("The Best Chewy Chocolate Chip Cookies Recipe by Tasty")).toBe("The Best Chewy Chocolate Chip Cookies");
     expect(minutes("PT1H30M")).toBe(90);
     expect(minutes("P1DT2H")).toBe(1560);
     expect(minutes("soon")).toBeUndefined();
-    expect(suggestTags("Salmon Dinner", ["1 lb salmon"])).toEqual(["Fish", "Dinner"]);
-    expect(suggestTags("Chicken noodle soup", ["1 chicken", "2 cups noodles"])).toEqual(["Chicken", "Soup"]);
   });
 });
 

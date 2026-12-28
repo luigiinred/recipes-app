@@ -12,21 +12,31 @@ public struct DocumentStore<Item: Codable & Identifiable & Sendable>: Sendable w
     /// Without `coordinated`, files are read without waiting on iCloud, for a first look at what's already on the device.
     public func list(progress: (_ done: Int, _ total: Int) -> Void = { _, _ in }, found: ([Item]) -> Void = { _ in },
                      coordinated: Bool = true) throws -> [Item] {
+        try listing(progress: progress, found: found, coordinated: coordinated).items
+    }
+
+    /// `list`, plus the IDs of files that are in the library but not on this device yet.
+    public func listing(progress: (_ done: Int, _ total: Int) -> Void = { _, _ in }, found: ([Item]) -> Void = { _ in },
+                        coordinated: Bool = true) throws -> DocumentListing<Item> {
         try ensureDirectory()
         let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.ubiquitousItemDownloadingStatusKey], options: [])
             .filter { $0.pathExtension == "json" || FileIO.isPlaceholder($0) }
         let decoder = RecipeCoding.makeDecoder()
         var items: [Item] = []
+        var notLocal: Set<UUID> = []
         progress(0, urls.count)
         for (index, url) in urls.enumerated() {
             defer { progress(index + 1, urls.count) }
-            if FileIO.startDownloadIfPlaceholder(url, in: directory) || FileIO.startDownloadIfNotLocal(url) { continue }
+            if FileIO.startDownloadIfPlaceholder(url, in: directory) || FileIO.startDownloadIfNotLocal(url) {
+                if let id = FileIO.documentID(of: url) { notLocal.insert(id) }
+                continue
+            }
             guard let data = try? (coordinated ? FileIO.read(url) : Data(contentsOf: url)),
                   let item = try? decoder.decode(Item.self, from: data) else { continue }
             items.append(item)
             if items.count == 1 || items.count.isMultiple(of: 10) { found(items) }
         }
-        return items
+        return DocumentListing(items: items, notLocal: notLocal)
     }
 
     public func save(_ item: Item) throws {

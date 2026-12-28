@@ -22,6 +22,24 @@ final class FeaturesTests: XCTestCase {
         XCTAssertEqual(RecipeTags.recipes(fitting: "Dinner", among: [chili]).map(\.title), [])
     }
 
+    func testNewTagFindsFittingRecipesButNotTheOnesItIsOn() {
+        let tagged = Recipe(title: "Tomato Soup", tags: ["Soup"])
+        let other = Recipe(title: "Pumpkin Soup")
+        let unrelated = Recipe(title: "Toast")
+        XCTAssertEqual(RecipeTags.recipes(fitting: "Soup", among: [tagged, other, unrelated]).map(\.title), ["Pumpkin Soup"])
+    }
+
+    func testImportedRecipesAreFiledUnderExistingTags() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let library = Library(root: directory)
+        try library.recipes.save(Recipe(title: "Lemon Cake", tags: ["Dessert"]))
+        let pie = try library.add(ImportResult(recipe: Recipe(title: "Berry Pie", ingredients: ["2 cups berries", "1 crust"], steps: ["Bake."])))
+        XCTAssertEqual(pie.tags, ["Dessert"])
+        let toast = try library.add(ImportResult(recipe: Recipe(title: "Toast", ingredients: ["bread", "butter"], steps: ["Toast."])))
+        XCTAssertEqual(toast.tags, [])
+    }
+
     func testDurationDetector() {
         func seconds(_ text: String) -> [Int] { DurationDetector.find(in: text).map(\.seconds) }
         XCTAssertEqual(seconds("Simmer for 10 minutes."), [600])

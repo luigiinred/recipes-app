@@ -91,7 +91,7 @@ Layouts respond to width, not device: ingredients and steps sit side by side whe
 - **Buttons:** `.borderedProminent` for the one primary action on a screen, `.bordered` for secondary, `.glass` for controls floating over content. Destructive actions use `.red`.
 - **Chips:** laid out by `ChipFlow` (wrapping). Under each step they list the ingredients that step uses. Timer pills in cook mode are drawn as capsules in the accent at low opacity.
 - **Lists:** compact list is the default, with photo cards one tap away. Swipe actions are user-configurable.
-- **Empty states:** `ContentUnavailableView` with an SF Symbol and a short title.
+- **Empty states:** `EmptyStateView` with an SF Symbol and a short sentence-case title.
 - **Icons:** SF Symbols only. `fork.knife` stands for "recipe" and `book.closed` for the Recipes tab.
 - **Haptics:** `.sensoryFeedback` is used sparingly, for example after adding sample data.
 

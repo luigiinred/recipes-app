@@ -22,7 +22,8 @@ struct InlineAlert: View {
             Button(action: dismiss) {
                 Image(systemName: "xmark")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(.secondary)
+                    // In a borderless button, .secondary fades the accent instead of drawing gray.
+                    .foregroundStyle(Color.secondary)
                     .frame(width: 32, height: 32)
                     .contentShape(Circle())
             }
@@ -33,7 +34,7 @@ struct InlineAlert: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .tintedCard()
         .scaleEffect(dismissing ? 0.94 : 1, anchor: .top)
         .opacity(dismissing ? 0 : 1)
         .blur(radius: dismissing ? 3 : 0)

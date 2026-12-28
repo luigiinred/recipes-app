@@ -16,6 +16,9 @@ struct RecipeDetailView: View {
     var previewSave: (() -> Void)?
     var previewImage: Data?
     var previewSaveTitle = "Save Recipe"
+    var previewSaveSymbol = "plus.circle.fill"
+    var previewSavedTitle = "Added"
+    var previewSavedSymbol = "checkmark.circle.fill"
     var previewSaved = false
     /// Off when the page sits inside a frame that has its own Save.
     var previewSaveInToolbar = true
@@ -31,7 +34,7 @@ struct RecipeDetailView: View {
     @State private var mealieURL: URL?
     @AppStorage(AppSettings.Key.fontStyle) private var fontStyleRaw = FontStyle.serif.rawValue
     @State private var findingVideoRecipe = false
-    @StateObject private var player = YouTubePlayerController()
+    @StateObject private var player = VideoPlayerController()
     @State private var findingTimestamps = false
     @State private var timestampMessage: String?
     @State private var generatingImage = false
@@ -102,7 +105,7 @@ struct RecipeDetailView: View {
             }
         }
         .collapsesSidebarWhenUnfolded()
-        .task { if let resumesVideoAt, recipe.youTubeVideoID != nil { player.play(from: resumesVideoAt) } }
+        .task { if let resumesVideoAt, recipe.video != nil { player.play(from: resumesVideoAt) } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { sideInsets = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
@@ -121,7 +124,7 @@ struct RecipeDetailView: View {
             if let previewSave {
                 if previewSaveInToolbar {
                     ToolbarItem {
-                        Button(previewSaved ? "Added" : previewSaveTitle, systemImage: previewSaved ? "checkmark.circle.fill" : "plus.circle.fill", action: previewSave)
+                        Button(previewSaved ? previewSavedTitle : previewSaveTitle, systemImage: previewSaved ? previewSavedSymbol : previewSaveSymbol, action: previewSave)
                             .disabled(previewSaved)
                     }
                 }
@@ -154,7 +157,7 @@ struct RecipeDetailView: View {
                         } label: {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
-                        if recipe.youTubeVideoID != nil, !recipe.steps.isEmpty {
+                        if recipe.video != nil, !recipe.steps.isEmpty {
                             Button(findingTimestamps ? "Finding Timestamps…" : "Find Step Timestamps", systemImage: "clock.badge.checkmark") {
                                 findTimestamps()
                             }
@@ -240,7 +243,7 @@ struct RecipeDetailView: View {
 
     @ViewBuilder
     private var oneColumn: some View {
-        if Self.fixesVideoAtTop, recipe.youTubeVideoID != nil {
+        if fixesVideo {
             // As in the YouTube app: the player holds at the top and the page scrolls under it.
             VStack(spacing: 0) {
                 video(edgeToEdge: true)
@@ -268,9 +271,9 @@ struct RecipeDetailView: View {
                         .padding(.bottom, heroPhoto ? 0 : -Self.cardRadius)
                 }
                 VStack(spacing: 0) {
-                if recipe.youTubeVideoID != nil {
+                if recipe.video != nil {
                     VStack(alignment: .leading, spacing: 24) {
-                        if !Self.fixesVideoAtTop { video }
+                        if !fixesVideo { video }
                         header(onPhoto: true)
                     }
                     .padding([.horizontal, .top], 24)
@@ -321,9 +324,9 @@ struct RecipeDetailView: View {
         // The photo and the card's corners reach the screen edges; the text keeps to the safe area above.
         .ignoresSafeArea(edges: hasArtwork ? [.top, .horizontal] : [])
         .scrollEdgeEffectHidden(hasArtwork && !titleScrolledAway, for: .top)
-        .trackingVideoScroll($scrolled, active: recipe.youTubeVideoID != nil && !Self.fixesVideoAtTop)
+        .trackingVideoScroll($scrolled, active: recipe.video != nil && !fixesVideo)
         .onScrollGeometryChange(for: Bool.self) { [oneColumnBannerHeight] in $0.contentOffset.y + $0.contentInsets.top > (hasArtwork ? oneColumnBannerHeight : 0) + 60 } action: { _, scrolledAway in
-            titleScrolledAway = scrolledAway && recipe.youTubeVideoID == nil
+            titleScrolledAway = scrolledAway && recipe.video == nil
         }
     }
 
@@ -345,26 +348,32 @@ struct RecipeDetailView: View {
 
     static let fixesVideoAtTop = false
     #endif
+
+    /// Portrait Facebook reels would fill the screen held at the top, so they scroll with the page.
+    private var fixesVideo: Bool {
+        guard Self.fixesVideoAtTop, case .youTube = recipe.video else { return false }
+        return true
+    }
     static let heroBannerHeight: CGFloat = 340
     static let heroOverlap: CGFloat = 72
     static let cardRadius: CGFloat = 28
 
     private var oneColumnBannerHeight: CGFloat { heroPhoto ? Self.heroBannerHeight : Self.bannerHeight }
 
-    private var tintedHero: Bool { heroPhoto || recipe.youTubeVideoID != nil }
+    private var tintedHero: Bool { heroPhoto || recipe.video != nil }
 
     /// Drawn behind the page rather than the video's hero, so the video can sit above the card while it pins on scroll.
     /// It runs on up past the top, under the bars and any overscroll.
     @ViewBuilder
     private var videoHeroTint: some View {
-        if recipe.youTubeVideoID != nil {
+        if recipe.video != nil {
             tint(.bottom).frame(height: heroHeight + 1000).offset(y: -1000)
         }
     }
 
     /// A real photo (or one on its way) gets the hero, with the page's header on a colour taken from it.
     private var heroPhoto: Bool {
-        guard recipe.youTubeVideoID == nil else { return false }
+        guard recipe.video == nil else { return false }
         if reservesArtwork { return true }
         return previewSave != nil ? previewImage != nil : library.hasImage(recipe.id)
     }
@@ -377,8 +386,8 @@ struct RecipeDetailView: View {
 
     private func sampleHeroTints() async {
         let image: CGImage?
-        if let videoID = recipe.youTubeVideoID {
-            image = await Self.videoThumbnail(videoID)
+        if let video = recipe.video {
+            image = await videoThumbnail(video)
             guard let image, let color = HeroTint.color(from: image, edge: .center) else { return }
             heroTints = [.leading: color, .bottom: color]
             return
@@ -393,8 +402,12 @@ struct RecipeDetailView: View {
         heroTints = tints
     }
 
-    private static func videoThumbnail(_ videoID: String) async -> CGImage? {
-        guard let url = URL(string: "https://i.ytimg.com/vi/\(videoID)/hqdefault.jpg"),
+    private func videoThumbnail(_ video: RecipeVideo) async -> CGImage? {
+        let link: String? = switch video {
+        case .youTube(let id): "https://i.ytimg.com/vi/\(id)/hqdefault.jpg"
+        case .facebook: recipe.imageURL
+        }
+        guard let url = link.flatMap(URL.init(string:)),
               let (data, _) = try? await URLSession.shared.data(from: url),
               let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
@@ -407,7 +420,7 @@ struct RecipeDetailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 wideHero(width: width)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
-                    .zIndex(recipe.youTubeVideoID != nil ? 1 : 0)
+                    .zIndex(recipe.video != nil ? 1 : 0)
                 HStack(alignment: .top, spacing: 40) {
                     ingredientList(alignsAmounts: true)
                         .frame(width: sideWidth)
@@ -442,10 +455,10 @@ struct RecipeDetailView: View {
         }
         .ignoresSafeArea(edges: heroPhoto ? [.top, .horizontal] : [])
         .scrollEdgeEffectHidden(heroPhoto && !titleScrolledAway, for: .top)
-        .trackingVideoScroll($scrolled, active: recipe.youTubeVideoID != nil)
+        .trackingVideoScroll($scrolled, active: recipe.video != nil)
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in scrollHeight = height }
         .onScrollGeometryChange(for: Bool.self) { [heroHeight] in $0.contentOffset.y + $0.contentInsets.top > heroHeight - 40 } action: { _, scrolledAway in
-            titleScrolledAway = scrolledAway && recipe.youTubeVideoID == nil
+            titleScrolledAway = scrolledAway && recipe.video == nil
         }
     }
 
@@ -476,7 +489,7 @@ struct RecipeDetailView: View {
                             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.16), .init(color: .black.opacity(0.8), location: 0.32), .init(color: .black, location: 0.45)], startPoint: .leading, endPoint: .trailing))
                     }
                 }
-        } else if recipe.youTubeVideoID != nil {
+        } else if recipe.video != nil {
             HStack(alignment: .top, spacing: 40) {
                 header(onPhoto: true).frame(width: panel, alignment: .leading)
                 video.frame(maxWidth: .infinity)
@@ -513,7 +526,7 @@ struct RecipeDetailView: View {
         return HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    if recipe.youTubeVideoID != nil { video }
+                    if recipe.video != nil { video }
                     header()
                     steps
                     footer
@@ -522,7 +535,7 @@ struct RecipeDetailView: View {
                 .frame(maxWidth: 720, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            .trackingVideoScroll($scrolled, active: recipe.youTubeVideoID != nil)
+            .trackingVideoScroll($scrolled, active: recipe.video != nil)
             .frame(width: fold?.minX)
             if let fold {
                 Color.clear.frame(width: fold.width)
@@ -558,14 +571,14 @@ struct RecipeDetailView: View {
         if !recipe.notes.isEmpty {
             section("Notes") { Text(recipe.notes).foregroundStyle(.secondary) }
         }
-        if sourceLink == nil, recipe.youTubeVideoID == nil, let source = recipe.sourceURL, let url = URL(string: source) {
+        if sourceLink == nil, recipe.video == nil, let source = recipe.sourceURL, let url = URL(string: source) {
             Link(destination: url) { Label(url.host ?? source, systemImage: "link") }
         }
     }
 
     private var sourceLink: (url: URL, name: String)? {
-        if let videoID = recipe.youTubeVideoID {
-            return URL(string: "https://www.youtube.com/watch?v=\(videoID)&t=\(player.startSeconds)s").map { ($0, "Open in YouTube") }
+        if let video = recipe.video {
+            return URL(string: video.link(at: player.startSeconds)).map { ($0, "Open in \(video.siteName)") }
         }
         guard let url = recipe.sourceURL.flatMap(URL.init(string:)), url.scheme?.hasPrefix("http") == true,
               let host = url.host() else { return nil }
@@ -577,14 +590,14 @@ struct RecipeDetailView: View {
 
     @ViewBuilder
     private func video(edgeToEdge: Bool) -> some View {
-        if let videoID = recipe.youTubeVideoID {
-            YouTubeEmbed(recipe: recipe, videoID: videoID, controller: player, scrolled: scrolled, viewportHeight: viewportHeight, isEdgeToEdge: edgeToEdge, showsOpenLink: false)
+        if let video = recipe.video {
+            VideoEmbed(recipe: recipe, video: video, controller: player, scrolled: scrolled, viewportHeight: viewportHeight, isEdgeToEdge: edgeToEdge, showsOpenLink: false)
                 .zIndex(1)
         }
     }
 
     private var hasArtwork: Bool {
-        guard recipe.youTubeVideoID == nil else { return false }
+        guard recipe.video == nil else { return false }
         if reservesArtwork { return true }
         // A recipe of yours always has the photo space; without a photo it asks for one.
         return previewSave != nil ? previewImage != nil : true
@@ -635,7 +648,7 @@ struct RecipeDetailView: View {
                         .appFont(.subheadline, weight: .semibold)
                         .foregroundStyle(onPhoto ? AnyShapeStyle(Color.white.opacity(0.75)) : AnyShapeStyle(Theme.accent))
                     }
-                    .accessibilityLabel(recipe.youTubeVideoID != nil ? source.name : "Original recipe on \(source.name)")
+                    .accessibilityLabel(recipe.video != nil ? source.name : "Original recipe on \(source.name)")
                     .padding(.bottom, -6)
                 }
                 Text(recipe.title)
@@ -753,7 +766,7 @@ struct RecipeDetailView: View {
             Text("Add ingredients and steps when you have a recipe for it, and this becomes a full recipe.")
                 .foregroundStyle(.secondary)
             if previewSave == nil {
-                if recipe.youTubeVideoID != nil {
+                if recipe.video != nil {
                     Button(findingVideoRecipe ? "Looking…" : "Find the Recipe in This Video", systemImage: "sparkles") {
                         findingVideoRecipe = true
                         Task {
@@ -813,7 +826,7 @@ struct RecipeDetailView: View {
                                 .appFont(.footnote, weight: .bold)
                                 .foregroundStyle(Theme.accent)
                             Spacer(minLength: 0)
-                            if recipe.youTubeVideoID != nil, let seconds = recipe.timestamp(forStep: index) {
+                            if recipe.video != nil, let seconds = recipe.timestamp(forStep: index) {
                                 Button {
                                     player.play(from: seconds)
                                 } label: {

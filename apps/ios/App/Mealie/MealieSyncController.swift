@@ -14,6 +14,7 @@ final class MealieSyncController: ObservableObject {
 
     @Published private(set) var status: Status
     @Published private(set) var connection: MealieCredentials.Connection?
+    @Published private(set) var lastReport: MealieSync.Report?
 
     private let defaults: UserDefaults
     private var pokeRequested = false
@@ -37,8 +38,9 @@ final class MealieSyncController: ObservableObject {
     }
 
     /// For previews and snapshots, which show a fixed state without touching the network or Keychain.
-    init(previewing status: Status, address: String? = nil, username: String? = nil) {
+    init(previewing status: Status, address: String? = nil, username: String? = nil, report: MealieSync.Report? = nil) {
         defaults = .standard
+        lastReport = report
         previewAddress = address
         previewUsername = username
         self.status = status
@@ -49,6 +51,10 @@ final class MealieSyncController: ObservableObject {
 
     var address: String? { previewAddress ?? connection?.server }
     var username: String? { previewUsername ?? connection?.username }
+    var host: String {
+        guard let address else { return "Mealie" }
+        return URL(string: address)?.host() ?? address
+    }
     var canShareAccess: Bool { isConnected }
 
     var isConnected: Bool { previewAddress != nil || connection != nil }
@@ -89,6 +95,7 @@ final class MealieSyncController: ObservableObject {
     func disconnect() {
         MealieCredentials.clear()
         connection = nil
+        lastReport = nil
         status = .disconnected
     }
 
@@ -154,6 +161,7 @@ final class MealieSyncController: ObservableObject {
         )
         do {
             let report = try await sync.sync()
+            lastReport = report
             status = .synced(Date(), problems: report.problems)
         } catch let error as MealieError {
             if case .tooManyDeletions = error { status = .failed(error.localizedDescription, canForce: true) } else { status = .failed(error.localizedDescription, canForce: false) }

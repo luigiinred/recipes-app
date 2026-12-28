@@ -27,7 +27,14 @@ public struct RecipeStore: Sendable {
 
     public func list(progress: (_ done: Int, _ total: Int) -> Void = { _, _ in }, found: ([Recipe]) -> Void = { _ in },
                      coordinated: Bool = true) throws -> [Recipe] {
-        try documents.list(progress: progress, found: { found($0.sorted(by: Self.byTitle)) }, coordinated: coordinated).sorted(by: Self.byTitle)
+        try listing(progress: progress, found: found, coordinated: coordinated).items
+    }
+
+    public func listing(progress: (_ done: Int, _ total: Int) -> Void = { _, _ in }, found: ([Recipe]) -> Void = { _ in },
+                        coordinated: Bool = true) throws -> DocumentListing<Recipe> {
+        var listing = try documents.listing(progress: progress, found: { found($0.sorted(by: Self.byTitle)) }, coordinated: coordinated)
+        listing.items.sort(by: Self.byTitle)
+        return listing
     }
 
     private static func byTitle(_ a: Recipe, _ b: Recipe) -> Bool { a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending }

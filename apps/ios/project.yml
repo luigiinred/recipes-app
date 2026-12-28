@@ -15,13 +15,16 @@ settings:
     RECIPES_ICLOUD_CONTAINER: ${RECIPES_ICLOUD_CONTAINER}
     RECIPES_APP_GROUP: group.${RECIPES_BUNDLE_ID}
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.4"
-    CURRENT_PROJECT_VERSION: "36"
+    MARKETING_VERSION: "1.5"
+    CURRENT_PROJECT_VERSION: "40"
 targets:
   Recipes:
     type: application
     supportedDestinations: [iOS, macOS]
-    sources: [App]
+    sources:
+      - App
+      - path: DrinksData
+        type: folder
     dependencies:
       - package: RecipeKit
         product: RecipeKit

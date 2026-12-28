@@ -32,7 +32,7 @@ final class AppStoreScreenshotMacUITests: XCTestCase {
 
         switch scene {
         case "home":
-            let home = app.staticTexts["Home"].firstMatch
+            let home = app.staticTexts["Kitchen"].firstMatch
             if home.exists { home.click() }
             sleep(4)
         case "library":

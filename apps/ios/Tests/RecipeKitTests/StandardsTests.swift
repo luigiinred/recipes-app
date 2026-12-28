@@ -122,7 +122,7 @@ final class StandardsTests: XCTestCase {
     func testStandardizedIsIdempotentAndKeepsTimestampsAligned() {
         let recipe = Recipe(
             title: "  Soup  ", ingredients: ["2 Tablespoons butter", "", "1 onion"], steps: ["1. chop", "", "simmer"],
-            stepTimestamps: [5, 10, 15], tags: ["vegetarian", "Dinner/Soup", "Vegetarian"]
+            stepTimestamps: [5, 10, 15], tags: ["Vegetarian", "Dinner/Soup", "vegetarian"]
         )
         let once = recipe.standardized()
         XCTAssertEqual(once.title, "Soup")
@@ -133,21 +133,31 @@ final class StandardsTests: XCTestCase {
         XCTAssertEqual(once.standardized(), once)
     }
 
-    func testTagSuggestionsAreGeneric() {
-        let salmon = RecipeTags.suggest(
-            title: "Lemon Garlic Salmon", ingredients: ["2 salmon fillets", "1 lemon", "3 cloves garlic", "2 tbsp butter"],
-            sourceTerms: ["Main Course", "lemon", "garlic", "salmon", "easy", "quick dinner", "healthy"]
-        )
-        XCTAssertEqual(salmon, ["Fish", "Dinner"])
+    func testExistingTagsThatFitARecipe() {
+        let library = ["Fish", "Dinner/Soup", "Vegan", "Vegetarian", "Breakfast", "Dessert", "Lemon", "Weeknight", "Beef"]
 
-        let veg = RecipeTags.suggest(title: "Chickpea Curry", ingredients: ["2 cans chickpeas", "1 can coconut milk", "200 g spinach"], sourceTerms: ["Dinner"])
-        XCTAssertEqual(veg, ["Beans", "Vegan", "Vegetarian", "Dinner"])
+        let salmon = Recipe(title: "Lemon Garlic Salmon", ingredients: ["2 salmon fillets", "1 lemon", "3 cloves garlic", "2 tbsp butter"])
+        XCTAssertEqual(RecipeTags.matching(library, for: salmon), ["Fish", "Lemon"])
 
-        let chicken = RecipeTags.suggest(title: "Chicken Noodle Soup", ingredients: ["1 chicken", "200 g noodles", "1 l chicken stock"])
-        XCTAssertEqual(chicken, ["Chicken", "Soup"])
+        let curry = Recipe(title: "Chickpea Curry", ingredients: ["2 cans chickpeas", "1 can coconut milk", "200 g spinach"])
+        XCTAssertEqual(RecipeTags.matching(library, for: curry), ["Vegan", "Vegetarian"])
 
-        let pancakes = RecipeTags.suggest(title: "Lemon Ricotta Pancakes", ingredients: ["1 cup ricotta", "3 eggs", "1/2 cup flour"])
-        XCTAssertEqual(pancakes, ["Vegetarian", "Breakfast"])
+        let chicken = Recipe(title: "Chicken Noodle Soup", ingredients: ["1 chicken", "200 g noodles", "1 l chicken stock"])
+        XCTAssertEqual(RecipeTags.matching(library, for: chicken), ["Dinner/Soup"])
+
+        let pancakes = Recipe(title: "Lemon Ricotta Pancakes", ingredients: ["1 cup ricotta", "3 eggs", "1/2 cup flour", "1 lemon"])
+        XCTAssertEqual(RecipeTags.matching(library, for: pancakes), ["Vegetarian", "Breakfast", "Lemon"])
+    }
+
+    func testMatchingNeverInventsATag() {
+        let salmon = Recipe(title: "Salmon", ingredients: ["1 lb salmon", "salt"])
+        XCTAssertEqual(RecipeTags.matching([], for: salmon), [])
+        XCTAssertEqual(RecipeTags.matching(["Weeknight", "Grill"], for: salmon), [])
+    }
+
+    func testMatchingSkipsTagsAlreadyThereOrInsideTheirCategory() {
+        let soup = Recipe(title: "Tomato Soup", ingredients: ["4 tomatoes", "2 cups broth"], tags: ["Dinner/Soup"])
+        XCTAssertEqual(RecipeTags.matching(["Dinner/Soup", "Dinner"], for: soup), [])
     }
 
     func testImportedTitlesLoseTheSiteName() {
@@ -163,7 +173,7 @@ final class StandardsTests: XCTestCase {
         let saved = try RecipeStore(directory: directory).save(Recipe(title: "Toast", ingredients: ["2 SLICES sourdough bread"], steps: ["toast it"], tags: ["breakfast"]))
         XCTAssertEqual(saved.ingredients, ["2 slices sourdough bread"])
         XCTAssertEqual(saved.steps, ["Toast it."])
-        XCTAssertEqual(saved.tags, ["Breakfast"])
+        XCTAssertEqual(saved.tags, ["breakfast"])
     }
 }
 

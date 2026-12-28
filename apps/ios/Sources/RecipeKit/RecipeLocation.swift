@@ -31,6 +31,18 @@ public enum RecipeLocation {
         return base.appendingPathComponent("Recipes")
     }
 
+    /// Device-only, outside any library folder, so iCloud never evicts it.
+    public static var localCacheRoot: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("RecipesCache")
+    }
+
+    /// The app's on-device copy, except when `RECIPES_DIR` points it at a folder of its own.
+    public static var cacheForApp: LocalLibraryCache? {
+        guard ProcessInfo.processInfo.environment["RECIPES_DIR"]?.isEmpty ?? true else { return nil }
+        return LocalLibraryCache(directory: localCacheRoot)
+    }
+
     public struct Resolved: Sendable {
         public let root: URL
         public let isICloud: Bool

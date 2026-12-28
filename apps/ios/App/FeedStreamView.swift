@@ -178,6 +178,7 @@ struct FeedStreamView: View {
     @AppStorage(AppSettings.Key.feedLayout) private var layout = FeedLayout.grouped
     @AppStorage(AppSettings.Key.feedShowViewed) private var showViewed = false
     @AppStorage(AppSettings.Key.feedDiscoverDismissed) private var discoverDismissed = false
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
     /// Viewed posts taken out of the list, updated only while the list is on screen so an open post's link never disappears under it.
     @State private var hidden: Set<String> = []
     @State private var isVisible = false
@@ -185,7 +186,6 @@ struct FeedStreamView: View {
     var body: some View {
         content
             .themedCanvas()
-            .discoverSearch()
             .navigationTitle("Discover")
             #if os(iOS)
             .navigationSubtitle(subtitle)
@@ -234,6 +234,7 @@ struct FeedStreamView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 36) {
                 if !discoverDismissed { discoverLink }
+                if drinksEnabled { drinksLink }
                 #if os(iOS)
                 MealieServersShelf()
                 #endif
@@ -243,9 +244,7 @@ struct FeedStreamView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
                 } else {
-                    Text("Following")
-                        .appFont(.title2, weight: .bold)
-                        .accessibilityAddTraits(.isHeader)
+                    SectionHeader(title: "Following")
                         .padding(.horizontal)
                         .padding(.bottom, -20)
                     if layout == .grouped {
@@ -259,11 +258,19 @@ struct FeedStreamView: View {
         }
     }
 
+    private var drinksLink: some View {
+        NavigationLink { DrinksView() } label: {
+            LinkTile(symbol: "wineglass", title: "Drinks", detail: "By spirit or ingredient")
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal)
+    }
+
     private var discoverLink: some View {
         HStack(spacing: 8) {
             NavigationLink { FeedDiscoverPage() } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: "flame").appFont(.title2).foregroundStyle(accent)
+                    Image(systemName: "flame").appFont(.title2).foregroundStyle(accent).frame(width: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Popular Feeds").appFont(.headline)
                         Text("Recipe sites by kind of cooking").appFont(.subheadline).foregroundStyle(.secondary)
@@ -278,7 +285,7 @@ struct FeedStreamView: View {
             } label: {
                 Image(systemName: "xmark")
                     .appFont(.body, weight: .semibold)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .frame(width: 32, height: 32)
                     .contentShape(Circle())
             }
@@ -288,7 +295,7 @@ struct FeedStreamView: View {
         .padding(.vertical, 16)
         .padding(.leading, 16)
         .padding(.trailing, 8)
-        .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .tintedCard()
         .padding(.horizontal)
     }
 
@@ -428,7 +435,7 @@ private struct FeedStream: View {
                 }
             }
             if allViewed, loader.hasMore(library.feeds) {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                FeedCard(entry: .placeholder(0), source: "Recipe site").loadingPlaceholder()
             } else if !all.isEmpty, !loader.hasMore(library.feeds) {
                 FeedCaughtUp().padding(.top, allViewed ? 0 : 8)
             }
@@ -503,8 +510,7 @@ struct ViewedPostsPage: View {
         }
         .overlay {
             if items.isEmpty {
-                ContentUnavailableView("No Viewed Posts", systemImage: "clock.arrow.circlepath",
-                                       description: Text("Posts you've opened or swiped past show up here."))
+                EmptyStateView(symbol: "clock.arrow.circlepath", title: "No viewed posts", message: "Posts you've opened or swiped past show up here.")
             }
         }
         .themedCanvas()
@@ -546,11 +552,11 @@ private struct FeedSwipeStream: View {
                         .loadingPlaceholder()
                         .containerRelativeFrame([.horizontal, .vertical])
                 } else if items.isEmpty && loader.items(for: library.feeds).isEmpty {
-                    ContentUnavailableView("No Posts Yet", systemImage: "dot.radiowaves.up.forward",
-                                           description: Text("New posts from the feeds you follow show up here."))
+                    EmptyStateView(symbol: "dot.radiowaves.up.forward", title: "No posts yet", message: "New posts from the feeds you follow show up here.")
                         .containerRelativeFrame([.horizontal, .vertical])
                 } else if items.isEmpty, loader.hasMore(library.feeds) {
-                    ProgressView()
+                    FeedSwipePage(item: FeedStreamItem(entry: .placeholder(0), source: "Recipe site"), viewed: false)
+                        .loadingPlaceholder()
                         .containerRelativeFrame([.horizontal, .vertical])
                         .task(id: loader.items(for: library.feeds).count) { await loader.loadMore(library.feeds) }
                 } else if items.isEmpty || !loader.hasMore(library.feeds) {
@@ -833,7 +839,7 @@ struct FeedCard: View {
             FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
         } detail: {
             if let date = entry.published {
-                Text(date, format: .relative(presentation: .named)).appFont(.subheadline).lineLimit(1)
+                Text(date, format: .relative(presentation: .named)).appFont(.subheadline, weight: .medium).lineLimit(1)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -885,6 +891,8 @@ struct RecipeFeedsPage: View {
                 Text("Your Feeds")
             } footer: {
                 Text("Everything you follow. Tap one to preview its newest posts, or swipe to unsubscribe. Search YouTube by channel name, or paste any recipe site's address and Recipes finds its feed.")
+                    .appFont(.footnote)
+                    .foregroundStyle(.secondary)
             }
             ForEach(PopularFeed.Kind.allCases, id: \.self) { kind in
                 Section("Discover: \(kind.rawValue)") {
@@ -1041,7 +1049,7 @@ struct FollowFeedButton: View {
             }
         } label: {
             Image(systemName: subscribed == nil ? "plus.circle" : "checkmark.circle.fill")
-                .foregroundStyle(subscribed == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.accent))
+                .foregroundStyle(subscribed == nil ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Theme.accent))
                 .imageScale(.large)
         }
         .buttonStyle(.borderless)
@@ -1088,7 +1096,7 @@ struct FeedPreviewPage: View {
                 }
                 .scrollDisabled(true)
             case .failed(let message):
-                ContentUnavailableView("Couldn't load feed", systemImage: "exclamationmark.triangle", description: Text(message))
+                EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load feed", message: message)
             case .loaded(let entries):
                 ScrollView {
                     GridSection(title: nil, minimum: 300, spacing: 20) {

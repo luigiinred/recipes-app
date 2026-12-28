@@ -22,7 +22,6 @@ struct RootView: View {
     @EnvironmentObject private var feeds: FeedLoader
     @AppStorage(AppSettings.Key.ratingStyle) private var ratingStyleRaw = RatingStyle.favorites.rawValue
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
-    @AppStorage(AppSettings.Key.navigationStyle) private var navigationStyle = NavigationStyle.standard
     @EnvironmentObject private var cook: CookSession
     @EnvironmentObject private var router: AppRouter
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -58,7 +57,7 @@ struct RootView: View {
 
     /// iPhone's tab bar never holds more than five, so it never grows a More tab. iPad's sidebar holds them all.
     private var barTabs: [TabItem] {
-        sizeClass == .regular ? AppSettings.tabs(tabOrderRaw) : AppSettings.barTabs(tabOrderRaw)
+        AppSettings.tabs(tabOrderRaw)
     }
 
     private func inBar(_ tab: MainTab) -> Bool { barTabs.contains(TabItem(tab)) }
@@ -134,15 +133,9 @@ struct RootView: View {
             .defaultVisibility(.hidden, for: .tabBar)
     }
 
-    @TabContentBuilder<AppTab>
-    private var phoneTabs: some TabContent<AppTab> {
-        ForEach(barTabs) { item in
-            if item.isLibrary { libraryTab(item) } else { featureTab(item) }
-        }
-    }
 
-    /// In Home Screen mode the iPhone has no tab bar: Home links to every page, and its search sits at the bottom.
-    private var usesHomeScreen: Bool { sizeClass != .regular && navigationStyle == .home }
+    /// The iPhone has no tab bar: Home links to every page, and its search sits at the bottom.
+    private var usesHomeScreen: Bool { sizeClass != .regular }
 
     /// The tab bar and the sidebar are one component on iPad. Collections and categories filter the library tabs.
     var body: some View {
@@ -151,7 +144,7 @@ struct RootView: View {
                 RecipesTab(path: $recipesPath, query: $query, searchAtBottom: true)
             } else {
                 TabView(selection: $tab) {
-                    if sizeClass == .regular { sidebarTabs } else { phoneTabs }
+                    sidebarTabs
                 }
                 .tabViewStyle(.sidebarAdaptable)
                 .sidebarFirst()
@@ -160,6 +153,7 @@ struct RootView: View {
         .environment(browsing)
         .reviewPrompt()
         .toastHost()
+        .tagScanSheet()
         .cleanupScanning()
         .cookModeCover(cook)
         .onChange(of: tabOrderRaw) { keepTabShown() }
@@ -283,16 +277,11 @@ struct RecipesTab: View {
                 else {
                     RecipesHomeView(selection: $selection, query: query, showsQuickFilters: isSearchOpen || isTyping || !query.isEmpty,
                                     searchFieldAtBottom: searchAtBottom && isTyping, keyboardIsUp: isTyping,
-                                    showsAllRecipes: showsAllRecipes, isTabRoot: true, showsPages: searchAtBottom) { isTyping = false }
+                                    showsAllRecipes: showsAllRecipes, isTabRoot: true, showsPages: searchAtBottom,
+                                    addsBesideSearch: searchAtBottom) { isTyping = false }
                         .searchable(text: $query, isPresented: $isSearchOpen, placement: searchPlacement, prompt: "Search")
                         #if os(iOS)
                         .searchToolbarBehavior(searchAtBottom ? .minimize : .automatic)
-                        .toolbar {
-                            if searchAtBottom {
-                                ToolbarSpacer(.flexible, placement: .bottomBar)
-                                DefaultToolbarItem(kind: .search, placement: .bottomBar)
-                            }
-                        }
                         #endif
                         .searchFocused($isTyping)
                 }
@@ -322,6 +311,34 @@ struct RecipesTab: View {
     }
 }
 
+/// Every recipe, searchable the same way as Home: Add at the bottom left and search at the bottom right on iPhone.
+struct AllRecipesPage: View {
+    @Binding var selection: Recipe.ID?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var query = ""
+    @State private var isSearchOpen = false
+    @FocusState private var isTyping: Bool
+
+    private var searchAtBottom: Bool {
+        #if os(iOS)
+        sizeClass != .regular
+        #else
+        false
+        #endif
+    }
+
+    var body: some View {
+        RecipesHomeView(selection: $selection, query: query, showsQuickFilters: isSearchOpen || isTyping || !query.isEmpty,
+                        searchFieldAtBottom: searchAtBottom && isTyping, keyboardIsUp: isTyping,
+                        showsAllRecipes: true, addsBesideSearch: searchAtBottom) { isTyping = false }
+            .searchable(text: $query, isPresented: $isSearchOpen, prompt: "Search Recipes")
+            #if os(iOS)
+            .searchToolbarBehavior(searchAtBottom ? .minimize : .automatic)
+            #endif
+            .searchFocused($isTyping)
+    }
+}
+
 /// Where a pushed `RecipesRoute` lands, in any stack that pushes them.
 struct RecipesRouteDestination: View {
     @EnvironmentObject private var library: RecipeLibrary
@@ -343,9 +360,13 @@ struct RecipesRouteDestination: View {
         case .tag(let path):
             RecipesHomeView(selection: $selection, tag: path).id(path)
         case .allRecipes:
-            RecipesHomeView(selection: $selection, showsAllRecipes: true)
+            AllRecipesPage(selection: $selection)
         case .feeds:
             FeedStreamView()
+        case .drinks:
+            DrinksView()
+        case .drink(let id):
+            DrinkPage(drinks: DrinksController(), id: id)
         case .feedPost(let entry):
             FeedEntryPreview(entry: entry)
         case .plan:
@@ -356,11 +377,6 @@ struct RecipesRouteDestination: View {
                 #endif
         case .groceries:
             GroceriesView(layout: .combined)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { router.add = .groceries } label: { Label("Add", systemImage: "plus") }
-                    }
-                }
         case .homeSettings:
             HomeSettingsPage()
         }
@@ -494,6 +510,7 @@ struct RootView: View {
         .panelHost(sidebar: $columns)
         .frame(minWidth: 720, minHeight: 480)
         .toastHost()
+        .tagScanSheet()
         .cleanupScanning()
         .cookModeCover(cook)
         .onChange(of: router.destination, initial: true) { _, destination in

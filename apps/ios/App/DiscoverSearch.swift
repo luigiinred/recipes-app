@@ -30,7 +30,7 @@ enum SearchSetting: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .discoverSearch: "When you search Home, Recipes or Discover, recipes from the web show up under your own."
+        case .discoverSearch: "When you search the Kitchen or Recipes, recipes from the web show up under your own."
         case .searchWeb: "Google's results, read in a hidden browser, shown as a clean list. DuckDuckGo fills in when Google gives none."
         case .searchGoogle: "A last row that opens Google; tapping a result shows it as a recipe."
         case .searchFollowedSites: "Posts from the WordPress sites in your feeds."
@@ -293,7 +293,7 @@ struct OnlineResultCard: View {
         PhotoCard(title: result.title) {
             OnlineResultImage(result: result, preview: preview)
         } detail: {
-            OnlineResultSource(result: result, preview: preview)
+            OnlineResultSource(result: result, preview: preview, onPhoto: true)
         }
         .recipeZoomSource(FeedEntry.zoomID(for: result.link), in: "webCard", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
         .task(id: result.link) { preview = await OnlineResultPreviews.shared.preview(for: result) }
@@ -357,6 +357,7 @@ struct VideoResultCard: View {
 private struct OnlineResultSource: View {
     let result: RecipeSearchResult
     let preview: PagePreview?
+    var onPhoto = false
 
     var body: some View {
         Label {
@@ -366,8 +367,8 @@ private struct OnlineResultSource: View {
             Image(systemName: symbol)
         }
         .labelStyle(.titleAndIcon)
-        .appFont(.subheadline)
-        .foregroundStyle(.secondary)
+        .appFont(.subheadline, weight: onPhoto ? .medium : nil)
+        .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
         .lineLimit(1)
     }
 
@@ -401,12 +402,14 @@ private struct OnlineResultImage: View {
 
 struct OnlineSearchProgress: View {
     var body: some View {
-        HStack(spacing: 10) {
-            ProgressView().controlSize(.small)
-            Text("Searching online…").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: "Searching online…")
+            VStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { _ in RecipeRow(recipe: .placeholder) }
+            }
+            .loadingPlaceholder()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 6)
+        .allowsHitTesting(false)
     }
 }
 
@@ -429,8 +432,7 @@ struct SearchTheWebLink: View {
                     Spacer(minLength: 0)
                 }
                 .padding(14)
-                .background(accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .contentShape(Rectangle())
+                .tintedCard()
             }
         }
     }
@@ -549,7 +551,7 @@ struct RecipeWebBrowser: View {
             if let page {
                 WebView(page).ignoresSafeArea(edges: .bottom)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                RecipeRowsSkeleton().padding(.top, 16)
             }
         }
         .navigationTitle(title)
@@ -600,25 +602,3 @@ struct SearchSettingToggle: View {
     }
 }
 
-extension View {
-    /// A search box whose submitted query swaps the page for the app's search results. A Mac window has one search for every page instead.
-    func discoverSearch() -> some View { modifier(DiscoverSearchModifier()) }
-}
-
-private struct DiscoverSearchModifier: ViewModifier {
-    @State private var query = ""
-    @State private var submitted = ""
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        Group {
-            if submitted.isEmpty { content } else { DiscoverSearchResults(query: submitted) }
-        }
-        .searchable(text: $query, prompt: "Search")
-        .onSubmit(of: .search) { submitted = query.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .onChange(of: query) { _, text in if text.isEmpty { submitted = "" } }
-        #else
-        content
-        #endif
-    }
-}

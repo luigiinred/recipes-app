@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A short message at the bottom of the window, with an optional Undo, that clears itself after a few seconds.
+/// A short message at the bottom of the window, with an optional Undo or other action, that clears itself after a few seconds.
 @MainActor
 @Observable
 final class ToastCenter {
@@ -11,18 +11,27 @@ final class ToastCenter {
         let id = UUID()
         let message: String
         let symbol: String
-        let undo: (() async -> Void)?
+        let actionTitle: String
+        let action: (() async -> Void)?
     }
 
     private(set) var current: Toast?
     private var dismissal: Task<Void, Never>?
 
     func show(_ message: String, symbol: String = "checkmark.circle.fill", undo: (() async -> Void)? = nil) {
-        let toast = Toast(message: message, symbol: symbol, undo: undo)
+        show(Toast(message: message, symbol: symbol, actionTitle: "Undo", action: undo), for: Self.duration)
+    }
+
+    /// Offers a next step rather than an undo, and stays up long enough to take it.
+    func show(_ message: String, symbol: String = "checkmark.circle.fill", offering title: String, action: @escaping () async -> Void) {
+        show(Toast(message: message, symbol: symbol, actionTitle: title, action: action), for: .seconds(7))
+    }
+
+    private func show(_ toast: Toast, for duration: Duration) {
         withAnimation(.snappy) { current = toast }
         dismissal?.cancel()
         dismissal = Task {
-            try? await Task.sleep(for: Self.duration)
+            try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }
             dismiss(toast.id)
         }
@@ -33,10 +42,10 @@ final class ToastCenter {
         withAnimation(.snappy) { current = nil }
     }
 
-    func undo() {
-        guard let undo = current?.undo else { return }
+    func performAction() {
+        guard let action = current?.action else { return }
         dismiss()
-        Task { await undo() }
+        Task { await action() }
     }
 }
 
@@ -55,8 +64,9 @@ private struct ToastHost: ViewModifier {
                     Image(systemName: toast.symbol).foregroundStyle(accent)
                     Text(toast.message).appFont(.subheadline, weight: .medium).lineLimit(2)
                     Spacer(minLength: 8)
-                    if toast.undo != nil {
-                        Button("Undo") { center.undo() }
+                    if toast.action != nil {
+                        Button(toast.actionTitle) { center.performAction() }
+                            .fixedSize()
                             .appFont(.subheadline, weight: .semibold)
                             .foregroundStyle(accent)
                             .buttonStyle(.borderless)
@@ -75,7 +85,7 @@ private struct ToastHost: ViewModifier {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .id(toast.id)
                 .accessibilityElement(children: .combine)
-                .accessibilityAction(named: "Undo") { center.undo() }
+                .accessibilityAction(named: toast.actionTitle) { center.performAction() }
                 .onTapGesture { center.dismiss() }
             }
         }

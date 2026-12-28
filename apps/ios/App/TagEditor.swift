@@ -78,11 +78,11 @@ struct TagEditor: View {
 
     private var libraryTags: [String] { library.tags }
 
-    /// Every tag already on a recipe; the starter vocabulary only until the library has some.
+    /// Every tag already on a recipe.
     private var suggestions: [String] {
         let query = draft.trimmingCharacters(in: .whitespaces)
         var seen = Set<String>()
-        return (libraryTags.isEmpty ? RecipeTags.vocabulary : libraryTags).filter { tag in
+        return libraryTags.filter { tag in
             !contains(tag) && seen.insert(tag.lowercased()).inserted
                 && (query.isEmpty || CategoryTree.displayName(tag).localizedCaseInsensitiveContains(query))
         }

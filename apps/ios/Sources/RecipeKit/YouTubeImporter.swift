@@ -97,7 +97,7 @@ public enum YouTubeImporter {
             if recipe.servings == nil { recipe.servings = extracted.servings }
             if recipe.summary.isEmpty { recipe.summary = extracted.summary }
         }
-        recipe.tags = ["YouTube"] + RecipeTags.suggest(for: recipe)
+        recipe.tags = ["YouTube"]
         if recipe.summary.count > 300 { recipe.summary = String(recipe.summary.prefix(297)) + "…" }
         if recipe.summary.isEmpty, !video.channel.isEmpty { recipe.summary = "From \(video.channel) on YouTube." }
 
@@ -105,14 +105,6 @@ public enum YouTubeImporter {
         let complete = recipe.ingredients.count >= 2 && !recipe.steps.isEmpty
         if !complete { recipe.notes = String(cleaned.prefix(2000)) }
         return (recipe, complete)
-    }
-
-    /// Step start times for a recipe imported from a video; nil when there is no video or no captions.
-    public static func timestamps(for recipe: Recipe) async -> [Int?]? {
-        guard let id = recipe.youTubeVideoID else { return nil }
-        let captions = await fetchCaptions(id: id)
-        guard !captions.isEmpty else { return nil }
-        return StepTimestamper.align(steps: recipe.steps, captions: captions)
     }
 
     /// Drops links, chapter timestamps, hashtags and sign-offs so the recipe text is what's left.

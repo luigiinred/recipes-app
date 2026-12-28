@@ -4,7 +4,7 @@ import SwiftUI
 import UserNotifications
 
 enum SettingsPage: Hashable {
-    case layout, recipes, planner, groceries, discover, notifications, theme, intelligence, data, about
+    case layout, recipes, planner, groceries, discover, mealie, features, notifications, theme, intelligence, data, about
 }
 
 struct SettingsView: View {
@@ -65,7 +65,7 @@ struct SettingsView: View {
                 #endif
         } detail: {
             NavigationStack {
-                if let page { destination(page) } else { ContentUnavailableView("Settings", systemImage: "gearshape") }
+                if let page { destination(page) } else { EmptyStateView(symbol: "gearshape", title: "Settings") }
             }
         }
     }
@@ -83,8 +83,10 @@ struct SettingsView: View {
             NavigationLink(value: SettingsPage.planner) { TabRowLabel(tab: .plan) }
             NavigationLink(value: SettingsPage.groceries) { TabRowLabel(tab: .groceries) }
             NavigationLink(value: SettingsPage.discover) { TabRowLabel(tab: .feeds) }
+            NavigationLink(value: SettingsPage.mealie) { Label("Mealie", image: "MealieLogo") }
         }
         Section {
+            NavigationLink(value: SettingsPage.features) { Label("Features", systemImage: "switch.2") }
             NavigationLink(value: SettingsPage.notifications) { Label("Notifications", systemImage: "bell") }
             NavigationLink(value: SettingsPage.intelligence) { Label("Apple Intelligence", systemImage: "sparkles") }
             NavigationLink(value: SettingsPage.data) { Label("Data & Developer", systemImage: "externaldrive") }
@@ -112,6 +114,8 @@ struct SettingsView: View {
         case .planner: PlannerSettingsPage()
         case .groceries: GroceriesSettingsPage()
         case .discover: DiscoverSettingsPage()
+        case .mealie: MealieSettingsPage()
+        case .features: FeaturesSettingsPage()
         case .notifications: RemindersSettingsPage()
         case .theme: AppearanceSettingsPage()
         case .intelligence: IntelligenceSettingsPage(override: intelligenceOverride)
@@ -121,7 +125,7 @@ struct SettingsView: View {
     }
 }
 
-/// Feeds you follow and Mealie servers, the two places Discover finds recipes.
+/// Feeds you follow and where search looks online.
 private struct DiscoverSettingsPage: View {
     var body: some View {
         ThemedForm {
@@ -135,17 +139,35 @@ private struct DiscoverSettingsPage: View {
             } footer: {
                 Text("Recipe sites, blogs and YouTube channels you follow, and where search looks online.")
             }
-            Section {
-                NavigationLink { MealieSettingsPage() } label: { Label("Mealie", image: "MealieLogo") }
-                NavigationLink { MealieSharingPage() } label: { Label("Mealie Sharing", systemImage: "person.2") }
-            } header: {
-                Text("Mealie")
-            } footer: {
-                Text("Sync with your own Mealie server, or browse one a friend shares with you.")
-            }
         }
         .formStyle(.grouped)
         .settingsPage("Discover")
+    }
+}
+
+/// Optional parts of the app you can turn on.
+struct FeaturesSettingsPage: View {
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
+
+    var body: some View {
+        ThemedForm {
+            Section {
+                Toggle(isOn: $drinksEnabled) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Drinks")
+                            Text("Powered by TheCocktailDB").appFont(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "wineglass")
+                    }
+                }
+            } footer: {
+                Text("Browse cocktails by spirit or ingredient in Discover, see matching drinks when you search, and keep your favorites in the Kitchen.")
+            }
+        }
+        .formStyle(.grouped)
+        .settingsPage("Features")
     }
 }
 
@@ -273,12 +295,25 @@ private struct RecipesSettingsPage: View {
 #if os(iOS)
 /// Which sections the Home page shows, in order.
 struct HomeSettingsPage: View {
+    var title = "Kitchen"
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(AppSettings.Key.homeSections) private var orderRaw = ""
     @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenRaw = ""
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
     @AppStorage(AppSettings.Key.homeTipDismissed) private var homeTipDismissed = false
 
-    private var listed: [HomeSection] { HomeSection.order(orderRaw) }
+    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
+
+    /// On iPhone, Home's page tiles sit in this list too; iPad gets around with its sidebar instead.
+    private var showsPages: Bool {
+        #if os(iOS)
+        sizeClass != .regular
+        #else
+        false
+        #endif
+    }
+
+    private var listed: [HomeSection] { HomeSection.order(orderRaw).filter { showsPages || !$0.isPage } }
 
     var body: some View {
         let hidden = HomeSection.hidden(hiddenRaw, order: orderRaw)
@@ -292,12 +327,14 @@ struct HomeSettingsPage: View {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(section.title)
-                                Text(section.detail).appFont(.caption).foregroundStyle(.secondary)
+                                Text(section.needsDrinks && !drinksEnabled ? "Turn on Drinks in Features settings to see it here." : section.detail)
+                                    .appFont(.caption).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: section.symbol)
                         }
                     }
+                    .disabled(section.needsDrinks && !drinksEnabled)
                 }
                 .onMove { from, to in
                     var order = listed
@@ -305,9 +342,11 @@ struct HomeSettingsPage: View {
                     orderRaw = HomeSection.raw(order + HomeSection.order(orderRaw).filter { !order.contains($0) })
                 }
             } header: {
-                Text("Sections")
+                Text("In the Kitchen")
             } footer: {
-                Text("Drag to reorder. Turned-off sections don't show on Home.")
+                Text(showsPages
+                     ? "Everything in the Kitchen, top to bottom. Drag to reorder, and switch off what you don't want. Tiles next to each other share a row."
+                     : "Drag to reorder. Turned-off sections don't show in the Kitchen.")
             }
             Section {
                 Button("Reset to Default") {
@@ -321,7 +360,7 @@ struct HomeSettingsPage: View {
             }
         }
         .environment(\.editMode, .constant(.active))
-        .settingsPage("Home")
+        .settingsPage(title)
     }
 }
 
@@ -999,7 +1038,7 @@ private struct DataSettingsPage: View {
             } header: {
                 Text("Clean up")
             } footer: {
-                Text("Removes stray symbols from ingredients, turns labels like “Dressing:” into sections, and splits steps that were pasted as one block.")
+                Text("Removes stray symbols from ingredients, turns labels like “Dressing:” into sections, splits steps that were pasted as one block, and adds tags you already use where a recipe fits.")
             }
             Section {
                 Button { Task { await prepareExport() } } label: {
@@ -1076,28 +1115,16 @@ struct TabVisibilitySection: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     let tab: MainTab
 
-    /// Showing this tab would push the iPhone tab bar past five.
-    private var isFull: Bool {
-        #if os(iOS)
-        guard sizeClass != .regular, AppSettings.hiddenTabs(hiddenRaw).contains(tab) else { return false }
-        return AppSettings.tabs(hiddenRaw).count >= AppSettings.tabBarLimit
-        #else
-        false
-        #endif
-    }
-
     var body: some View {
         Section {
             Toggle(isOn: Binding(
                 get: { !AppSettings.hiddenTabs(hiddenRaw).contains(tab) },
                 set: { hiddenRaw = AppSettings.showing(tab, $0, hidden: hiddenRaw) }
             )) {
-                Label("Show \(tab.title) Tab", systemImage: tab.symbol)
+                Label(sizeClass == .regular ? "Show \(tab.title) Tab" : "Show \(tab.title) in the Kitchen", systemImage: tab.symbol)
             }
-            .disabled(isFull)
         } footer: {
-            Text(isFull ? "The tab bar holds five tabs. Take one out in Arrange Tabs to show this one." :
-                "Hiding a tab keeps everything in it. Turn it back on any time.")
+            Text("Hiding a page keeps everything in it. Turn it back on any time.")
         }
     }
 }
@@ -1117,31 +1144,20 @@ extension View {
 /// The tab bar as a list to reorder, with the tabs that aren't in it below to add.
 struct TabsSettingsPage: View {
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
-    @AppStorage(AppSettings.Key.navigationStyle) private var navigationStyle = NavigationStyle.standard
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var onHome: Bool { sizeClass != .regular && navigationStyle == .home }
+    private var onHome: Bool { sizeClass != .regular }
     private var shown: [TabItem] { AppSettings.tabs(tabOrderRaw) }
-    private var isFull: Bool { sizeClass != .regular && !onHome && shown.count >= AppSettings.tabBarLimit }
 
+    @ViewBuilder
     var body: some View {
+        if onHome { HomeSettingsPage(title: "Layout") } else { sidebarTabs }
+    }
+
+    private var sidebarTabs: some View {
         let shown = shown
-        let others = TabItem.allCases.filter { !shown.contains($0) && !(sizeClass == .regular && $0 == .settings) }
-        ThemedForm {
-            if sizeClass != .regular {
-                Section {
-                    Picker("Navigate With", selection: $navigationStyle) {
-                        ForEach(NavigationStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                } footer: {
-                    Text(onHome
-                         ? "No tab bar. Home has a tile for each page below, search sits at the bottom, and the gear opens Settings."
-                         : "A tab bar along the bottom, with a tab for each page below.")
-                }
-            }
+        let others = TabItem.allCases.filter { !shown.contains($0) && $0 != .settings }
+        return ThemedForm {
             Section {
                 ForEach(shown) { item in
                     Label(item.title, systemImage: item.symbol)
@@ -1158,21 +1174,17 @@ struct TabsSettingsPage: View {
                     tabOrderRaw = AppSettings.encode(list)
                 }
             } header: {
-                Text(onHome ? "On Home" : "In the Tab Bar")
+                Text("In the Sidebar")
             } footer: {
-                Text(sizeClass == .regular
-                     ? "Drag to reorder. Keep Home, Recipes, or both. Settings is always in the sidebar."
-                     : onHome
-                     ? "Drag to reorder the tiles on Home."
-                     : "Drag to reorder. Keep Home, Recipes, or both. The tab bar holds five tabs; without Settings in it, the gear on Home or Recipes opens it.")
+                Text("Drag to reorder. Keep Kitchen, Recipes, or both. Settings is always in the sidebar.")
             }
             Section {
                 NavigationLink { HomeSettingsPage() } label: { Label("Home Sections", systemImage: "house") }
             } footer: {
-                Text("What Home shows, and in what order.")
+                Text("What the Kitchen shows, and in what order.")
             }
             if !others.isEmpty {
-                Section(onHome ? "More Pages" : "More Tabs") {
+                Section("More Pages") {
                     ForEach(others) { item in
                         Button {
                             tabOrderRaw = AppSettings.encode(shown + [item])
@@ -1180,10 +1192,9 @@ struct TabsSettingsPage: View {
                             HStack {
                                 Label(item.title, systemImage: item.symbol).foregroundStyle(.primary)
                                 Spacer()
-                                Image(systemName: "plus.circle.fill").foregroundStyle(isFull ? Color.secondary : .green)
+                                Image(systemName: "plus.circle.fill").foregroundStyle(.green)
                             }
                         }
-                        .disabled(isFull)
                         .accessibilityLabel("Add \(item.title)")
                     }
                 }

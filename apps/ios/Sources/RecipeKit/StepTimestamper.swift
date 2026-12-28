@@ -21,8 +21,10 @@ public enum StepTimestamper {
         "add", "put", "take", "let", "well", "okay", "one", "two", "bit", "little", "really",
     ]
 
-    public static func align(steps: [String], captions: [CaptionSegment], windowSeconds: Double = 14, minimumScore: Double = 0.12) -> [Int?] {
-        let windows = makeWindows(captions, seconds: windowSeconds)
+    public static func align(steps: [String], captions: [CaptionSegment], windowSeconds: Double? = nil, minimumScore: Double = 0.12) -> [Int?] {
+        // A short names several steps within the window that suits a full-length video.
+        let length = captions.last.map { $0.start + $0.duration } ?? 0
+        let windows = makeWindows(captions, seconds: windowSeconds ?? min(14, max(4, length / 12)))
         guard !windows.isEmpty else { return steps.map { _ in nil } }
 
         let windowTokens = windows.map { tokens($0.text) }

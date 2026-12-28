@@ -1,29 +1,13 @@
 import Foundation
 
-/// Tags are a short list of generic words: what the dish is mostly made of, whether it's vegetarian, and when you'd eat it.
+/// Tags are the cook's own words. Nothing here invents one; it finds where existing tags fit a recipe,
+/// and which recipes fit a tag that was just made.
 public enum RecipeTags {
-    public struct Group: Identifiable, Sendable {
-        public let title: String
-        public let tags: [String]
-        public var id: String { title }
-    }
-
-    public static let groups: [Group] = [
-        Group(title: "Main ingredient", tags: ["Beef", "Pork", "Chicken", "Turkey", "Lamb", "Fish", "Seafood", "Eggs", "Pasta", "Rice", "Beans", "Tofu"]),
-        Group(title: "Diet", tags: ["Vegetarian", "Vegan"]),
-        Group(title: "Course", tags: ["Breakfast", "Lunch", "Dinner", "Appetizer", "Side", "Soup", "Salad", "Dessert", "Snack", "Drink"]),
-    ]
-
-    public static let vocabulary: [String] = groups.flatMap(\.tags)
-
-    /// Most tags a recipe gets from an import.
-    public static let importLimit = 4
-
-    private static let courses = Set(groups[2].tags)
     private static let meats = Set(["Beef", "Pork", "Chicken", "Turkey", "Lamb", "Fish", "Seafood"])
+    private static let starches = Set(["Pasta", "Rice", "Eggs", "Beans"])
 
-    /// Words that point at a tag, matched whole-word against a title or an ingredient.
-    private static let keywords: [String: [String]] = [
+    /// Words that point at a main ingredient, matched whole-word against a title or a leading ingredient.
+    private static let mainKeywords: [String: [String]] = [
         "Beef": ["beef", "steak", "brisket", "sirloin", "ribeye", "short rib", "short ribs", "meatball", "meatballs", "burger"],
         "Pork": ["pork", "bacon", "ham", "sausage", "sausages", "prosciutto", "pancetta", "chorizo", "carnitas"],
         "Chicken": ["chicken", "drumstick", "drumsticks"],
@@ -52,6 +36,12 @@ public enum RecipeTags {
         "Dinner": ["dinner", "main", "main course", "main dish", "entree", "supper"],
     ]
 
+    /// Other names for the tags above.
+    private static let aliases: [String: String] = [
+        "main course": "Dinner", "main dish": "Dinner", "mains": "Dinner", "entree": "Dinner", "supper": "Dinner",
+        "starter": "Appetizer", "starters": "Appetizer", "sweets": "Dessert", "veggie": "Vegetarian", "vegetables": "Vegetarian",
+    ]
+
     /// Ingredients that rule out vegan, but not vegetarian.
     private static let animalProducts = [
         "egg", "eggs", "milk", "butter", "cheese", "cream", "yogurt", "yoghurt", "honey", "ghee", "parmesan", "mozzarella",
@@ -62,90 +52,101 @@ public enum RecipeTags {
     /// Ingredient lines that mean the dish isn't vegetarian even when no meat is named.
     private static let meatStocks = ["broth", "stock", "bouillon", "lard", "gelatin", "anchovy", "anchovies", "fish sauce", "worcestershire"]
 
-    /// The vocabulary tag for a word or phrase someone wrote, such as "dessert" or "Main Course"; nil when it isn't one.
-    public static func canonical(_ text: String) -> String? {
-        let key = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !key.isEmpty else { return nil }
-        if let exact = vocabulary.first(where: { $0.lowercased() == key }) { return exact }
-        if key.hasSuffix("s"), let exact = vocabulary.first(where: { $0.lowercased() == String(key.dropLast()) }) { return exact }
-        for (tag, words) in courseKeywords where words.contains(key) { return tag }
-        for (tag, words) in keywords where words.contains(key) { return tag }
-        if key == "veggie" || key == "vegetables" { return "Vegetarian" }
-        return nil
+    /// What a recipe says about itself, worked out once so many tags can be checked against it.
+    private struct Profile {
+        let recipe: Recipe
+        let text: [String]
+        let mainIngredients: Set<String>
+        let isVegetarian: Bool
+        let isVegan: Bool
+        let titleWords: [String]
+
+        init(_ recipe: Recipe) {
+            self.recipe = recipe
+            let titleWords = RecipeTags.words(in: recipe.title)
+            self.titleWords = titleWords
+            text = RecipeTags.words(in: ([recipe.title, recipe.summary] + recipe.tags + recipe.ingredients).joined(separator: " "))
+
+            let items = recipe.ingredients.map { Ingredient(parsing: $0).item.lowercased() }
+            let leading = items.prefix(4)
+            var main = Set<String>()
+            for (tag, words) in mainKeywords {
+                let inTitle = words.contains { RecipeTags.contains(titleWords, $0) }
+                let inLeading = tag != "Eggs" && leading.contains { item in
+                    words.contains { RecipeTags.contains(RecipeTags.words(in: item), $0) } && !RecipeTags.isStock(item)
+                }
+                if inTitle || inLeading { main.insert(tag) }
+            }
+            // A named protein beats a starch: "Chicken noodle soup" is a chicken dish.
+            if !main.isDisjoint(with: meats) { main.subtract(starches) }
+            mainIngredients = main
+
+            let itemWords = items.map { RecipeTags.words(in: $0) }
+            let hasMeat = meats.contains { tag in
+                mainKeywords[tag]!.contains { word in itemWords.contains { RecipeTags.contains($0, word) } }
+            } || items.contains { item in meatStocks.contains { item.contains($0) } }
+            let hasAnimal = itemWords.contains { words in
+                !plantQualifiers.contains { RecipeTags.contains(words, $0) } && animalProducts.contains { RecipeTags.contains(words, $0) }
+            }
+            let enough = recipe.ingredients.count >= 2 && !hasMeat
+            isVegetarian = enough
+            isVegan = enough && !hasAnimal
+        }
     }
 
-    /// Generic tags for a recipe: its main ingredient, diet, and course. `sourceTerms` are a web page's own
-    /// categories and keywords; they only count when they name one of the generic tags.
-    public static func suggest(title: String, ingredients: [String], sourceTerms: [String] = []) -> [String] {
-        let titleWords = words(in: title)
-        let items = ingredients.map { Ingredient(parsing: $0).item.lowercased() }
-        let leading = items.prefix(4)
-
-        var main: [String] = []
-        for tag in groups[0].tags {
-            guard let words = keywords[tag] else { continue }
-            let inTitle = words.contains { contains(titleWords, $0) }
-            let inLeading = tag != "Eggs" && leading.contains { item in words.contains { contains(self.words(in: item), $0) } && !isStock(item) }
-            if inTitle || inLeading { main.append(tag) }
-        }
-        // A named protein beats a starch: "Chicken noodle soup" is a chicken dish.
-        if main.contains(where: { meats.contains($0) }) {
-            main.removeAll { ["Pasta", "Rice", "Eggs", "Beans"].contains($0) }
-        }
-
-        var tags = Array(main.prefix(2))
-
-        let everything = items.map { words(in: $0) }
-        let hasMeat = keywordTags(meats).contains { words in everything.contains { item in words.contains { contains(item, $0) } } }
-            || items.contains { item in meatStocks.contains { item.contains($0) } }
-        if !hasMeat, ingredients.count >= 2 {
-            let hasAnimal = items.contains { item in
-                let itemWords = words(in: item)
-                return !plantQualifiers.contains { contains(itemWords, $0) } && animalProducts.contains { contains(itemWords, $0) }
-            }
-            tags.append(hasAnimal ? "Vegetarian" : "Vegan")
-            if !hasAnimal { tags.append("Vegetarian") }
-        }
-
-        var course: String?
-        for term in sourceTerms {
-            if let tag = canonical(term), courses.contains(tag) { course = tag; break }
-        }
-        if course == nil {
-            for tag in courseKeywords.keys.sorted() where courseKeywords[tag]!.contains(where: { contains(titleWords, $0) }) {
-                course = tag
-                break
-            }
-        }
-        for term in sourceTerms {
-            if let tag = canonical(term), !courses.contains(tag), !tags.contains(tag), groups[0].tags.contains(tag) { tags.append(tag) }
-        }
-        if let course { tags.append(course) }
-
+    /// The tags in `existing` that fit the recipe and aren't already on it or inside a category it's filed in.
+    public static func matching(_ existing: [String], for recipe: Recipe) -> [String] {
+        let profile = Profile(recipe)
         var seen = Set<String>()
-        return tags.filter { seen.insert($0).inserted }.prefix(importLimit).map { $0 }
+        return existing.compactMap { raw in
+            let tag = CategoryTree.normalized(raw)
+            guard !tag.isEmpty, seen.insert(tag.lowercased()).inserted, fits(profile, tag: tag) else { return nil }
+            return tag
+        }
     }
 
-    public static func suggest(for recipe: Recipe, sourceTerms: [String] = []) -> [String] {
-        suggest(title: recipe.title, ingredients: recipe.ingredients, sourceTerms: sourceTerms)
+    /// Recipes outside `category` that look like they belong in it: its name says what the dish is (soup, chicken,
+    /// dessert), or turns up in the recipe's title, summary, tags or ingredients.
+    public static func recipes(fitting category: String, among recipes: [Recipe]) -> [Recipe] {
+        recipes.filter { fits(Profile($0), tag: category) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
-    /// Writes generic tags in their standard capitalization and drops repeats. Nested categories like "Dinner/Pasta"
-    /// and tags that aren't in the vocabulary are kept as written.
+    /// Writes tags in a consistent form and drops repeats, keeping the capitalization the cook used first.
     public static func standardized(_ tags: [String]) -> [String] {
         var seen = Set<String>()
-        var result: [String] = []
-        for raw in tags {
-            let normalized = CategoryTree.normalized(raw)
-            guard !normalized.isEmpty else { continue }
-            let tag = normalized.contains(CategoryTree.separator) ? normalized : (vocabulary.first { $0.caseInsensitiveCompare(normalized) == .orderedSame } ?? normalized)
-            if seen.insert(tag.lowercased()).inserted { result.append(tag) }
-        }
-        return result
+        return tags.map(CategoryTree.normalized).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 
-    private static func keywordTags(_ tags: Set<String>) -> [[String]] {
-        tags.compactMap { keywords[$0] }
+    private static func fits(_ profile: Profile, tag: String) -> Bool {
+        guard !profile.recipe.tags.contains(where: { CategoryTree.tag($0, isIn: tag) }) else { return false }
+        let name = CategoryTree.components(tag).last ?? tag
+        if let known = knownTag(name), matches(profile, known: known) { return true }
+        let needles = words(in: name).map { $0.hasSuffix("s") ? String($0.dropLast()) : $0 }
+        return !needles.isEmpty && needles.allSatisfy { needle in profile.text.contains { $0 == needle || $0 == needle + "s" } }
+    }
+
+    private static func matches(_ profile: Profile, known: String) -> Bool {
+        switch known {
+        case "Vegetarian": return profile.isVegetarian
+        case "Vegan": return profile.isVegan
+        default:
+            if mainKeywords[known] != nil { return profile.mainIngredients.contains(known) }
+            return courseKeywords[known]?.contains { contains(profile.titleWords, $0) } ?? false
+        }
+    }
+
+    /// The built-in meaning of a tag name such as "Dessert", "Main Course" or "Vegan"; nil for any other name.
+    private static func knownTag(_ name: String) -> String? {
+        let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return nil }
+        let candidates = [key, key.hasSuffix("s") ? String(key.dropLast()) : key]
+        let known = Array(mainKeywords.keys) + Array(courseKeywords.keys) + ["Vegetarian", "Vegan"]
+        for candidate in candidates {
+            if let exact = known.first(where: { $0.lowercased() == candidate }) { return exact }
+            if let alias = aliases[candidate] { return alias }
+        }
+        return nil
     }
 
     private static func isStock(_ item: String) -> Bool {
@@ -164,21 +165,5 @@ public enum RecipeTags {
         return words.indices.contains { index in
             index + parts.count <= words.count && Array(words[index..<(index + parts.count)]) == parts
         }
-    }
-
-    /// Recipes outside `category` that look like they belong in it: its name says what the dish is (soup, chicken,
-    /// dessert), or turns up in the recipe's title, summary, tags or ingredients.
-    public static func recipes(fitting category: String, among recipes: [Recipe]) -> [Recipe] {
-        let name = CategoryTree.components(category).last ?? category
-        let singular = name.lowercased().hasSuffix("s") ? String(name.dropLast()) : name
-        let generic = canonical(name) ?? canonical(singular)
-        let needles = words(in: name).map { $0.hasSuffix("s") ? String($0.dropLast()) : $0 }
-        return recipes.filter { recipe in
-            guard !recipe.tags.contains(where: { CategoryTree.tag($0, isIn: category) }) else { return false }
-            if let generic, suggest(for: recipe).contains(generic) || recipe.tags.contains(where: { canonical($0) == generic }) { return true }
-            let text = words(in: ([recipe.title, recipe.summary] + recipe.tags + recipe.ingredients).joined(separator: " "))
-            return !needles.isEmpty && needles.allSatisfy { needle in text.contains { $0 == needle || $0 == needle + "s" } }
-        }
-        .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 }

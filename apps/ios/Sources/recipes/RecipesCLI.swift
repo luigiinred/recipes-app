@@ -12,7 +12,7 @@ struct RecipesCLI: AsyncParsableCommand {
         Override it with --dir or RECIPES_DIR, and use `recipes sync` to mirror it with a self-hosted server, or `recipes mealie` to sync with Mealie. \
         Run `recipes schema` for the JSON format.
         """,
-        subcommands: [List.self, Show.self, Search.self, Add.self, Import.self, Transcript.self, Timestamps.self, Image.self, PlanCommand.self, GroceriesCommand.self, FeedsCommand.self, Scan.self, Mark.self, Delete.self, Export.self, Sections.self, AICheck.self, SyncCommand.self, MealieCommand.self, Path.self, Schema.self]
+        subcommands: [List.self, Show.self, Search.self, Add.self, Import.self, Transcript.self, Timestamps.self, Image.self, PlanCommand.self, GroceriesCommand.self, FeedsCommand.self, Scan.self, Mark.self, Delete.self, Export.self, Sections.self, AICheck.self, SyncCommand.self, MealieCommand.self, MealieCleanupCommand.self, Path.self, Schema.self]
     )
 }
 
@@ -164,11 +164,11 @@ struct Add: ParsableCommand {
 
 struct Import: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Import a recipe from a web page or a YouTube video.",
-        discussion: "Web pages need schema.org recipe data. YouTube videos need the recipe in the description, or captions the on-device model can read."
+        abstract: "Import a recipe from a web page, a YouTube video, or a public Facebook post or reel.",
+        discussion: "Web pages need schema.org recipe data. YouTube videos and Facebook posts need the recipe in the description, or captions the on-device model can read."
     )
     @OptionGroup var library: LibraryOptions
-    @Argument(help: "Recipe page or YouTube URL.") var url: String
+    @Argument(help: "Recipe page, YouTube or Facebook URL.") var url: String
     @Flag(name: .long, help: "Output the saved recipe as JSON.") var json = false
 
     func run() async throws {

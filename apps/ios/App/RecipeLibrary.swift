@@ -19,6 +19,13 @@ struct StepImageChanges {
     var removed: [UUID] = []
 }
 
+/// A tag that was just created and the other recipes that look like they belong under it.
+struct TagScan: Identifiable {
+    let tag: String
+    let candidates: [Recipe]
+    var id: String { tag }
+}
+
 @MainActor
 final class RecipeLibrary: ObservableObject {
     @Published private(set) var recipes: [Recipe] = []
@@ -34,8 +41,15 @@ final class RecipeLibrary: ObservableObject {
     @Published private(set) var loadProgress: LoadProgress?
     @Published private(set) var remindersStatus = RemindersStatus.unavailable
     @Published private(set) var errorMessage: String?
+    @Published private(set) var tagScans: [TagScan] = []
 
     private var library: Library?
+    private var isOpening = false
+    private var waitingForLibrary: [CheckedContinuation<Library, Never>] = []
+    private var hasReadLibrary = false
+    private let cache: LocalLibraryCache?
+    private var savedSnapshot: LibrarySnapshot?
+    private(set) var snapshotWrite: Task<Void, Never>?
     private var remoteImage: (@Sendable (UUID) async -> Data?)?
     private var reminders: RemindersSync?
     private var remindersChanged = false
@@ -46,17 +60,21 @@ final class RecipeLibrary: ObservableObject {
     private var thumbnails: [UUID: (stamp: Date, image: CGImage)] = [:]
     private var stepThumbnails: [UUID: (stamp: Date, image: CGImage)] = [:]
 
-    init() {}
+    init() {
+        cache = RecipeLocation.cacheForApp
+    }
 
     /// A library on disk without the app's iCloud lookup or Reminders, for tests.
-    init(opening library: Library) {
+    init(opening library: Library, cache: LocalLibraryCache? = nil) {
         self.library = library
+        self.cache = cache
     }
 
     init(
         recipes: [Recipe], mealPlan: [MealPlanEntry] = [], upNextNotes: [UpNextNote] = [], groceries: [GroceryItem] = [], feeds: [Feed] = [], categoryOrder: [String] = [],
         images: [UUID: Data] = [:], stepImages: [UUID: Data] = [:], isICloud: Bool = true, remindersStatus: RemindersStatus = .unavailable
     ) {
+        cache = nil
         self.remindersStatus = remindersStatus
         self.recipes = recipes
         self.mealPlan = mealPlan
@@ -80,6 +98,7 @@ final class RecipeLibrary: ObservableObject {
 
     /// Someone else's recipes, held in memory with no library behind them, so every change is a no-op. Photos are fetched as they're shown.
     init(browsing remoteImage: @escaping @Sendable (UUID) async -> Data?) {
+        cache = nil
         self.remoteImage = remoteImage
     }
 
@@ -103,6 +122,17 @@ final class RecipeLibrary: ObservableObject {
         Array(Set(recipes.flatMap(\.tags))).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
+    /// The recipe with every tag already in the library that fits it.
+    func filed(_ recipe: Recipe) -> Recipe {
+        var recipe = recipe
+        recipe.tags = RecipeTags.standardized(recipe.tags + RecipeTags.matching(tags, for: recipe))
+        return recipe
+    }
+
+    func finishTagScan() {
+        if !tagScans.isEmpty { tagScans.removeFirst() }
+    }
+
     func recipe(id: UUID?) -> Recipe? {
         guard let id else { return nil }
         return recipes.first { $0.id == id }
@@ -119,10 +149,10 @@ final class RecipeLibrary: ObservableObject {
         if let cached = cachedThumbnail(for: id) { return cached }
         guard let stamp = imageStamps[id] else { return nil }
         let image: CGImage?
-        if let library {
-            image = await Task.detached {
-                library.images.data(for: id).flatMap { RecipeImageProcessing.thumbnail(from: $0, maxPixelSize: Self.thumbnailSize) }
-            }.value
+        if let cache, let saved = await Task.detached(operation: { cache.thumbnail(for: id, stamp: stamp) }).value {
+            image = saved
+        } else if let library = await openedLibrary() {
+            image = await Self.thumbnail(of: id, in: library.images, stamp: stamp, cache: cache)
         } else if let remoteImage, let data = await remoteImage(id) {
             image = await Task.detached { RecipeImageProcessing.thumbnail(from: data, maxPixelSize: Self.thumbnailSize) }.value
         } else {
@@ -138,27 +168,43 @@ final class RecipeLibrary: ObservableObject {
     }
 
     func loadStepImage(for id: UUID) async -> CGImage? {
-        guard let library, let stamp = stepImageStamps[id] else { return cachedStepImage(for: id) }
         if let cached = cachedStepImage(for: id) { return cached }
-        let image = await Task.detached {
-            library.stepImages.data(for: id).flatMap { RecipeImageProcessing.thumbnail(from: $0, maxPixelSize: Self.thumbnailSize) }
-        }.value
+        guard let stamp = stepImageStamps[id] else { return nil }
+        let image: CGImage?
+        if let cache, let saved = await Task.detached(operation: { cache.thumbnail(for: id, stamp: stamp) }).value {
+            image = saved
+        } else if let library = await openedLibrary() {
+            image = await Self.thumbnail(of: id, in: library.stepImages, stamp: stamp, cache: cache)
+        } else {
+            return nil
+        }
         if let image { stepThumbnails[id] = (stamp, image) }
         return image
     }
 
+    private static func thumbnail(of id: UUID, in store: RecipeImageStore, stamp: Date, cache: LocalLibraryCache?) async -> CGImage? {
+        await Task.detached {
+            guard let image = store.data(for: id).flatMap({ RecipeImageProcessing.thumbnail(from: $0, maxPixelSize: thumbnailSize) })
+            else { return nil }
+            cache?.saveThumbnail(image, for: id, stamp: stamp)
+            return image
+        }.value
+    }
+
     func run() async {
-        // Finding the iCloud folder can take a while at launch, so last launch's folder shows its recipes in the meantime.
+        isOpening = true
+        // The on-device copy goes up first; reading the library folder, and iCloud, only ever update it.
+        if let cache, let snapshot = await Task.detached(operation: { cache.loadSnapshot() }).value {
+            showCopy(snapshot)
+        }
         if let remembered = RecipeLocation.rememberedForApp() {
-            library = remembered.library
-            isICloud = remembered.isICloud
+            open(remembered)
             await reload()
         }
         let resolved = await Task.detached { RecipeLocation.resolveForApp() }.value
         RecipeLocation.remember(resolved)
         if library?.root.standardizedFileURL != resolved.root.standardizedFileURL {
-            library = resolved.library
-            isICloud = resolved.isICloud
+            open(resolved)
         }
         let reminders = RemindersSync()
         self.reminders = reminders
@@ -170,6 +216,50 @@ final class RecipeLibrary: ObservableObject {
             await syncReminders()
             await publishWidgets()
             try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
+    private func open(_ resolved: RecipeLocation.Resolved) {
+        let opened = resolved.library
+        library = opened
+        isICloud = resolved.isICloud
+        for waiting in waitingForLibrary { waiting.resume(returning: opened) }
+        waitingForLibrary = []
+    }
+
+    /// The library, once `run` has found it; changes made in the first moments after launch wait for it instead of being dropped.
+    private func openedLibrary() async -> Library? {
+        if let library { return library }
+        guard isOpening else { return nil }
+        return await withCheckedContinuation { waitingForLibrary.append($0) }
+    }
+
+    private func showCopy(_ snapshot: LibrarySnapshot) {
+        recipes = snapshot.recipes
+        mealPlan = snapshot.mealPlan
+        upNextNotes = snapshot.upNextNotes
+        groceries = snapshot.groceries
+        feeds = snapshot.feeds
+        categoryOrder = snapshot.categoryOrder
+        imageStamps = snapshot.imageStamps
+        stepImageStamps = snapshot.stepImageStamps
+        isICloud = snapshot.isICloud
+        savedSnapshot = snapshot
+        isLoaded = true
+    }
+
+    private func saveSnapshot(of library: Library) {
+        guard let cache else { return }
+        let snapshot = LibrarySnapshot(
+            root: library.root, isICloud: isICloud, recipes: recipes, mealPlan: mealPlan, upNextNotes: upNextNotes, groceries: groceries,
+            feeds: feeds, categoryOrder: categoryOrder, imageStamps: imageStamps, stepImageStamps: stepImageStamps
+        )
+        guard snapshot != savedSnapshot else { return }
+        savedSnapshot = snapshot
+        let previous = snapshotWrite
+        snapshotWrite = Task.detached(priority: .utility) {
+            await previous?.value
+            try? cache.save(snapshot)
         }
     }
 
@@ -222,6 +312,7 @@ final class RecipeLibrary: ObservableObject {
     func reload() async {
         guard let library else { return }
         let isFirstLoad = !isLoaded
+        let coordinated = hasReadLibrary
         let report: @Sendable (Int, Int) -> Void = { [weak self] done, total in
             guard isFirstLoad, let self else { return }
             Task { await self.updateLoadProgress(LoadProgress(done: done, total: total)) }
@@ -231,10 +322,19 @@ final class RecipeLibrary: ObservableObject {
             Task { await self.showFirstRecipes(recipes) }
         }
         let result = await Task.detached {
-            Result { try (library.recipes.list(progress: report, found: found, coordinated: !isFirstLoad), library.mealPlan.list(), library.upNextNotes.list(), library.groceries.list(), library.feeds.list(), library.images.stamps(), library.stepImages.stamps(), library.categoryOrder.load()) }
+            Result { try (library.recipes.listing(progress: report, found: found, coordinated: coordinated), library.mealPlan.listing(), library.upNextNotes.listing(), library.groceries.listing(), library.feeds.listing(), library.images.stampListing(), library.stepImages.stampListing(), library.categoryOrder.load()) }
         }.value
         switch result {
-        case .success(let (recipes, plan, notes, groceries, feeds, stamps, stepStamps, order)):
+        case .success(let (recipeListing, planListing, noteListing, groceryListing, feedListing, imageListing, stepImageListing, order)):
+            hasReadLibrary = true
+            // Files iCloud has evicted from this device keep the copy already on screen until they download again.
+            let recipes = recipeListing.keeping(self.recipes).sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+            let plan = planListing.keeping(mealPlan)
+            let notes = noteListing.keeping(upNextNotes)
+            let groceries = groceryListing.keeping(self.groceries)
+            let feeds = feedListing.keeping(self.feeds)
+            let stamps = imageListing.stamps.merging(imageStamps.filter { imageListing.notLocal.contains($0.key) }) { read, _ in read }
+            let stepStamps = stepImageListing.stamps.merging(stepImageStamps.filter { stepImageListing.notLocal.contains($0.key) }) { read, _ in read }
             if recipes != self.recipes {
                 self.recipes = recipes
                 if reminders != nil { Self.index(recipes) }
@@ -250,6 +350,7 @@ final class RecipeLibrary: ObservableObject {
             if !isLoaded { isLoaded = true }
             loadProgress = nil
             errorMessage = nil
+            saveSnapshot(of: library)
         case .failure(let error):
             errorMessage = error.localizedDescription
         }
@@ -275,6 +376,8 @@ final class RecipeLibrary: ObservableObject {
     }
 
     func save(_ recipe: Recipe, image: ImageChange = .unchanged, steps: StepImageChanges = StepImageChanges()) async {
+        let known = Set(tags.map { $0.lowercased() })
+        let created = RecipeTags.standardized(recipe.tags).filter { !known.contains($0.lowercased()) }
         await perform { library in
             for (id, data) in steps.added { try library.stepImages.save(data, for: id) }
             try library.recipes.save(recipe)
@@ -285,10 +388,14 @@ final class RecipeLibrary: ObservableObject {
             case .remove: try library.images.delete(for: recipe.id)
             }
         }
+        for tag in created {
+            let candidates = RecipeTags.recipes(fitting: tag, among: recipes)
+            if !candidates.isEmpty { tagScans.append(TagScan(tag: tag, candidates: candidates)) }
+        }
     }
 
     func add(_ result: ImportResult) async -> Recipe? {
-        guard let library else { return nil }
+        guard let library = await openedLibrary() else { return nil }
         let outcome = await Task.detached { Result { try library.add(result) } }.value
         await reload()
         switch outcome {
@@ -305,7 +412,7 @@ final class RecipeLibrary: ObservableObject {
 
     /// Fills in step timestamps from the video's captions; returns how many steps got one.
     func findTimestamps(for recipe: Recipe) async -> Int {
-        guard let times = await YouTubeImporter.timestamps(for: recipe) else { return 0 }
+        guard let times = await RecipeVideo.timestamps(for: recipe) else { return 0 }
         var changed = recipe
         changed.stepTimestamps = times
         await save(changed)
@@ -661,9 +768,14 @@ final class RecipeLibrary: ObservableObject {
         await perform { library in for item in done { try library.groceries.delete(item) } }
     }
 
-    /// Re-saves every recipe whose ingredients, steps or tags aren't in the standard form yet; returns how many changed.
+    /// Re-saves every recipe whose ingredients or steps aren't in the standard form yet, or that fits a tag it lacks; returns how many changed.
     func tidyRecipes() async -> Int {
-        let changed = recipes.filter { $0.standardized() != $0 }
+        let existing = tags
+        let changed = recipes.compactMap { recipe -> Recipe? in
+            var tidy = recipe.standardized()
+            tidy.tags = RecipeTags.standardized(tidy.tags + RecipeTags.matching(existing, for: tidy))
+            return tidy != recipe ? tidy : nil
+        }
         guard !changed.isEmpty else { return 0 }
         await perform { library in for recipe in changed { try library.recipes.save(recipe) } }
         return changed.count
@@ -689,7 +801,7 @@ final class RecipeLibrary: ObservableObject {
     }
 
     func exportJSON() async throws -> Data {
-        guard let library else { throw RecipeError.invalid("The library isn't ready yet.") }
+        guard let library = await openedLibrary() else { throw RecipeError.invalid("The library isn't ready yet.") }
         return try await Task.detached { try library.export().jsonData() }.value
     }
 
@@ -697,7 +809,7 @@ final class RecipeLibrary: ObservableObject {
     private func show(recipes changed: [Recipe] = [], entries: [MealPlanEntry] = [], removingEntries: Set<UUID> = [],
                       notes: [UpNextNote] = [], removingNotes: Set<UUID> = [],
                       groceries changedGroceries: [GroceryItem] = [], removingGroceries: Set<UUID> = []) {
-        guard library != nil else { return }
+        guard library != nil || isOpening else { return }
         if !changed.isEmpty { recipes.upsert(changed) }
         if !removingEntries.isEmpty { mealPlan.removeAll { removingEntries.contains($0.id) } }
         if !entries.isEmpty { mealPlan.upsert(entries) }
@@ -708,7 +820,7 @@ final class RecipeLibrary: ObservableObject {
     }
 
     private func perform(_ work: @escaping @Sendable (Library) throws -> some Any) async {
-        guard let library else { return }
+        guard let library = await openedLibrary() else { return }
         let result = await Task.detached { Result { _ = try work(library) } }.value
         if case .failure(let error) = result { errorMessage = error.localizedDescription }
         await reload()

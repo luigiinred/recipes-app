@@ -28,18 +28,25 @@ public struct RecipeImageStore: Sendable {
     }
 
     /// Modification time of each stored image, so callers can tell when one changes.
-    public func stamps() -> [UUID: Date] {
+    public func stamps() -> [UUID: Date] { stampListing().stamps }
+
+    /// `stamps`, plus the IDs of photos that are in the library but not on this device yet.
+    public func stampListing() -> (stamps: [UUID: Date], notLocal: Set<UUID>) {
         guard let urls = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: []
-        ) else { return [:] }
+        ) else { return ([:], []) }
         var result: [UUID: Date] = [:]
+        var notLocal: Set<UUID> = []
         for url in urls {
-            if FileIO.startDownloadIfPlaceholder(url, in: directory) { continue }
+            if FileIO.startDownloadIfPlaceholder(url, in: directory) {
+                if let id = FileIO.documentID(of: url) { notLocal.insert(id) }
+                continue
+            }
             guard url.pathExtension == "jpg", let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent) else { continue }
             let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             result[id] = date ?? .distantPast
         }
-        return result
+        return (result, notLocal)
     }
 }
 
