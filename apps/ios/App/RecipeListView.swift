@@ -209,7 +209,7 @@ struct EmptyLibraryView: View {
             RecipeRowsSkeleton()
                 .padding(.top, 16)
                 .accessibilityHidden(true)
-                .overlay(alignment: .top) { syncStatus.padding(.top, 72) }
+                .overlay(alignment: .top) { if library.isFirstRead { syncStatus.padding(.top, 72) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }

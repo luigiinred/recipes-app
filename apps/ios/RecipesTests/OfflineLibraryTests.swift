@@ -21,6 +21,30 @@ struct OfflineLibraryTests {
         #expect(cache.loadSnapshot()?.recipes.map(\.title) == ["Pancakes", "Soup"])
     }
 
+    @Test("the saved copy opens without the sync message")
+    func opensTheSavedCopy() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try library.recipes.save(Recipe(title: "Pancakes"))
+        let earlier = RecipeLibrary(opening: library, cache: cache)
+        await earlier.reload()
+        await earlier.snapshotWrite?.value
+
+        let model = RecipeLibrary(opening: library, cache: cache)
+        #expect(!model.isFirstRead)
+        await model.showSavedCopy()
+        #expect(model.recipes.map(\.title) == ["Pancakes"])
+        #expect(model.isLoaded)
+        #expect(!model.isFirstRead)
+    }
+
+    @Test("with nothing saved, the first read says so")
+    func firstReadHasNoCopy() async {
+        let model = RecipeLibrary(opening: library, cache: cache)
+        await model.showSavedCopy()
+        #expect(!model.isLoaded)
+        #expect(model.isFirstRead)
+    }
+
     @Test("a recipe iCloud evicts from the device stays, and one deleted elsewhere goes")
     func evictedRecipesStay() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
