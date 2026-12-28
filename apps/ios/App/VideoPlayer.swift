@@ -278,7 +278,7 @@ struct VideoEmbed: View {
             .shadow(color: .black.opacity(isCompact ? 0.25 : 0.3 * progress), radius: isCompact ? 8 : 10 * progress, y: 4)
 
             if let message = controller.errorMessage {
-                Label(message, systemImage: "exclamationmark.triangle").appFont(.footnote).foregroundStyle(.orange)
+                WarningLabel(message: message, tint: .orange).appFont(.footnote)
             }
             if !isCompact, let url = URL(string: video.link(at: controller.startSeconds)) {
                 Link(destination: url) { Label("Open in \(video.siteName)", systemImage: "arrow.up.right.square") }

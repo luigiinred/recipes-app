@@ -6,7 +6,7 @@ import Testing
 @Suite("Organizing", .serialized)
 @MainActor
 struct OrganizingSnapshotTests {
-    @Test("syncing: the library hasn't loaded yet")
+    @Test("opening: the on-device copy is still being read")
     func syncing() {
         assertPageSnapshots(of: RecipeListView(
             collection: .constant(.all), selection: .constant(nil)

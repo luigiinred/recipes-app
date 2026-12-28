@@ -58,7 +58,7 @@ struct OnboardingLookPage: View {
             OnboardingHeader(title: "Pick a look", subtitle: "Light or dark, a color for the pages, and an accent for buttons and ratings.")
             ThemePreview()
                 .padding(16)
-                .background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(.background, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                 .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
             section("Appearance") {
                 ThemeTileRow {

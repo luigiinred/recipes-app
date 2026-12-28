@@ -94,8 +94,10 @@ struct RecipeListView: View {
         return List(selection: $selection) {
             #if os(iOS)
             if !subcategories.isEmpty {
-                Section("Categories") {
+                Section {
                     ForEach(subcategories) { CategoryRow(node: $0) }
+                } header: {
+                    SectionHeader(title: "Categories")
                 }
             }
             #endif
@@ -111,7 +113,7 @@ struct RecipeListView: View {
                 }
             } header: {
                 #if os(iOS)
-                if !subcategories.isEmpty, !items.isEmpty { Text("Recipes") }
+                if !subcategories.isEmpty, !items.isEmpty { SectionHeader(title: "Recipes") }
                 #endif
             }
             .listSectionSeparator(.hidden, edges: .top)
@@ -202,14 +204,14 @@ struct EmptyLibraryView: View {
     var body: some View {
         if library.isLoaded {
             EmptyStateView(symbol: "book.closed", title: "No recipes yet",
-                           message: "Tap + to add one, share one from Safari, or use the recipes command-line tool.")
+                           message: "Tap the pencil to add one, share one from Safari, or use the recipes command-line tool.")
         } else if let message = library.errorMessage {
             EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipes", message: message)
         } else {
             RecipeRowsSkeleton()
                 .padding(.top, 16)
                 .accessibilityHidden(true)
-                .overlay(alignment: .top) { syncStatus.padding(.top, 72) }
+                .overlay(alignment: .top) { if library.isFirstRead { syncStatus.padding(.top, 72) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
@@ -228,7 +230,7 @@ struct EmptyLibraryView: View {
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 16)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
         .accessibilityElement(children: .combine)
     }
@@ -415,7 +417,7 @@ private struct RecipeActionsModifier: ViewModifier {
                     Text(progressMessage).appFont(.headline)
                 }
                 .padding(20)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             }
         }
         .toolbar {
@@ -483,7 +485,7 @@ private struct RecipeActionsModifier: ViewModifier {
                 return try RecipeScanner.recognizeText(in: try RecipeScanner.images(from: url))
             }
         }
-        .alert("Couldn't scan", isPresented: Binding(get: { scanError != nil }, set: { if !$0 { scanError = nil } })) {
+        .alert("Couldn't Scan", isPresented: Binding(get: { scanError != nil }, set: { if !$0 { scanError = nil } })) {
             Button("OK") { scanError = nil }
         } message: {
             Text(scanError ?? "")
@@ -773,7 +775,7 @@ struct RecipeRow: View {
     var body: some View {
         ThumbnailRow(title: recipe.title) {
             RecipeImageView(recipe: recipe)
-                .recipeZoomSource(recipe.id, in: "row", cornerRadius: 14)
+                .recipeZoomSource(recipe.id, in: "row", cornerRadius: Radius.small)
         } subtitle: {
             RecipeFacts(recipe: recipe)
         }

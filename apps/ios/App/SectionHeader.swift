@@ -18,8 +18,9 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).appFont(.title3, weight: .semibold).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
-                if let subtitle { Text(subtitle).appFont(.subheadline).foregroundStyle(.secondary) }
+                // A list dims its headers' hierarchical styles, so these are plain colors.
+                Text(title).appFont(.title3, weight: .semibold).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
+                if let subtitle { Text(subtitle).appFont(.subheadline).foregroundStyle(Color.secondary) }
             }
             Spacer(minLength: 8)
             if let accessory {

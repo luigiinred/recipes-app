@@ -144,7 +144,7 @@ struct AddMealieServerSheet: View {
                     }
                 } footer: {
                     if let failure {
-                        Text(failure).foregroundStyle(.red)
+                        WarningLabel(message: failure)
                     } else {
                         Text("In Mealie, open your profile, choose API Tokens, and create one. Everything copies both ways, and nothing is deleted without a matching deletion on the other side.")
                     }
@@ -158,7 +158,7 @@ struct AddMealieServerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton() }
             }
             .safeAreaInset(edge: .bottom) { continueButton }
             .onAppear { focused = .address }
@@ -217,13 +217,13 @@ struct MealieServerPage: View {
             server
             statsSection
             Section {
-                Toggle("Planned meals", isOn: $syncPlan)
+                Toggle("Planned Meals", isOn: $syncPlan)
                 Toggle("Groceries", isOn: $syncGroceries)
                 if syncGroceries {
                     TextField("Shopping list", text: $listName, prompt: Text("Recipes"))
                 }
             } header: {
-                Text("Also sync")
+                Text("Also Sync")
             } footer: {
                 Text("Recipes, photos and timelines always sync. Groceries go to one Mealie shopping list, made for you if it doesn't exist.")
             }
@@ -278,7 +278,7 @@ struct MealieServerPage: View {
             Text("Server")
         } footer: {
             if case .failed(let message, _) = mealie.status {
-                Text(message).foregroundStyle(.red)
+                WarningLabel(message: message)
             } else if case .synced(_, let problems) = mealie.status, !problems.isEmpty {
                 Text(problems.prefix(3).joined(separator: "\n"))
             } else {
@@ -290,13 +290,13 @@ struct MealieServerPage: View {
     @ViewBuilder
     private var statsSection: some View {
         Section {
-            LabeledContent("Recipes here", value: library.recipes.count.formatted())
+            LabeledContent("Recipes Here", value: library.recipes.count.formatted())
             if let report = mealie.lastReport {
-                LabeledContent("Recipes on the server", value: report.serverRecipes.formatted())
-                LabeledContent("Recipes last sync", value: report.recipes.summary)
-                LabeledContent("Photos last sync", value: report.photos.summary)
-                if syncPlan { LabeledContent("Planned meals last sync", value: report.mealPlan.summary) }
-                if syncGroceries { LabeledContent("Groceries last sync", value: report.groceries.summary) }
+                LabeledContent("Recipes on the Server", value: report.serverRecipes.formatted())
+                LabeledContent("Recipes Last Sync", value: report.recipes.summary)
+                LabeledContent("Photos Last Sync", value: report.photos.summary)
+                if syncPlan { LabeledContent("Planned Meals Last Sync", value: report.mealPlan.summary) }
+                if syncGroceries { LabeledContent("Groceries Last Sync", value: report.groceries.summary) }
             }
         } header: {
             Text("Library")
@@ -372,7 +372,7 @@ struct AddDiscoverSheet: View {
                     TextField("Name (optional)", text: $label)
                 } footer: {
                     if let failure {
-                        Text(failure).foregroundStyle(.red)
+                        WarningLabel(message: failure)
                     } else {
                         Text("No account needed: Recipes shows the server's public recipes. Paste a group's page (…/g/name) to browse that group. A name tells apart servers added more than once.")
                     }

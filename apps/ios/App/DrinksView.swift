@@ -229,24 +229,24 @@ private struct DrinksContent: View {
         return VStack(alignment: .leading, spacing: 8) {
             chipRow {
                 if anyFilter {
-                    DrinkChip(title: "Clear all", symbol: "xmark") { withAnimation(.snappy) { spirits = []; ingredients = [] } }
+                    FilterChip(title: "Clear all", symbol: "xmark") { withAnimation(.snappy) { spirits = []; ingredients = [] } }
                 }
                 ForEach(CocktailBrowseChoice.spirits) { spirit in
-                    DrinkChip(title: spirit.title, selected: spirits.contains(spirit)) { toggle(spirit, in: $spirits) }
+                    FilterChip(title: spirit.title, selected: spirits.contains(spirit)) { toggle(spirit, in: $spirits) }
                 }
             }
             chipRow {
                 if typedIsNew {
-                    DrinkChip(title: "Add “\(text)”", symbol: "plus") {
+                    FilterChip(title: "Add “\(text)”", symbol: "plus") {
                         withAnimation(.snappy) { ingredients.append(.ingredient(named: text)) }
                         query = ""
                     }
                 }
                 ForEach(ingredients) { item in
-                    DrinkChip(title: item.title, selected: true, symbol: "xmark") { toggle(item, in: $ingredients) }
+                    FilterChip(title: item.title, selected: true, symbol: "xmark") { toggle(item, in: $ingredients) }
                 }
                 ForEach(offered) { item in
-                    DrinkChip(title: item.title) {
+                    FilterChip(title: item.title) {
                         toggle(item, in: $ingredients)
                         if !text.isEmpty, item.title.localizedCaseInsensitiveContains(text) { query = "" }
                     }
@@ -356,31 +356,6 @@ private extension View {
     }
 }
 #endif
-
-/// A filter chip on Liquid Glass; a picked one is tinted with the accent.
-struct DrinkChip: View {
-    @Environment(\.appAccent) private var accent
-    let title: String
-    var selected = false
-    var symbol: String?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(title)
-                if let symbol { Image(systemName: symbol).appFont(.caption, weight: .bold) }
-            }
-            .appFont(.subheadline, weight: .medium)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .foregroundStyle(selected ? Color.white : Color.primary)
-            .glassEffect(selected ? .regular.tint(accent).interactive() : .regular.interactive(), in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
 
 private let drinkURLPrefix = "https://www.thecocktaildb.com/drink/"
 

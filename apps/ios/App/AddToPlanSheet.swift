@@ -70,7 +70,7 @@ struct AddToPlanSheet: View {
                     .accessibilityIdentifier("add.typed")
                 }
                 if !queuedRecipes.isEmpty || !queuedNotes.isEmpty {
-                    Section("From Up Next") {
+                    Section {
                         ForEach(queuedNotes) { note in
                             row(title: note.title, subtitle: "Up Next") {
                                 Task { await library.plan(note, on: day ?? Date(), meal: meal) }
@@ -80,10 +80,14 @@ struct AddToPlanSheet: View {
                             }
                         }
                         ForEach(queuedRecipes) { recipe in recipeRow(recipe) }
+                    } header: {
+                        SectionHeader(title: "From Up Next")
                     }
                 }
-                Section(day == nil ? "" : "My Recipes") {
+                Section {
                     ForEach(otherRecipes) { recipe in recipeRow(recipe) }
+                } header: {
+                    if day != nil, !otherRecipes.isEmpty { SectionHeader(title: "My Recipes") }
                 }
             }
             .listStyle(.plain)

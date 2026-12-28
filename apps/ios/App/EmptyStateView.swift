@@ -54,3 +54,17 @@ struct StateSymbol: View {
             .accessibilityHidden(true)
     }
 }
+
+/// Something went wrong or needs a look. The words stay in the text color, since the accent can be red too.
+struct WarningLabel: View {
+    let message: String
+    var tint = Color.red
+
+    var body: some View {
+        Label {
+            Text(message).foregroundStyle(Color.primary)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(tint)
+        }
+    }
+}
