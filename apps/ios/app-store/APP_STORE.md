@@ -208,7 +208,7 @@ The header, search and universal images use a mosaic of the demo recipe photos b
 
 ### Notes on the screenshots
 
-- The app UI is the real app. The recipes, plan, grocery list, feed and Mealie server are fictional, and the photos are CC0 images credited [below](#photo-credits).
+- The app UI is the real app. The recipes, plan, grocery list, feed and Mealie server are fictional, and the photos are CC0 or Pexels-licensed images credited [below](#photo-credits).
 - The Feeds tab is hidden in the captures (`-hiddenTabs feeds`) so the tab bar shows Home, Up Next, Plan and Groceries; Feeds still shows on Home.
 - The iPhone and iPad status bar is set to 9:41 with full battery and signal.
 - **Smart Plan shows the screen, not a result.** The simulator has no on-device model, so running it would show the fallback (a simple rotation) instead of Apple Intelligence. The sheet and the button text are what the caption claims. To show a result, capture on a Mac or iPhone with Apple Intelligence turned on.
@@ -360,7 +360,7 @@ python3 app-store/tools/creative.py           # after an icon change
 
 - **iPad needs an iOS 27 simulator.** The sidebar's category groups start folded only on iOS 27; on 26.x every group is expanded and the list runs off the bottom.
 - **Use a dedicated simulator.** One last used by another app shows that app's "back" link in the status bar.
-- **Fresh install every run.** `capture.sh` reinstalls the app because it remembers which sidebar sections are open. It seeds a new library each run with `tools/seed.py` (recipes in `tools/seed/recipes.json`, photos in `tools/seed/photos/`) and points the app at it with `RECIPES_DIR`.
+- **Fresh install every run.** `capture.sh` reinstalls the app because it remembers which sidebar sections are open. It seeds a new library each run with `tools/seed.py` (from [`ScreenshotData/`](../ScreenshotData/), which Developer Tools also adds in the app) and points the app at it with `RECIPES_DIR`.
 - **The widget extension crashes the simulator test runner.** `TimerWidget` crashes at launch ("Critical process TimerWidget crashed", an assertion in `_EXRunningExtension._start`) and fails the run. Delete it from the *built* app and re-sign ad hoc: `rm -rf <DerivedData>/Build/Products/Debug-iphonesimulator/Recipes.app/PlugIns/TimerWidget.appex && codesign --force --sign - --preserve-metadata=entitlements <that .app>`. A rebuild brings it back, so repeat this after every `build-for-testing`. The crash itself is worth a look.
 - **`xcodebuild` lingers after the test passes.** It sits on package resolution until a timeout, which used to cost two minutes per scene. `capture.sh` and `capture-mac.sh` now stop it as soon as the screenshot exists, so a "failed" message means a real failure.
 - **The UI tests do nothing unless `APP_STORE_SCENE` is set**, so they are safe to leave in the suite.
@@ -373,10 +373,13 @@ python3 app-store/tools/creative.py           # after an icon change
 
 ## Photo credits
 
-The demo recipes use photos released under CC0 (no attribution required), found on Wikimedia Commons. They're listed for the record, and in case a photo is ever re-licensed or taken down.
+The demo recipes use photos released under CC0, found on Wikimedia Commons, or under the Pexels License. Neither requires attribution. They're listed for the record, and in case a photo is ever re-licensed or taken down.
 
 | Recipe photo | Commons file | License | Page |
 |---|---|---|---|
+| burrata | Valeria Boltneva on Pexels | Pexels License | <https://www.pexels.com/photo/gourmet-burrata-with-tomato-sauce-dish-29380175/> |
+| caprese | Anya Dunes on Pexels | Pexels License | <https://www.pexels.com/photo/fresh-caprese-salad-with-cherry-tomatoes-36094517/> |
+| tomato-soup | Sacha Moreau on Pexels | Pexels License | <https://www.pexels.com/photo/a-creamy-tomato-soup-17302314/> |
 | pesto-pasta | Pesto Pasta (Unsplash).jpg | CC0 | <https://commons.wikimedia.org/wiki/File:Pesto_Pasta_(Unsplash).jpg> |
 | butternut-soup | Autumn Soup (Unsplash).jpg | CC0 | <https://commons.wikimedia.org/wiki/File:Autumn_Soup_(Unsplash).jpg> |
 | red-curry | Red Curry (Unsplash).jpg | CC0 | <https://commons.wikimedia.org/wiki/File:Red_Curry_(Unsplash).jpg> |
