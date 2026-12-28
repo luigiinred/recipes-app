@@ -31,15 +31,16 @@ Notes:
 
 ### App icon and brand
 
+The default icon is a red pot on yellow, cut from flat paper shapes with a cream edge. It has one opaque, non-glass layer (`art.svg`) over a solid fill, so it stays crisp when small.
+
 | Role | Hex |
 |---|---|
-| Background | A display-P3 gradient from peach (`1.000, 0.834, 0.656`) at the top to terracotta (`0.750, 0.358, 0.247`) at the bottom |
-| Spoon and fork | Orange glass (`1.000, 0.553, 0.157` to `0.422, 0.257, 0.119`) |
-| Book | Translucent cream glass (`0.843, 0.805, 0.805` to `1.000, 0.834, 0.671`) |
+| Background | `#FFC42E` |
+| Pot, lid and shadow | `#E23D28`, `#F4543C`, `#B92A18` |
+| Paper edge | `#FFF6E6` |
+| Knob | `#33190B` |
 
-The layered icon is `apps/ios/App/AppIcon.icon`, the source of truth. `Design/AppIcon/` holds the earlier, brown version and is no longer current.
-
-**Known mismatch:** the icon is peach, terracotta and orange, while the app's accent is a tomato red. They are close in warmth but not the same hue. Pick one direction before the next visual pass. Marketing art (see below) keeps its dark warm brown ground with the icon's orange, so the icon stands out against it.
+`apps/ios/App/AppIcon.icon` is the source of truth. The other choices in Settings → Appearance are in `apps/ios/App/AppIcons/`, each with its own background color, plus `Classic.icon`, the earlier fork, spoon and book. A new choice needs its `.icon` file, a preview in `AppIconPreviews.xcassets`, a case in `AppIconChoice` and its name in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. `Design/AppIcon/` holds an older, brown version and isn't used.
 
 ### Marketing and App Store art
 
