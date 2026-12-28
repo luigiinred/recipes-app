@@ -293,7 +293,7 @@ struct OnlineResultCard: View {
         PhotoCard(title: result.title) {
             OnlineResultImage(result: result, preview: preview)
         } detail: {
-            OnlineResultSource(result: result, preview: preview)
+            OnlineResultSource(result: result, preview: preview, onPhoto: true)
         }
         .recipeZoomSource(FeedEntry.zoomID(for: result.link), in: "webCard", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
         .task(id: result.link) { preview = await OnlineResultPreviews.shared.preview(for: result) }
@@ -357,6 +357,7 @@ struct VideoResultCard: View {
 private struct OnlineResultSource: View {
     let result: RecipeSearchResult
     let preview: PagePreview?
+    var onPhoto = false
 
     var body: some View {
         Label {
@@ -366,8 +367,8 @@ private struct OnlineResultSource: View {
             Image(systemName: symbol)
         }
         .labelStyle(.titleAndIcon)
-        .appFont(.subheadline)
-        .foregroundStyle(.secondary)
+        .appFont(.subheadline, weight: onPhoto ? .medium : nil)
+        .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
         .lineLimit(1)
     }
 

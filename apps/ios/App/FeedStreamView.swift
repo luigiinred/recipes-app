@@ -853,7 +853,7 @@ struct FeedCard: View {
             FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
         } detail: {
             if let date = entry.published {
-                Text(date, format: .relative(presentation: .named)).appFont(.subheadline).lineLimit(1)
+                Text(date, format: .relative(presentation: .named)).appFont(.subheadline, weight: .medium).lineLimit(1)
             }
         }
         .overlay(alignment: .topTrailing) {
