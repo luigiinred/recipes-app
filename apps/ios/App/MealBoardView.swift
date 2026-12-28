@@ -652,8 +652,7 @@ struct MealBoardView: View {
         if !meals.isEmpty || dragging != nil || targetedColumn == sectionKey {
             VStack(alignment: .leading, spacing: 0) {
                 Label(meal.title, systemImage: meal.symbol)
-                    .appFont(.caption, weight: .bold)
-                    .textCase(.uppercase)
+                    .eyebrow()
                     .foregroundStyle(.secondary)
                     .padding(.top, 6)
                     .padding(.bottom, 2)

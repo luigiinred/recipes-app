@@ -249,7 +249,7 @@ struct RecipeDetailView: View {
                     } else {
                         TwoPaneLayout {
                             ingredients
-                            steps
+                            if !recipe.steps.isEmpty { steps }
                         }
                     }
                     footer
@@ -295,7 +295,7 @@ struct RecipeDetailView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     if recipe.video != nil { video }
                     header
-                    steps
+                    if !recipe.steps.isEmpty { steps }
                     footer
                 }
                 .padding(24)
@@ -556,13 +556,13 @@ struct RecipeDetailView: View {
     }
 
     private var steps: some View {
-        section("Directions") {
+        section("Steps") {
             VStack(alignment: .leading, spacing: 22) {
                 ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, text in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("STEP \(index + 1)")
-                                .appFont(.footnote, weight: .bold)
+                            Text("Step \(index + 1)")
+                                .eyebrow()
                                 .foregroundStyle(Theme.accent)
                             Spacer(minLength: 0)
                             if recipe.video != nil, let seconds = recipe.timestamp(forStep: index) {
@@ -610,7 +610,7 @@ struct RecipeDetailView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(title.uppercased()).appFont(.caption, weight: .semibold).foregroundStyle(.secondary).tracking(1)
+                Text(title).eyebrow().foregroundStyle(.secondary)
                 Spacer()
                 trailing()
             }
