@@ -3,7 +3,7 @@
 
 Usage: seed.py <library-dir>   (needs `swift build -c release --product recipes` in apps/ios)
 """
-import datetime, json, os, shutil, subprocess, sys
+import datetime, json, os, shutil, subprocess, sys, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLI = os.path.join(HERE, "../../.build/release/recipes")
@@ -26,6 +26,12 @@ for title in demo["ideas"]:
 # Added oldest first, so the first recipes in the file are the newest in "Most Recent".
 for recipe in reversed(demo["recipes"]):
     slug = recipe.pop("slug")
+    recipe["stepImages"] = []
+    for photo in recipe.pop("stepPhotos", []):
+        recipe["stepImages"].append(str(uuid.uuid4()).upper() if photo else None)
+        if photo:
+            os.makedirs(f"{lib}/StepImages", exist_ok=True)
+            shutil.copy(f"{DATA}/photos/{photo}.jpg", f"{lib}/StepImages/{recipe['stepImages'][-1]}.jpg")
     path = f"{lib}/.{slug}.json"
     json.dump(recipe, open(path, "w"))
     run("add", "--from", path, "--image", f"{DATA}/photos/{slug}.jpg")

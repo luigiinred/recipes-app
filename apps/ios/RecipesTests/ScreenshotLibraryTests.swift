@@ -14,6 +14,12 @@ struct ScreenshotLibraryTests {
         }
     }
 
+    @Test func everyStepPhotoIsBundled() throws {
+        let set = try ScreenshotLibrary(now: wednesday)
+        let used = set.recipes.flatMap(\.stepImages).compactMap { $0 }
+        #expect(!used.isEmpty && Set(used) == Set(set.stepImages.keys))
+    }
+
     @Test func plansTheCurrentWeekFromSavedRecipes() throws {
         let set = try ScreenshotLibrary(now: wednesday)
         #expect(Set(set.plan.map(\.day)) == Set((1...7).map { "2026-11-0\($0)" }))

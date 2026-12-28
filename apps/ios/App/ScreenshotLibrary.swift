@@ -5,15 +5,16 @@ import RecipeKit
 struct ScreenshotLibrary {
     var recipes: [Recipe]
     var images: [UUID: Data]
+    var stepImages: [UUID: Data]
     var plan: [MealPlanEntry]
     var groceries: [GroceryItem]
 
     private struct File: Decodable {
-        struct Photo: Decodable { let slug: String }
+        struct Photos: Decodable { let slug: String, stepPhotos: [String?]? }
         struct Planned: Decodable { let weekday: Int, title: String, meal: Meal }
         struct Grocery: Decodable { let text: String, checked: Bool }
         let recipes: [Recipe]
-        let photos: [Photo]
+        let photos: [Photos]
         let ideas: [String]
         let plan: [Planned]
         let groceries: [Grocery]
@@ -23,7 +24,7 @@ struct ScreenshotLibrary {
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             recipes = try values.decode([Recipe].self, forKey: .recipes)
-            photos = try values.decode([Photo].self, forKey: .recipes)
+            photos = try values.decode([Photos].self, forKey: .recipes)
             ideas = try values.decode([String].self, forKey: .ideas)
             plan = try values.decode([Planned].self, forKey: .plan)
             groceries = try values.decode([Grocery].self, forKey: .groceries)
@@ -38,17 +39,30 @@ struct ScreenshotLibrary {
         let file = try RecipeCoding.makeDecoder().decode(File.self, from: Data(contentsOf: folder.appendingPathComponent("library.json")))
         let id = { (group: Int, index: Int) in UUID(uuidString: String(format: "%08d-0000-0000-0000-%012d", group, index))! }
 
+        let photo = { (slug: String) in try Data(contentsOf: folder.appendingPathComponent("photos/\(slug).jpg")) }
+
+        var stepImages: [UUID: Data] = [:]
+        let withStepPhotos = try zip(file.recipes, file.photos).enumerated().map { index, pair in
+            var recipe = pair.0
+            recipe.stepImages = try (pair.1.stepPhotos ?? []).enumerated().map { step, slug in
+                guard let slug else { return nil }
+                let imageID = id(54_000_000, index * 100 + step)
+                stepImages[imageID] = try photo(slug)
+                return imageID
+            }
+            return recipe
+        }
+        self.stepImages = stepImages
+
         // The first recipe is the newest, ahead of the ideas.
         let ideas = file.ideas.enumerated().map { Recipe(id: id(51_000_000, $0), title: $1) }
-        recipes = (file.recipes + ideas).enumerated().map { index, recipe in
+        recipes = (withStepPhotos + ideas).enumerated().map { index, recipe in
             var recipe = recipe
             recipe.createdAt = now.addingTimeInterval(-60 * Double(index))
             recipe.updatedAt = now
             return recipe
         }
-        images = try Dictionary(uniqueKeysWithValues: zip(file.recipes, file.photos).map { recipe, photo in
-            (recipe.id, try Data(contentsOf: folder.appendingPathComponent("photos/\(photo.slug).jpg")))
-        })
+        images = try Dictionary(uniqueKeysWithValues: zip(file.recipes, file.photos).map { ($0.id, try photo($1.slug)) })
 
         let sunday = calendar.date(byAdding: .day, value: 1 - calendar.component(.weekday, from: now), to: now)!
         let idsByTitle = Dictionary(recipes.map { ($0.title, $0.id) }, uniquingKeysWith: { first, _ in first })

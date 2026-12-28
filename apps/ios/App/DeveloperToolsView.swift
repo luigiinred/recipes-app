@@ -111,7 +111,7 @@ struct DeveloperToolsView: View {
         Task {
             do {
                 let set = try await Task.detached { try ScreenshotLibrary() }.value
-                await library.addSamples(recipes: set.recipes, images: set.images, stepImages: [:], plan: set.plan, groceries: set.groceries)
+                await library.addSamples(recipes: set.recipes, images: set.images, stepImages: set.stepImages, plan: set.plan, groceries: set.groceries)
                 addedScreenshotLibrary.toggle()
             } catch {
                 screenshotLibraryError = error.localizedDescription
