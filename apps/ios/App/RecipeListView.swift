@@ -195,7 +195,7 @@ struct RecipeListView: View {
     }
 }
 
-/// Shown in place of the recipes: a spinner until the first load finishes, then the empty library.
+/// Shown in place of the recipes: shimmering rows until the first load finishes, then the empty library.
 struct EmptyLibraryView: View {
     @EnvironmentObject private var library: RecipeLibrary
 
@@ -216,10 +216,7 @@ struct EmptyLibraryView: View {
 
     private var syncStatus: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Syncing recipes…").appFont(.headline)
-            }
+            Text("Syncing recipes…").appFont(.headline)
             if let detail = progressDetail {
                 Text(detail)
                     .appFont(.subheadline)
