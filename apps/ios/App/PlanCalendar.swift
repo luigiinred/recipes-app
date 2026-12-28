@@ -120,7 +120,7 @@ struct MonthGrid<Cell: View>: View {
             HStack(spacing: 0) {
                 ForEach(weeks.first ?? [], id: \.self) { day in
                     Text(day, format: .dateTime.weekday(.abbreviated))
-                        .appFont(.caption2, weight: .semibold).textCase(.uppercase)
+                        .eyebrow()
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
