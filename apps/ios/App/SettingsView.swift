@@ -32,7 +32,7 @@ struct SettingsView: View {
         #endif
         #if os(macOS)
         .panelHost(sidebar: .constant(.detailOnly))
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: inSheet ? 760 : nil, minHeight: inSheet ? 520 : nil)
         #endif
     }
 

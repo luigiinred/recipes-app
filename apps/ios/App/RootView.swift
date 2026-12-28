@@ -11,6 +11,7 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var tab: AppSection
     @State private var columns = NavigationSplitViewVisibility.all
+    @State private var visit = 0
     @State private var query: String
     @State private var browsing = HomeBrowsing()
     private let showsSmartPlan: Bool
@@ -52,12 +53,27 @@ struct RootView: View {
             let primary = tab == librarySection
             RecipesTab(path: primary ? $recipesPath : $otherLibraryPath, query: primary ? $query : $otherLibraryQuery,
                        showsAllRecipes: tab == .recipes)
-                .id(tab)
         case .discover: RecipesTab(root: .discoverHome(discover.sources))
         case .feeds: FeedStreamTab()
         case .plan: PlanTab(showsSmartPlan: showsSmartPlan)
         case .groceries: GroceriesTab()
         case .settings: SettingsView(inSheet: false, splitsPages: true)
+        }
+    }
+
+    private struct PageID: Hashable {
+        let section: AppSection
+        let visit: Int
+    }
+
+    /// Choosing the page that's already open goes back to its top level.
+    private func choose(_ section: AppSection?) {
+        guard let section else { return }
+        guard section == tab else { tab = section; return }
+        switch tab {
+        case librarySection: recipesPath = []
+        case .home, .recipes: otherLibraryPath = []
+        default: visit += 1
         }
     }
 
@@ -70,9 +86,9 @@ struct RootView: View {
                 RecipesTab(path: $recipesPath, query: $query, searchAtBottom: true)
             } else {
                 NavigationSplitView(columnVisibility: $columns) {
-                    AppSidebar(section: Binding(get: { tab }, set: { if let section = $0 { tab = section } }))
+                    AppSidebar(section: Binding(get: { tab }, set: choose))
                 } detail: {
-                    page
+                    page.id(PageID(section: tab, visit: visit))
                 }
                 .navigationSplitViewStyle(.balanced)
                 .environment(\.sidebarVisibility, $columns)
@@ -446,7 +462,6 @@ struct RootView: View {
         }
     }
 
-    /// Choosing the page that's already open goes back to its top level.
     private func choose(_ new: AppSection?) {
         guard let new else { return }
         section = new

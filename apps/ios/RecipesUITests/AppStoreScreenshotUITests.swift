@@ -214,7 +214,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
         sleep(3)
         let lasagna = "World's Best Lasagna"
         let regular = app.windows.firstMatch.frame.width > 700
-        if regular { showTopTabBar() }
+        if regular { hideSidebar() }
         let url = env["APP_PREVIEW_URL"] ?? "http://localhost:8765/lemon-herb-gnocchi.html"
         mark("ready")
 

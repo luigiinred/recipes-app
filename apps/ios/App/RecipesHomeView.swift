@@ -716,7 +716,6 @@ struct RecipesHomeView: View {
             }
             .padding(.vertical, 16)
         }
-        .defaultScrollAnchor(.top, for: .sizeChanges)
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
         .refreshable { await refresh() }

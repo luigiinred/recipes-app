@@ -41,6 +41,9 @@ final class IPadSidebarUITests: XCTestCase {
         breakfast.tap()
         XCTAssertTrue(app.staticTexts["Pancakes"].firstMatch.waitForExistence(timeout: 10), "a tag tile opens its recipes")
         XCTAssertFalse(app.staticTexts["Brownies"].firstMatch.exists, "and only its recipes")
+
+        sidebar.staticTexts["Kitchen"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Brownies"].firstMatch.waitForExistence(timeout: 10), "tapping Kitchen again goes back to its top")
     }
 }
 #endif

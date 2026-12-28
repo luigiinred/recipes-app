@@ -50,7 +50,6 @@ struct AppSidebar: View {
         }
         .listStyle(.sidebar)
         .accessibilityIdentifier("sidebar")
-        .tint(accent)
         #if os(macOS)
         .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
         #else

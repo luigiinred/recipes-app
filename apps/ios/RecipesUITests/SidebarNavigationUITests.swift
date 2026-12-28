@@ -57,9 +57,6 @@ final class SidebarNavigationUITests: XCTestCase {
 
         element(app, "Pasta").click()
         XCTAssertTrue(element(app, "Test Carbonara").waitForExistence(timeout: 10), "a subtag should list its recipe")
-
-        page(app, "Kitchen").click()
-        XCTAssertTrue(element(app, "Test Shakshuka").waitForExistence(timeout: 10), "clicking Kitchen again goes back to its top")
     }
 }
 #endif
