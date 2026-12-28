@@ -7,6 +7,8 @@ final class CategoryDragIPadUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        // Landscape puts the tags below the fold.
+        XCUIDevice.shared.orientation = .portrait
         root = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-ui-\(UUID().uuidString)")
         let recipes = Library(root: root).recipes
         for (title, tag) in [("Pancakes", "Breakfast"), ("Carbonara", "Dinner/Pasta"), ("Brownies", "Sweets")] {

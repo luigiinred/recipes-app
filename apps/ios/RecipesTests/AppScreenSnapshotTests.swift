@@ -89,7 +89,7 @@ struct AppScreenSnapshotTests {
     #else
     @Test("Recipes: all, with a recipe open")
     func recipes() {
-        assertPageSnapshots(of: RootView(section: .recipes(.all), selection: SampleData.shakshuka.id), inNavigationStack: false)
+        assertPageSnapshots(of: RootView(section: .recipes, selection: SampleData.shakshuka.id), inNavigationStack: false)
     }
 
     @Test("Plan: Up Next with a recipe open")

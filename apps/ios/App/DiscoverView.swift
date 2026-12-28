@@ -70,11 +70,7 @@ private struct DiscoverCatalogPage: View {
     private var content: some View {
         switch route {
         case .home:
-            #if os(iOS)
             DiscoverHomeView(catalog: catalog)
-            #else
-            RecipeListView(collection: .constant(.all), selection: $selection)
-            #endif
         case .collection(let collection):
             RecipeListView(collection: .constant(collection), selection: $selection)
         case .recipe(let id):
@@ -150,7 +146,6 @@ struct DiscoverAddButton: View {
     }
 }
 
-#if os(iOS)
 /// Discover when more than one server has been shared: pick which one to browse.
 struct DiscoverSourcesView: View {
     @EnvironmentObject private var discover: DiscoverController
@@ -368,4 +363,3 @@ extension RecipesRoute {
         return .discover(scope.catalog.source.id, .collection(collection))
     }
 }
-#endif

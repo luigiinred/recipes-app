@@ -32,7 +32,7 @@ struct SettingsView: View {
         #endif
         #if os(macOS)
         .panelHost(sidebar: .constant(.detailOnly))
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: inSheet ? 760 : nil, minHeight: inSheet ? 520 : nil)
         #endif
     }
 
@@ -73,9 +73,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var rows: some View {
         Section {
-            #if os(iOS)
             NavigationLink(value: SettingsPage.layout) { Label("Layout", systemImage: "square.grid.3x1.below.line.grid.1x2") }
-            #endif
             NavigationLink(value: SettingsPage.theme) { Label("Appearance", systemImage: "paintpalette") }
         }
         Section {
@@ -105,11 +103,7 @@ struct SettingsView: View {
     private func destination(_ page: SettingsPage) -> some View {
         switch page {
         case .layout:
-            #if os(iOS)
             TabsSettingsPage()
-            #else
-            EmptyView()
-            #endif
         case .recipes: RecipesSettingsPage()
         case .planner: PlannerSettingsPage()
         case .groceries: GroceriesSettingsPage()
@@ -213,10 +207,8 @@ private struct RecipesSettingsPage: View {
     @AppStorage(AppSettings.Key.showDeleteSwipe) private var showDeleteSwipe = false
     @AppStorage(AppSettings.Key.recipeDetails) private var recipeDetailsRaw = RecipeDetail.raw(RecipeDetail.defaults)
     @AppStorage(AppSettings.Key.keepAwake) private var keepAwake = true
-    #if os(iOS)
     @AppStorage(AppSettings.Key.remembersSort) private var remembersSort = true
     @AppStorage(AppSettings.Key.defaultSort) private var defaultSort = RecipeSort.recent
-    #endif
 
     var body: some View {
         ThemedForm {
@@ -257,6 +249,7 @@ private struct RecipesSettingsPage: View {
             } footer: {
                 Text("The buttons above the search bar. Choose which filters and tags they show and in what order.")
             }
+            #endif
             Section {
                 Toggle("Remember Last Sort", isOn: $remembersSort)
                 if !remembersSort {
@@ -271,7 +264,6 @@ private struct RecipesSettingsPage: View {
                      ? "The Recipes home keeps the last sort you chose."
                      : "The Recipes home opens sorted this way each time, and a sort you choose lasts until you leave the app.")
             }
-            #endif
             Section {
                 Toggle("Show Delete", isOn: $showDeleteSwipe)
             } header: {
@@ -292,7 +284,6 @@ private struct RecipesSettingsPage: View {
     }
 }
 
-#if os(iOS)
 /// Which sections the Home page shows, in order.
 struct HomeSettingsPage: View {
     var title = "Kitchen"
@@ -359,11 +350,14 @@ struct HomeSettingsPage: View {
                 .disabled(dismissedCardsRaw.isEmpty && !homeTipDismissed)
             }
         }
+        #if os(iOS)
         .environment(\.editMode, .constant(.active))
+        #endif
         .settingsPage(title)
     }
 }
 
+#if os(iOS)
 /// Which quick filter chips the Search tab shows, in order: the built-in filters and any tags.
 private struct QuickFiltersSettingsPage: View {
     @EnvironmentObject private var library: RecipeLibrary
@@ -1121,7 +1115,7 @@ struct TabVisibilitySection: View {
                 get: { !AppSettings.hiddenTabs(hiddenRaw).contains(tab) },
                 set: { hiddenRaw = AppSettings.showing(tab, $0, hidden: hiddenRaw) }
             )) {
-                Label(sizeClass == .regular ? "Show \(tab.title) Tab" : "Show \(tab.title) in the Kitchen", systemImage: tab.symbol)
+                Label(sizeClass == .regular ? "Show \(tab.title) in the Sidebar" : "Show \(tab.title) in the Kitchen", systemImage: tab.symbol)
             }
         } footer: {
             Text("Hiding a page keeps everything in it. Turn it back on any time.")
@@ -1140,13 +1134,18 @@ extension View {
     }
 }
 
-#if os(iOS)
 /// The tab bar as a list to reorder, with the tabs that aren't in it below to add.
 struct TabsSettingsPage: View {
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var onHome: Bool { sizeClass != .regular }
+    private var onHome: Bool {
+        #if os(iOS)
+        sizeClass != .regular
+        #else
+        false
+        #endif
+    }
     private var shown: [TabItem] { AppSettings.tabs(tabOrderRaw) }
 
     @ViewBuilder
@@ -1201,8 +1200,9 @@ struct TabsSettingsPage: View {
             }
         }
         .formStyle(.grouped)
+        #if os(iOS)
         .environment(\.editMode, .constant(.active))
+        #endif
         .settingsPage("Layout")
     }
 }
-#endif

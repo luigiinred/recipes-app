@@ -79,6 +79,7 @@ targets:
             NSUbiquitousContainerSupportedFolderLevels: Any
     settings:
       base:
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME[sdk=macosx*]": AccentColor
         PRODUCT_BUNDLE_IDENTIFIER: ${RECIPES_BUNDLE_ID}
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: App/Recipes-macOS.entitlements
         CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: App/Recipes-iOS.entitlements

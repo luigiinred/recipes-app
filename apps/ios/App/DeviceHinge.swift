@@ -13,11 +13,12 @@ extension GeometryProxy {
 }
 
 extension View {
-    /// Closes the tab view's sidebar while the device is unfolded, so this screen gets both pages.
+    /// Closes the sidebar while the device is unfolded, so this screen gets both pages.
     func collapsesSidebarWhenUnfolded() -> some View { modifier(UnfoldedSidebarCollapse()) }
 }
 
 private struct UnfoldedSidebarCollapse: ViewModifier {
+    @Environment(\.sidebarVisibility) private var sidebar
     @State private var unfolded = false
 
     func body(content: Content) -> some View {
@@ -25,7 +26,7 @@ private struct UnfoldedSidebarCollapse: ViewModifier {
         if #available(iOS 27.1, *) {
             content
                 .onHingeChange { _, new in unfolded = new.hinge.map { $0.status != .closed } ?? false }
-                .background { if unfolded { SidebarCollapser() } }
+                .onChange(of: unfolded) { if unfolded { sidebar?.wrappedValue = .detailOnly } }
         } else {
             content
         }
@@ -34,26 +35,3 @@ private struct UnfoldedSidebarCollapse: ViewModifier {
         #endif
     }
 }
-
-#if os(iOS)
-// SwiftUI's sidebar-adaptable TabView has no sidebar visibility binding; its UITabBarController does.
-private struct SidebarCollapser: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIView { CollapsingView() }
-    func updateUIView(_ uiView: UIView, context: Context) {}
-
-    final class CollapsingView: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil else { return }
-            var responder: UIResponder? = self
-            while let next = responder?.next {
-                if let tabs = next as? UITabBarController {
-                    tabs.sidebar.isHidden = true
-                    return
-                }
-                responder = next
-            }
-        }
-    }
-}
-#endif

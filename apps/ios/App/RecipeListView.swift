@@ -569,7 +569,6 @@ extension View {
     }
 }
 
-#if os(iOS)
 enum RecipesRoute: Hashable {
     case collection(RecipeCollection)
     case recipe(UUID)
@@ -657,7 +656,6 @@ extension FolderTile {
     }
 }
 
-#endif
 
 extension View {
     /// Keeps the search field visible at the top on iPhone instead of scrolling away with the list.
