@@ -47,13 +47,7 @@ struct RowShelf<Item: Identifiable, Row: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let title {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).appFont(.title2, weight: .bold).accessibilityAddTraits(.isHeader)
-                    if let subtitle { Text(subtitle).appFont(.subheadline).foregroundStyle(.secondary) }
-                }
-                .padding(.horizontal, margin)
-            }
+            if let title { SectionHeader(title: title, subtitle: subtitle).padding(.horizontal, margin) }
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 16) {
                     ForEach(Array(columns.enumerated()), id: \.offset) { _, column in

@@ -573,7 +573,7 @@ let placeholderDrinks = (0..<4).map { CocktailSummary(id: "\($0)", name: "A drin
 struct DrinkShelvesSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Spirit").appFont(.title2, weight: .bold).padding(.horizontal)
+            SectionHeader(title: "Spirit").padding(.horizontal)
             DrinkCardShelf(drinks: placeholderDrinks) { _ in }
         }
         .loadingPlaceholder()

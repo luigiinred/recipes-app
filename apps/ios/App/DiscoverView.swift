@@ -308,13 +308,7 @@ private struct DiscoverCatalogMatches: View {
         Group {
             if !matches.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Label("On \(catalog.source.name)", systemImage: "binoculars").appFont(.headline)
-                        Spacer()
-                        if matches.count > Self.limit {
-                            Text("\(matches.count)").appFont(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                        }
-                    }
+                    SectionHeader(title: "On \(catalog.source.name)", subtitle: matches.count > Self.limit ? "\(matches.count) recipes" : nil)
                     ForEach(matches.prefix(Self.limit)) { recipe in
                         Button { openRoute(.discover(catalog.source.id, .recipe(recipe.id))) } label: {
                             RecipeRow(recipe: recipe).contentShape(Rectangle())
@@ -339,13 +333,7 @@ struct MealieServersShelf: View {
         Group {
             if !discover.sources.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("Mealie Servers").appFont(.title2, weight: .bold).accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        Button { adding = true } label: { Label("Add Server", systemImage: "plus") }
-                            .labelStyle(.iconOnly)
-                            .appFont(.title3, weight: .semibold)
-                    }
+                    SectionHeader(title: "Mealie Servers", accessory: .init(title: "Add Server", symbol: "plus") { adding = true })
                     ForEach(discover.sources) { source in
                         NavigationLink(value: RecipesRoute.discover(source.id, .home)) { MealieServerTile(source: source) }
                             .buttonStyle(.plain)
