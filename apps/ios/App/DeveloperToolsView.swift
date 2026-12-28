@@ -37,6 +37,7 @@ struct DeveloperToolsView: View {
     @State private var isImportingAll = false
     @State private var addedSamples = false
     @State private var addedScreenshotLibrary = false
+    @State private var screenshotLibraryError: String?
 
     var body: some View {
         ThemedForm {
@@ -45,6 +46,7 @@ struct DeveloperToolsView: View {
                     .sensoryFeedback(.success, trigger: addedSamples)
                 Button { addScreenshotLibrary() } label: { Label("Add Screenshot Recipes, Plan and Groceries", systemImage: "photo.on.rectangle.angled") }
                     .sensoryFeedback(.success, trigger: addedScreenshotLibrary)
+                if let screenshotLibraryError { WarningLabel(message: screenshotLibraryError) }
             } header: {
                 Text("Built-in samples")
             } footer: {
@@ -107,8 +109,13 @@ struct DeveloperToolsView: View {
 
     private func addScreenshotLibrary() {
         Task {
-            await library.addScreenshotLibrary()
-            addedScreenshotLibrary.toggle()
+            do {
+                let set = try await Task.detached { try ScreenshotLibrary() }.value
+                await library.addSamples(recipes: set.recipes, images: set.images, stepImages: [:], plan: set.plan, groceries: set.groceries)
+                addedScreenshotLibrary.toggle()
+            } catch {
+                screenshotLibraryError = error.localizedDescription
+            }
         }
     }
 

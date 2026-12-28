@@ -808,17 +808,6 @@ final class RecipeLibrary: ObservableObject {
         }
     }
 
-    /// Saves the App Store screenshots' content, replacing earlier copies of it.
-    func addScreenshotLibrary() async {
-        await perform { library in
-            let set = try ScreenshotLibrary()
-            for recipe in set.recipes { try library.recipes.save(recipe) }
-            for (id, data) in set.images { try library.images.save(data, for: id) }
-            for entry in set.plan { try library.mealPlan.save(entry) }
-            for item in set.groceries { try library.groceries.save(item) }
-        }
-    }
-
     func exportJSON() async throws -> Data {
         guard let library = await openedLibrary() else { throw RecipeError.invalid("The library isn't ready yet.") }
         return try await Task.detached { try library.export().jsonData() }.value
