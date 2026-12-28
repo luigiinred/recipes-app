@@ -87,7 +87,7 @@ struct RecipePreviewContent: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 220)
                         .overlay { Image(decorative: image, scale: 1).resizable().scaledToFill() }
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(recipe.title.isEmpty ? "Untitled Recipe" : recipe.title).appFont(.largeTitle, weight: .bold)

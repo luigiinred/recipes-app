@@ -795,7 +795,7 @@ private struct DropSlot: View {
     var tile = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
+        RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
             .fill(accent.opacity(0.1))
             .strokeBorder(accent.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             .frame(height: tile ? nil : 60)
@@ -872,10 +872,10 @@ private struct BoardColumn<Header: View, Cards: View, Footer: View>: View {
         .padding(.bottom, bottomClearance > 0 ? 0 : 16)
         .frame(maxHeight: .infinity, alignment: .top)
         .background { Color.clear.contentShape(Rectangle()).onTapGesture(perform: dismissKeyboard) }
-        .background(appearance.surface ?? Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .background(accent.opacity(isTargeted ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(appearance.surface ?? Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+        .background(accent.opacity(isTargeted ? 0.14 : 0), in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                 .strokeBorder(accent, lineWidth: isTargeted ? 2 : 0)
         }
         .scaleEffect(isTargeted ? 1.015 : 1)
@@ -932,10 +932,10 @@ private struct BoardCardView: View {
                     .padding(6)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .zoomSource(recipe, cornerRadius: 16)
-            .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+            .zoomSource(recipe, cornerRadius: Radius.medium)
+            .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
     }
 
     /// A list row like the App Store's: picture, title, and the meal or a note under it.

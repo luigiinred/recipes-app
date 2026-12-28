@@ -228,7 +228,7 @@ struct EmptyLibraryView: View {
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 16)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
         .accessibilityElement(children: .combine)
     }
@@ -415,7 +415,7 @@ private struct RecipeActionsModifier: ViewModifier {
                     Text(progressMessage).appFont(.headline)
                 }
                 .padding(20)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             }
         }
         .toolbar {
@@ -775,7 +775,7 @@ struct RecipeRow: View {
     var body: some View {
         ThumbnailRow(title: recipe.title) {
             RecipeImageView(recipe: recipe)
-                .recipeZoomSource(recipe.id, in: "row", cornerRadius: 14)
+                .recipeZoomSource(recipe.id, in: "row", cornerRadius: Radius.small)
         } subtitle: {
             RecipeFacts(recipe: recipe)
         }

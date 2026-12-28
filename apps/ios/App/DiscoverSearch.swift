@@ -277,7 +277,7 @@ struct OnlineResultRow: View {
     var body: some View {
         ThumbnailRow(title: result.title) {
             OnlineResultImage(result: result, preview: preview)
-                .recipeZoomSource(FeedEntry.zoomID(for: result.link), in: "webRow", cornerRadius: 14)
+                .recipeZoomSource(FeedEntry.zoomID(for: result.link), in: "webRow", cornerRadius: Radius.small)
         } subtitle: {
             OnlineResultSource(result: result, preview: preview)
         }
