@@ -107,14 +107,6 @@ public enum YouTubeImporter {
         return (recipe, complete)
     }
 
-    /// Step start times for a recipe imported from a video; nil when there is no video or no captions.
-    public static func timestamps(for recipe: Recipe) async -> [Int?]? {
-        guard let id = recipe.youTubeVideoID else { return nil }
-        let captions = await fetchCaptions(id: id)
-        guard !captions.isEmpty else { return nil }
-        return StepTimestamper.align(steps: recipe.steps, captions: captions)
-    }
-
     /// Drops links, chapter timestamps, hashtags and sign-offs so the recipe text is what's left.
     public static func cleanDescription(_ text: String) -> String {
         let noise = ["subscribe", "follow me", "follow us", "instagram", "tiktok", "facebook", "twitter", "business inquir",

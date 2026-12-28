@@ -225,7 +225,7 @@ struct RecipeEditorView: View {
     private var isSaved: Bool { library.recipe(id: original.id) != nil }
 
     private var isVideoRecipe: Bool {
-        URL(string: source).flatMap(YouTubeImporter.videoID(from:)) != nil
+        URL(string: source).flatMap(RecipeVideo.init(url:)) != nil
     }
 
     private var realIngredients: [String] {

@@ -164,11 +164,11 @@ struct Add: ParsableCommand {
 
 struct Import: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Import a recipe from a web page or a YouTube video.",
-        discussion: "Web pages need schema.org recipe data. YouTube videos need the recipe in the description, or captions the on-device model can read."
+        abstract: "Import a recipe from a web page, a YouTube video, or a public Facebook post or reel.",
+        discussion: "Web pages need schema.org recipe data. YouTube videos and Facebook posts need the recipe in the description, or captions the on-device model can read."
     )
     @OptionGroup var library: LibraryOptions
-    @Argument(help: "Recipe page or YouTube URL.") var url: String
+    @Argument(help: "Recipe page, YouTube or Facebook URL.") var url: String
     @Flag(name: .long, help: "Output the saved recipe as JSON.") var json = false
 
     func run() async throws {

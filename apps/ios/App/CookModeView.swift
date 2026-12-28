@@ -56,8 +56,8 @@ struct CookModeView: View {
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if let recipe, let videoID = recipe.youTubeVideoID {
-                        CookVideo(recipe: recipe, videoID: videoID, step: stepIndex(recipe), width: phone ? 168 : 260)
+                    if let recipe, let video = recipe.video {
+                        CookVideo(recipe: recipe, video: video, step: stepIndex(recipe), width: phone ? 168 : 260)
                             .id(recipe.id)
                     }
                 }
@@ -305,15 +305,15 @@ private struct StepDots: View {
 /// The recipe's video as a small player in the corner. Once it is open it jumps to each step's moment as you move through them.
 struct CookVideo: View {
     let recipe: Recipe
-    let videoID: String
+    let video: RecipeVideo
     let step: Int
     let width: CGFloat
-    @StateObject private var player = YouTubePlayerController()
+    @StateObject private var player = VideoPlayerController()
 
     var body: some View {
         HStack {
             Spacer(minLength: 0)
-            YouTubeEmbed(recipe: recipe, videoID: videoID, controller: player, startAt: recipe.timestamp(forStep: step) ?? 0, isCompact: true)
+            VideoEmbed(recipe: recipe, video: video, controller: player, startAt: recipe.timestamp(forStep: step) ?? 0, isCompact: true)
                 .frame(width: width)
         }
         .padding(.horizontal, 20)
