@@ -325,8 +325,6 @@ struct FeedStreamView: View {
 
 /// Popular feeds a kind of cooking at a time: tap a tab or swipe between them.
 struct FeedDiscoverPage: View {
-    @Environment(\.appAccent) private var accent
-    @Environment(\.colorScheme) private var colorScheme
     @State private var kind = PopularFeed.Kind.allCases[0]
 
     var body: some View {
@@ -387,17 +385,7 @@ struct FeedDiscoverPage: View {
     }
 
     private func tab(_ kind: PopularFeed.Kind) -> some View {
-        let isOn = self.kind == kind
-        return Button { withAnimation(.snappy) { self.kind = kind } } label: {
-            Text(kind.rawValue)
-                .appFont(.subheadline, weight: .medium)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(isOn ? accent : accent.opacity(colorScheme == .dark ? 0.24 : 0.12), in: Capsule())
-                .foregroundStyle(isOn ? .white : accent.mix(with: colorScheme == .dark ? .white : .black, by: 0.35))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        FilterChip(title: kind.rawValue, selected: self.kind == kind) { withAnimation(.snappy) { self.kind = kind } }
     }
 }
 
@@ -457,11 +445,8 @@ struct FeedCaughtUp: View {
     var body: some View {
         let viewed = loader.items(for: library.feeds).filter { loader.isViewed($0.entry) }.count
         VStack(spacing: 14) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(accent)
-                .accessibilityHidden(true)
-            Text("You're All Caught Up").appFont(.title3, weight: .bold)
+            StateSymbol(name: "checkmark")
+            Text("You're all caught up").appFont(.title3, weight: .bold)
             Text(library.feeds.count == 1 ? "You've seen every new post from the feed you follow." :
                  "You've seen every new post from the \(library.feeds.count) feeds you follow.")
                 .appFont(.subheadline)

@@ -420,23 +420,13 @@ struct OnlineSearchProgress: View {
 /// Google in the app's browser, at the end of every online search.
 struct SearchTheWebLink: View {
     @AppStorage(SearchSetting.searchGoogle.key) private var enabled = true
-    @Environment(\.appAccent) private var accent
     let query: String
     var inList = true
 
     var body: some View {
         if enabled, let url = RecipeSearch.webSearchURL(query) {
             PushLink(inList: inList) { RecipeWebBrowser(start: url, title: "“\(query)”") } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "globe").foregroundStyle(accent)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Search the Web for “\(query)”").foregroundStyle(.primary)
-                        Text("Tap a result to see it as a recipe you can add.").appFont(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(14)
-                .tintedCard()
+                LinkTile(symbol: "globe", title: "Search the Web", detail: "Google results for “\(query)”")
             }
         }
     }
