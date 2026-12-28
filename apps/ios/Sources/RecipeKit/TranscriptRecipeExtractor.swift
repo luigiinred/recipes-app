@@ -13,6 +13,7 @@ public enum TranscriptRecipeExtractor {
 
     /// The model sometimes writes the unit into the quantity too ("1 can" and "cans"); the cook's own word wins.
     static func ingredientText(quantity: String, unit: String, item: String) -> String {
+        if quantity.caseInsensitiveCompare(item) == .orderedSame { return item }
         let declared = unit == "none" ? nil : IngredientUnit(alias: unit)
         let words = quantity.split(separator: " ").map(String.init)
         let amount = words.prefix { $0 == "to" || $0 == "-" || $0.first?.isNumber == true && !$0.contains(where: \.isLetter) }

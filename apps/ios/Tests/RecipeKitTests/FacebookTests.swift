@@ -62,14 +62,14 @@ final class FacebookTests: XCTestCase {
     }
 
     func testSRT() {
-        let segments = FacebookImporter.parseSRT("1\r\n00:00:00,000 --> 00:00:03,500\r\nPour the beans\r\ninto the broth\r\n\r\n2\r\n00:01:03,500 --> 00:01:05,000\r\nand whisk.\r\n")
+        let segments = SocialPage.captions("1\r\n00:00:00,000 --> 00:00:03,500\r\nPour the beans\r\ninto the broth\r\n\r\n2\r\n00:01:03,500 --> 00:01:05,000\r\nand whisk.\r\n")
         XCTAssertEqual(segments.map(\.text), ["Pour the beans into the broth", "and whisk."])
         XCTAssertEqual(segments.map(\.start), [0, 63.5])
         XCTAssertEqual(segments.first?.duration, 3.5)
     }
 
     func testPostWithWrittenRecipeIsComplete() {
-        let post = FacebookPost(url: "https://www.facebook.com/cook/posts/1", author: "Cook Along", text: """
+        let post = SocialPost(site: "Facebook", url: "https://www.facebook.com/cook/posts/1", author: "Cook Along", text: """
         Easy Shakshuka
         Ingredients:
         2 tbsp olive oil
@@ -79,7 +79,7 @@ final class FacebookTests: XCTestCase {
         2. Crack in the eggs and cover.
         #breakfast
         """)
-        let (recipe, complete) = FacebookImporter.build(from: post, extracted: nil)
+        let (recipe, complete) = SocialPostImporter.build(from: post, extracted: nil)
         XCTAssertTrue(complete)
         XCTAssertEqual(recipe.title, "Easy Shakshuka")
         XCTAssertEqual(recipe.ingredients, ["2 tbsp olive oil", "4 eggs"])
@@ -89,13 +89,29 @@ final class FacebookTests: XCTestCase {
 
     func testMadeUpRecipesAreRejected() {
         func grounded(_ ingredients: [String], _ source: String) -> Bool {
-            FacebookImporter.isGrounded(.init(ingredients: ingredients, steps: ["Cook."], servings: nil, summary: ""), in: source)
+            SocialPostImporter.isGrounded(.init(ingredients: ingredients, steps: ["Cook."], servings: nil, summary: ""), in: source)
         }
         XCTAssertFalse(grounded(["1 cheese", "1 cup milk"], "You won't believe what comes out"))
         XCTAssertTrue(grounded(["1 can refried beans", "2 egg"], "Pour a can of refried beans and two eggs"))
     }
 
+    func testAmountsTheSourceNeverGivesAreDropped() {
+        func ingredients(_ list: [String], _ source: String) -> [String]? {
+            SocialPostImporter.grounded(.init(ingredients: list, steps: ["Cook."], servings: nil, summary: ""), in: source)?.ingredients
+        }
+        XCTAssertEqual(
+            ingredients(["1 1/2 cups butter", "1 tsp salt", "6 eggs"], "a couple of slices of butter, just a teaspoon salt, crack the eggs"),
+            ["butter", "1 tsp salt", "eggs"]
+        )
+        XCTAssertEqual(
+            ingredients(["1 1/2 cups flour", "200 g sugar", "2 eggs"], "one and a half cups of flour, 200g sugar and two eggs"),
+            ["1 1/2 cups flour", "200 g sugar", "2 eggs"]
+        )
+        XCTAssertNil(ingredients(["1 cheesecake", "1 1/2 cups flour"], "thanks for watching, subscribe for more"))
+    }
+
     func testUnitRepeatedInTheQuantity() {
+        XCTAssertEqual(TranscriptRecipeExtractor.ingredientText(quantity: "pepper", unit: "pinches", item: "pepper"), "pepper")
         func text(_ quantity: String, _ unit: String, _ item: String) -> String {
             TranscriptRecipeExtractor.ingredientText(quantity: quantity, unit: unit, item: item)
         }
@@ -107,10 +123,10 @@ final class FacebookTests: XCTestCase {
     }
 
     func testTeaserUsesTheRecipeFromCaptions() {
-        let post = FacebookPost(url: "https://www.facebook.com/reel/1234567890/", author: "Cook Along", text: "You won't believe it\n#soup", videoTitle: "Bean Soup")
-        XCTAssertFalse(FacebookImporter.build(from: post, extracted: nil).1)
+        let post = SocialPost(site: "Facebook", url: "https://www.facebook.com/reel/1234567890/", author: "Cook Along", text: "You won't believe it\n#soup", videoTitle: "Bean Soup")
+        XCTAssertFalse(SocialPostImporter.build(from: post, extracted: nil).1)
         let extracted = TranscriptRecipeExtractor.Extracted(ingredients: ["1 can beans", "2 cups broth"], steps: ["Whisk and simmer."], servings: nil, summary: "Creamy soup.")
-        let (recipe, complete) = FacebookImporter.build(from: post, extracted: extracted)
+        let (recipe, complete) = SocialPostImporter.build(from: post, extracted: extracted)
         XCTAssertTrue(complete)
         XCTAssertEqual(recipe.title, "Bean Soup")
         XCTAssertEqual(recipe.summary, "Creamy soup.")
