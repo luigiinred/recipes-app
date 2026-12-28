@@ -155,7 +155,7 @@ struct GroceriesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name).appFont(.body, weight: .medium).strikethrough(checked)
                     if !item.quantity.isEmpty {
-                        Text(item.quantity).appFont(.caption, weight: .bold).foregroundStyle(Theme.accent).strikethrough(checked)
+                        Text(item.quantity).appFont(.subheadline).foregroundStyle(.secondary).strikethrough(checked)
                     }
                 }
                 .foregroundStyle(checked ? .secondary : .primary)
@@ -196,7 +196,7 @@ struct AddToGroceriesSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(parts.name).appFont(.body, weight: .medium)
                             if !parts.quantity.isEmpty {
-                                Text(parts.quantity).appFont(.caption, weight: .bold).foregroundStyle(Theme.accent)
+                                Text(parts.quantity).appFont(.subheadline).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
