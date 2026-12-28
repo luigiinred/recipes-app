@@ -322,8 +322,7 @@ struct GridSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
-                if takesCategories { Text(title).appFont(.title3, weight: .semibold).categoryRootDrop() }
-                else { Text(title).appFont(.title3, weight: .semibold) }
+                if takesCategories { SectionHeader(title: title).categoryRootDrop() } else { SectionHeader(title: title) }
             }
             LazyVGrid(columns: columns, spacing: spacing) { content }
                 .onGeometryChange(for: GridSpace.self) { GridSpace(width: $0.size.width, fold: $0.verticalFold) } action: { space = $0 }

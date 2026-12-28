@@ -244,9 +244,7 @@ struct FeedStreamView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
                 } else {
-                    Text("Following")
-                        .appFont(.title2, weight: .bold)
-                        .accessibilityAddTraits(.isHeader)
+                    SectionHeader(title: "Following")
                         .padding(.horizontal)
                         .padding(.bottom, -20)
                     if layout == .grouped {

@@ -12,11 +12,15 @@ struct SectionHeader: View {
     }
 
     let title: String
+    var subtitle: String?
     var accessory: Accessory?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).appFont(.title3, weight: .semibold).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).appFont(.title3, weight: .semibold).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+                if let subtitle { Text(subtitle).appFont(.subheadline).foregroundStyle(.secondary) }
+            }
             Spacer(minLength: 8)
             if let accessory {
                 Button(action: accessory.action) {
