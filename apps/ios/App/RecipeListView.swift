@@ -396,7 +396,11 @@ private struct RecipeActionsModifier: ViewModifier {
         if opensInPlace, showingNew {
             newRecipeEditor(closeInline: { showingNew = false })
         } else if opensInPlace, let draft {
-            ImportPreviewSheet(draft: draft, closeInline: { self.draft = nil }) { selection = $0.id }.id(draft.id)
+            ImportPreviewSheet(draft: draft, closeInline: { self.draft = nil }) { saved in
+                selection = saved.id
+                offerUpNext(saved)
+            }
+            .id(draft.id)
         } else {
             content
         }
@@ -461,7 +465,10 @@ private struct RecipeActionsModifier: ViewModifier {
             )
         }
         .panel(item: opensInPlace ? .constant(nil) : $draft) { draft in
-            ImportPreviewSheet(draft: draft) { selection = $0.id }
+            ImportPreviewSheet(draft: draft) { saved in
+                selection = saved.id
+                offerUpNext(saved)
+            }
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $showingScanner) {
@@ -512,6 +519,13 @@ private struct RecipeActionsModifier: ViewModifier {
         Button("From a Photo or PDF…", systemImage: "doc.viewfinder") { showingFileImporter = true }
         #endif
         Button("Write Your Own", systemImage: "pencil.line") { showingNew = true }
+    }
+
+    private func offerUpNext(_ recipe: Recipe) {
+        guard !recipe.wantToCook, !recipe.isIdea else { return }
+        ToastCenter.shared.show("Added to My Recipes", offering: "Add to Up Next") {
+            await library.setQueued(library.recipe(id: recipe.id) ?? recipe, true)
+        }
     }
 
     private func scan(_ recognize: @escaping @Sendable () throws -> String) {
