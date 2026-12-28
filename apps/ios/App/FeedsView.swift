@@ -241,7 +241,7 @@ struct AddFeedSheet: View {
                 } footer: {
                     Text("Enter a recipe blog's address, its RSS feed, a YouTube channel, or a subreddit like r/recipes.")
                 }
-                if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+                if let errorMessage { WarningLabel(message: errorMessage) }
                 Section {
                     Button("Preview Feed") { find { preview = FoundFeed(url: $0.url.absoluteString, title: $0.title) } }
                         .disabled(address.isEmpty || isLoading)

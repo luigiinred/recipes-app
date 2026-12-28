@@ -144,7 +144,7 @@ struct AddMealieServerSheet: View {
                     }
                 } footer: {
                     if let failure {
-                        Text(failure).foregroundStyle(.red)
+                        WarningLabel(message: failure)
                     } else {
                         Text("In Mealie, open your profile, choose API Tokens, and create one. Everything copies both ways, and nothing is deleted without a matching deletion on the other side.")
                     }
@@ -278,7 +278,7 @@ struct MealieServerPage: View {
             Text("Server")
         } footer: {
             if case .failed(let message, _) = mealie.status {
-                Text(message).foregroundStyle(.red)
+                WarningLabel(message: message)
             } else if case .synced(_, let problems) = mealie.status, !problems.isEmpty {
                 Text(problems.prefix(3).joined(separator: "\n"))
             } else {
@@ -372,7 +372,7 @@ struct AddDiscoverSheet: View {
                     TextField("Name (optional)", text: $label)
                 } footer: {
                     if let failure {
-                        Text(failure).foregroundStyle(.red)
+                        WarningLabel(message: failure)
                     } else {
                         Text("No account needed: Recipes shows the server's public recipes. Paste a group's page (…/g/name) to browse that group. A name tells apart servers added more than once.")
                     }

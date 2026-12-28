@@ -22,18 +22,17 @@ private struct ImportPreviewChrome: ViewModifier {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let notice, !noticeDismissed {
                     HStack(alignment: .top, spacing: 8) {
-                        Label(notice, systemImage: "exclamationmark.triangle.fill")
+                        WarningLabel(message: notice, tint: .orange)
                             .appFont(.footnote, weight: .medium)
-                            .foregroundStyle(.orange)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button { withAnimation(.snappy) { noticeDismissed = true } } label: {
-                            Image(systemName: "xmark").appFont(.footnote, weight: .semibold).foregroundStyle(.orange)
+                            Image(systemName: "xmark").appFont(.footnote, weight: .semibold).foregroundStyle(.secondary)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Dismiss")
                     }
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .padding(.horizontal, 16).padding(.vertical, 8)
                 }
             }
