@@ -869,9 +869,8 @@ struct RecipeFeedsPage: View {
     @State private var adding = false
     var showsTabToggle = false
 
-
     var body: some View {
-        List {
+        ThemedForm {
             if showsTabToggle {
                 TabVisibilitySection(tab: .feeds)
                 ReadingFeedsSection()
@@ -883,16 +882,14 @@ struct RecipeFeedsPage: View {
                         Label(feed.title, systemImage: feed.symbol)
                     }
                     .swipeActions {
-                        Button("Unsubscribe", role: .destructive) { Task { await library.remove(feed) } }
+                        Button("Unfollow", role: .destructive) { Task { await library.remove(feed) } }
                     }
                 }
                 Button { adding = true } label: { Label("Add a Site, Feed or YouTube Channel…", systemImage: "plus") }
             } header: {
                 Text("Your Feeds")
             } footer: {
-                Text("Everything you follow. Tap one to preview its newest posts, or swipe to unsubscribe. Search YouTube by channel name, or paste any recipe site's address and Recipes finds its feed.")
-                    .appFont(.footnote)
-                    .foregroundStyle(.secondary)
+                Text("Everything you follow. Tap one to preview its newest posts, or swipe to unfollow. Search YouTube by channel name, or paste any recipe site's address and Recipes finds its feed.")
             }
             ForEach(PopularFeed.Kind.allCases, id: \.self) { kind in
                 Section("Discover: \(kind.rawValue)") {
@@ -900,7 +897,8 @@ struct RecipeFeedsPage: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .formStyle(.grouped)
+        .settingsSpacing()
         .themedCanvas()
         .navigationTitle(showsTabToggle ? "Discover" : "Feeds")
         #if os(iOS)
