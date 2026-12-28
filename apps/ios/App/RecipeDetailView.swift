@@ -304,7 +304,7 @@ struct RecipeDetailView: View {
                     } else {
                         TwoPaneLayout {
                             ingredientList(alignsAmounts: false)
-                            steps
+                            if !recipe.steps.isEmpty { steps }
                         }
                     }
                     footer
@@ -434,7 +434,7 @@ struct RecipeDetailView: View {
                             ))
                         }
                     VStack(alignment: .leading, spacing: 28) {
-                        steps
+                        if !recipe.steps.isEmpty { steps }
                         footer
                     }
                     .frame(maxWidth: 720, alignment: .leading)
@@ -528,7 +528,7 @@ struct RecipeDetailView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     if recipe.video != nil { video }
                     header()
-                    steps
+                    if !recipe.steps.isEmpty { steps }
                     footer
                 }
                 .padding(24)
@@ -783,7 +783,7 @@ struct RecipeDetailView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
     }
 
     private func ingredientList(alignsAmounts: Bool) -> some View {
@@ -806,8 +806,8 @@ struct RecipeDetailView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(12)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-                        .contentShape(RoundedRectangle(cornerRadius: 14))
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
+                        .contentShape(RoundedRectangle(cornerRadius: Radius.medium))
                         .textSelection(.disabled)
                         .conversionMenu(for: text)
                     }
@@ -817,13 +817,13 @@ struct RecipeDetailView: View {
     }
 
     private var steps: some View {
-        section("Directions") {
+        section("Steps") {
             VStack(alignment: .leading, spacing: 22) {
                 ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, text in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("STEP \(index + 1)")
-                                .appFont(.footnote, weight: .bold)
+                            Text("Step \(index + 1)")
+                                .eyebrow()
                                 .foregroundStyle(Theme.accent)
                             Spacer(minLength: 0)
                             if recipe.video != nil, let seconds = recipe.timestamp(forStep: index) {
@@ -871,7 +871,7 @@ struct RecipeDetailView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(title.uppercased()).appFont(.caption, weight: .semibold).foregroundStyle(.secondary).tracking(1)
+                Text(title).eyebrow().foregroundStyle(.secondary)
                 Spacer()
                 trailing()
             }
@@ -887,7 +887,7 @@ struct AddToCalendarSheet: View {
     private let add: @MainActor (RecipeLibrary, Date, Meal) async -> Void
 
     init(recipe: Recipe) {
-        title = "Add to Planner"
+        title = "Add to Plan"
         add = { await $0.plan(recipe, on: $1, meal: $2) }
     }
 

@@ -40,9 +40,9 @@ struct PaperButtonStyle: ButtonStyle {
             .foregroundStyle(prominent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Theme.accent))
             .background {
                 if prominent {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.accent)
+                    RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(Theme.accent)
                 } else {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.5)
                 }
             }
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)

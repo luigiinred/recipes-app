@@ -91,7 +91,7 @@ struct RecipeEditorView: View {
             container {
                 if let notice {
                     Section {
-                        Label(notice, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        WarningLabel(message: notice, tint: .orange)
                     }
                 }
                 photoSection
@@ -110,8 +110,8 @@ struct RecipeEditorView: View {
                 }
                 Section {
                     LabeledContent("Servings") { PlainField("", text: $servings).multilineTextAlignment(.trailing) }
-                    LabeledContent("Prep minutes") { PlainField("", text: $prep).multilineTextAlignment(.trailing) }
-                    LabeledContent("Cook minutes") { PlainField("", text: $cook).multilineTextAlignment(.trailing) }
+                    LabeledContent("Prep Minutes") { PlainField("", text: $prep).multilineTextAlignment(.trailing) }
+                    LabeledContent("Cook Minutes") { PlainField("", text: $cook).multilineTextAlignment(.trailing) }
                 }
                 Section {
                     ForEach($ingredients) { $line in
@@ -391,13 +391,13 @@ struct RecipeEditorView: View {
             HStack(spacing: 14) {
                 photoPreview
                     .frame(width: 96, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.small))
                 VStack(alignment: .leading, spacing: 8) {
                     PhotosPicker(selection: $pickedItem, matching: .images) {
                         Label(hasPhoto ? "Change Photo" : "Add Photo", systemImage: "photo")
                     }
                     if hasPhoto {
-                        Button("Remove Photo", role: .destructive) { imageChange = .remove }
+                        Button("Remove Photo", systemImage: "trash", role: .destructive) { imageChange = .remove }
                             .buttonStyle(.borderless)
                     }
                 }

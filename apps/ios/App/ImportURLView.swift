@@ -38,7 +38,7 @@ struct ImportURLView: View {
                     Text("Paste a recipe page, a YouTube video, or a public Facebook post or reel. Pages need recipe data (most have it). Videos need the recipe in the description or captions.")
                 }
                 if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
+                    WarningLabel(message: errorMessage)
                 }
                 if offersAppleIntelligence { appleIntelligenceRow }
                 }

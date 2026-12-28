@@ -46,7 +46,7 @@ struct PlanCreatorSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Picker("Plan as", selection: $meal) {
+                    Picker("Plan As", selection: $meal) {
                         ForEach(Meal.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
                     }
                 } footer: {

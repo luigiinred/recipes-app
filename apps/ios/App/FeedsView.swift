@@ -237,11 +237,11 @@ struct AddFeedSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         #endif
-                        .onSubmit(subscribe)
+                        .onSubmit(follow)
                 } footer: {
                     Text("Enter a recipe blog's address, its RSS feed, a YouTube channel, or a subreddit like r/recipes.")
                 }
-                if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+                if let errorMessage { WarningLabel(message: errorMessage) }
                 Section {
                     Button("Preview Feed") { find { preview = FoundFeed(url: $0.url.absoluteString, title: $0.title) } }
                         .disabled(address.isEmpty || isLoading)
@@ -262,7 +262,7 @@ struct AddFeedSheet: View {
                     if source == .youtube {
                         ConfirmButton(title: "Done") { dismiss() }
                     } else if isLoading { ProgressView().controlSize(.small) } else {
-                        ConfirmButton(title: "Subscribe", isDisabled: address.isEmpty, action: subscribe)
+                        ConfirmButton(title: "Follow", isDisabled: address.isEmpty, action: follow)
                     }
                 }
             }
@@ -272,7 +272,7 @@ struct AddFeedSheet: View {
         #endif
     }
 
-    private func subscribe() {
+    private func follow() {
         find { found in
             await library.add(Feed(url: found.url.absoluteString, title: found.title))
             dismiss()

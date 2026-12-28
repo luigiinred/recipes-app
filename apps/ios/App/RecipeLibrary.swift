@@ -38,6 +38,8 @@ final class RecipeLibrary: ObservableObject {
     @Published private(set) var stepImageStamps: [UUID: Date] = [:]
     @Published private(set) var isICloud = false
     @Published private(set) var isLoaded = false
+    /// Nothing was saved on this device, so there is only a wait to show until the library folder is read.
+    @Published private(set) var isFirstRead = false
     @Published private(set) var loadProgress: LoadProgress?
     @Published private(set) var remindersStatus = RemindersStatus.unavailable
     @Published private(set) var errorMessage: String?
@@ -193,10 +195,7 @@ final class RecipeLibrary: ObservableObject {
 
     func run() async {
         isOpening = true
-        // The on-device copy goes up first; reading the library folder, and iCloud, only ever update it.
-        if let cache, let snapshot = await Task.detached(operation: { cache.loadSnapshot() }).value {
-            showCopy(snapshot)
-        }
+        await showSavedCopy()
         if let remembered = RecipeLocation.rememberedForApp() {
             open(remembered)
             await reload()
@@ -216,6 +215,15 @@ final class RecipeLibrary: ObservableObject {
             await syncReminders()
             await publishWidgets()
             try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
+    /// The on-device copy goes up first; reading the library folder, and iCloud, only ever update it.
+    func showSavedCopy() async {
+        if let cache, let snapshot = await Task.detached(operation: { cache.loadSnapshot() }).value {
+            showCopy(snapshot)
+        } else {
+            isFirstRead = true
         }
     }
 

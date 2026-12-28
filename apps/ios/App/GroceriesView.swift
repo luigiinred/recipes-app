@@ -52,7 +52,7 @@ struct GroceriesView: View {
                     }
                 } else {
                     ForEach(groups) { group in
-                        Section(group.title) { ForEach(group.items) { row($0) } }
+                        section(group.title) { ForEach(group.items) { row($0) } }
                     }
                     Section { addField }
                 }
@@ -99,7 +99,7 @@ struct GroceriesView: View {
     @ViewBuilder
     private func section(_ title: String?, @ViewBuilder content: () -> some View) -> some View {
         if let title {
-            Section(title) { content() }
+            Section { content() } header: { SectionHeader(title: title) }
         } else {
             Section { content() }
         }
@@ -155,7 +155,7 @@ struct GroceriesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name).appFont(.body, weight: .medium).strikethrough(checked)
                     if !item.quantity.isEmpty {
-                        Text(item.quantity).appFont(.caption, weight: .bold).foregroundStyle(Theme.accent).strikethrough(checked)
+                        Text(item.quantity).appFont(.subheadline).foregroundStyle(.secondary).strikethrough(checked)
                     }
                 }
                 .foregroundStyle(checked ? .secondary : .primary)
@@ -196,7 +196,7 @@ struct AddToGroceriesSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(parts.name).appFont(.body, weight: .medium)
                             if !parts.quantity.isEmpty {
-                                Text(parts.quantity).appFont(.caption, weight: .bold).foregroundStyle(Theme.accent)
+                                Text(parts.quantity).appFont(.subheadline).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()
@@ -205,7 +205,7 @@ struct AddToGroceriesSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            .panelTitle("Groceries")
+            .panelTitle("Add to Groceries")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

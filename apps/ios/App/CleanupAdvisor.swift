@@ -157,7 +157,7 @@ struct CleanupSuggestionCard: View {
         .padding(.leading, 16)
         .padding(.trailing, 14)
         .padding(.vertical, 12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
         .frame(maxWidth: 560)
@@ -300,7 +300,7 @@ private struct ChangeRow: View {
 
     private func side(_ label: String, _ lines: [String], removed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased()).appFont(.caption2, weight: .bold).foregroundStyle(removed ? Color.red.opacity(0.8) : accent)
+            Text(label).eyebrow().foregroundStyle(removed ? Color.red.opacity(0.8) : accent)
             if lines.isEmpty {
                 Text("Nothing").italic().foregroundStyle(.secondary)
             }
@@ -315,7 +315,7 @@ private struct ChangeRow: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background((removed ? Color.red.opacity(0.06) : accent.opacity(0.08)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background((removed ? Color.red.opacity(0.06) : accent.opacity(0.08)), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
     }
 }
 
@@ -468,7 +468,7 @@ struct AIImprovementsPage: View {
                     LabeledContent("Checking now") { Text("\(progress.done) of \(progress.total)").monospacedDigit() }
                 }
             } header: {
-                Text("Your recipes")
+                Text("Your Recipes")
             } footer: {
                 if !AppleIntelligence.status.isAvailable {
                     Text("Without Apple Intelligence, ingredients, labels and numbered steps are still tidied. Grouping ingredients and splitting long steps need it. " + AppleIntelligence.status.explanation)
