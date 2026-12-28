@@ -1,3 +1,4 @@
+#if os(iOS)
 import Testing
 import UIKit
 @testable import Recipes
@@ -13,3 +14,4 @@ struct AppIconTests {
         #expect(alternates[name] != nil)
     }
 }
+#endif
