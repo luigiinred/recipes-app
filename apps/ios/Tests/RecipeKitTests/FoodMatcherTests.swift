@@ -52,6 +52,8 @@ struct FoodMatcherTests {
         ("Stuffed Bell Peppers", .pepper),
         ("Jalapeño Poppers", .chili),
         ("PEAS", .peas),
+        ("Strawberry Ice Cream", .cake),
+        ("Yorkshire Pudding", .bread),
     ])
     func titles(_ title: String, _ expected: Food) {
         #expect(food(title) == expected)
