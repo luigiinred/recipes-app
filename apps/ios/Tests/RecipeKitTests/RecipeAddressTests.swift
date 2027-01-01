@@ -45,4 +45,28 @@ final class RecipeAddressTests: XCTestCase {
     func testBareAddressDropsSignInAndQuery() {
         XCTAssertEqual(RecipeAddress.bare(URL(string: "https://sam:secret@mealie.example.com/g/home?token=abc#x")!).absoluteString, "https://mealie.example.com/g/home")
     }
+
+    func testOnlyWebAddressesAreFetched() async {
+        for address in ["file:///etc/hosts", "data:text/html,hi", "ftp://example.com/soup", "javascript:alert(1)", "https:///soup"] {
+            let url = URL(string: address)!
+            XCTAssertFalse(url.isWeb, address)
+            do {
+                _ = try await RecipeImporter.importResult(from: url)
+                XCTFail("Read \(address)")
+            } catch { XCTAssertEqual((error as? URLError)?.code, .unsupportedURL, address) }
+        }
+        XCTAssertTrue(URL(string: "HTTP://example.com/soup")!.isWeb)
+    }
+
+    func testAFeedOnlyLeadsToTheWeb() throws {
+        let feed = """
+        <rss version="2.0"><channel><title>Soups</title>
+        <item><title>Local</title><link>file:///etc/hosts</link></item>
+        <item><title>Soup</title><link>https://example.com/soup</link><enclosure url="file:///etc/hosts" type="image/jpeg"/></item>
+        </channel></rss>
+        """
+        let entries = try FeedParser.parse(Data(feed.utf8), baseURL: URL(string: "https://example.com/feed")!).entries
+        XCTAssertEqual(entries.map(\.title), ["Soup"])
+        XCTAssertNil(entries.first?.imageURL)
+    }
 }

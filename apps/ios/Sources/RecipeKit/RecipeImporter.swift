@@ -62,6 +62,7 @@ public enum RecipeImporter {
     }
 
     static func fetchHTML(from url: URL) async throws -> String {
+        guard url.isWeb else { throw URLError(.unsupportedURL) }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue(
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",

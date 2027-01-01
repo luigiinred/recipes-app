@@ -20,7 +20,7 @@ enum RecipeLink {
     static func feedEntry(from url: URL) -> FeedEntry? {
         guard url.scheme == "recipes", url.host == "feed-post",
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-              let link = items.first(where: { $0.name == "link" })?.value.flatMap(URL.init(string:)) else { return nil }
+              let link = items.first(where: { $0.name == "link" })?.value.flatMap(URL.init(string:)), link.isWeb else { return nil }
         return FeedEntry(title: items.first { $0.name == "title" }?.value ?? "", link: link)
     }
 

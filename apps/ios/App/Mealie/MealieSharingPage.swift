@@ -262,11 +262,7 @@ struct JoinMealieSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CancelButton() }
                 ToolbarItem(placement: .confirmationAction) {
-                    if isJoining {
-                        ProgressView()
-                    } else {
-                        ConfirmButton(title: "Join", isDisabled: !isComplete) { Task { await join() } }
-                    }
+                    ConfirmButton(title: "Join", isDisabled: isJoining || !isComplete) { Task { await join() } }
                 }
             }
         }

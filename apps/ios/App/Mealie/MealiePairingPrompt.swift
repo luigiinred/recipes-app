@@ -14,6 +14,12 @@ private struct MealiePairingPrompt: ViewModifier {
             } message: { link in
                 Text(message(for: link))
             }
+            .alert("Open This Page?", isPresented: Binding { router.unknownPost != nil } set: { if !$0 { router.unknownPost = nil } }, presenting: router.unknownPost) { entry in
+                Button("Open") { router.feedPost = entry }
+                Button("Cancel", role: .cancel) {}
+            } message: { entry in
+                Text("A link wants to read a recipe from \(FoundCredit.host(of: entry.link)).")
+            }
             .panel(item: link(.invite)) { link in JoinMealieSheet(link: link) }
             .panel(item: link(.discover)) { link in FriendsLinkSheet(link: link) }
             .alert("Couldn't Connect to Mealie", isPresented: isFailed) {
@@ -57,5 +63,6 @@ private struct MealiePairingPrompt: ViewModifier {
 extension View {
     /// Asks before pairing with the server a `recipes://mealie` link points to or following the cookbook in a
     /// `recipes://discover` one, and signs up a new user from a `recipes://mealie-invite` one.
+    /// A page on a site that isn't followed is asked about too.
     func mealiePairingPrompt() -> some View { modifier(MealiePairingPrompt()) }
 }

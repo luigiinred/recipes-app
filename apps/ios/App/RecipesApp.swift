@@ -93,7 +93,10 @@ struct RecipesApp: App {
         else if let id = RecipeLink.cookRecipeID(from: url) { router.cookRecipeID = id }
         else if let id = RecipeLink.recipeID(from: url) { router.recipeID = id }
         else if let destination = RecipeLink.destination(from: url) { router.destination = destination }
-        else if let entry = RecipeLink.feedEntry(from: url) { router.feedPost = entry }
+        else if let entry = RecipeLink.feedEntry(from: url) {
+            let known = (WidgetStore.shared?.loadFeeds().posts.map(\.link) ?? []) + feeds.states.values.flatMap { $0.entries ?? [] }.map(\.link)
+            if known.contains(entry.link) { router.feedPost = entry } else { router.unknownPost = entry }
+        }
     }
 
     private func rescheduleReminders() {

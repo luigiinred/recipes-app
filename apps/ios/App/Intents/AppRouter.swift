@@ -12,6 +12,8 @@ final class AppRouter: ObservableObject {
     @Published var mealieLink: MealieLink?
     @Published var destination: AppDestination?
     @Published var feedPost: FeedEntry?
+    /// A page some link wants to open, from a site that isn't followed. Nothing is fetched until the person agrees.
+    @Published var unknownPost: FeedEntry?
     /// A cookbook for Discover to open with.
     @Published var cookbook: UUID?
     /// Set by the tab bar's add button; the tab it names starts adding and clears it.

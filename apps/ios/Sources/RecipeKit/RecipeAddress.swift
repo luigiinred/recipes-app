@@ -1,5 +1,10 @@
 import Foundation
 
+public extension URL {
+    /// Feeds, pages and links from elsewhere can name any address; only these are fetched or opened.
+    var isWeb: Bool { ["http", "https"].contains(scheme?.lowercased()) && host()?.isEmpty == false }
+}
+
 /// Tells whether two web addresses lead to the same recipe.
 public enum RecipeAddress {
     private static let tracking: Set<String> = ["fbclid", "gclid", "igshid", "igsh", "mc_cid", "mc_eid", "msclkid", "si", "feature"]

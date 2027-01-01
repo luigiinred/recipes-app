@@ -27,7 +27,7 @@ struct FriendsLinkSheet: View {
                             .foregroundStyle(.secondary)
                         if let failure { WarningLabel(message: failure) }
                         VStack(spacing: 4) {
-                            Button { Task { await follow() } } label: { Text(isFollowing ? "Following" : "Follow").frame(maxWidth: .infinity, minHeight: 34) }
+                            Button { Task { await follow() } } label: { Text(isFollowing ? "Connecting" : "Follow").frame(maxWidth: .infinity, minHeight: 34) }
                                 .buttonStyle(.borderedProminent)
                                 .buttonBorderShape(.capsule)
                                 .disabled(isFollowing)
