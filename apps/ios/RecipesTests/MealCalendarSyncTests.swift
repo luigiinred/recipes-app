@@ -22,4 +22,13 @@ struct MealCalendarSyncTests {
     func badDay() {
         #expect(MealCalendarSync.times(for: MealPlanEntry(title: "Oats", day: "someday", meal: .lunch)) == nil)
     }
+
+    @Test("a changed mealtime moves that meal's events")
+    func changedTime() throws {
+        var mealtimes = Mealtimes()
+        mealtimes[.dinner] = 19 * 60 + 30
+        let times = try #require(MealCalendarSync.times(for: MealPlanEntry(title: "Chili", day: "2026-11-16", meal: .dinner), mealtimes: mealtimes))
+        #expect(Calendar.current.dateComponents([.hour, .minute], from: times.start) == DateComponents(hour: 19, minute: 30))
+        #expect(times.end == times.start.addingTimeInterval(3600))
+    }
 }

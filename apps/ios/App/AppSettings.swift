@@ -91,6 +91,7 @@ enum AppSettings {
     enum Key {
         static let defaultMeal = "defaultMeal"
         static let hiddenMeals = "hiddenMeals"
+        static let mealtimes = "mealtimes"
         static let weekStart = "weekStart"
         static let keepAwake = "keepAwakeWhileCooking"
         static let homeSort = "recipeHomeSort"
@@ -184,6 +185,8 @@ enum AppSettings {
         let text = raw ?? UserDefaults.standard.string(forKey: Key.hiddenMeals) ?? ""
         return Set(text.split(separator: ",").compactMap { Meal(rawValue: String($0)) })
     }
+
+    static var mealtimes: Mealtimes { Mealtimes(rawValue: UserDefaults.standard.string(forKey: Key.mealtimes) ?? "") }
 
     static func encode(_ meals: Set<Meal>) -> String {
         meals.map(\.rawValue).sorted().joined(separator: ",")
