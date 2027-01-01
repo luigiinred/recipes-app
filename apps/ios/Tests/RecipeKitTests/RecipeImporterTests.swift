@@ -24,6 +24,23 @@ final class RecipeImporterTests: XCTestCase {
         XCTAssertEqual(recipe.sourceURL, "https://example.com/p")
     }
 
+    func testFindsARecipeInIrregularStructuredData() throws {
+        let pesto = #"{"@type":"Recipe","name":"Basil Pesto","recipeIngredient":["2 cups basil"]}"#
+        let pages = [
+            "lists in a list": #"<script type="application/ld+json">{"@graph":[[{"@type":"WebPage"}],[[\#(pesto)]]]}</script>"#,
+            "an empty recipe first": #"<script type="application/ld+json">{"@graph":[{"@type":"Recipe","name":"Pesto Pasta"},{"@type":"Recipe"},\#(pesto)]}</script>"#,
+            "a recipe as the page's subject": #"<script type="application/ld+json">{"@type":"WebPage","mainEntity":\#(pesto)}</script>"#,
+            "a full type address": #"<script type="application/ld+json">{"@type":"https://schema.org/Recipe","name":"Basil Pesto","recipeIngredient":["2 cups basil"]}</script>"#,
+            "no quotes around the script's type": "<script type=application/ld+json class=schema>\(pesto)</script>",
+            "a raw line break in a string": "<script type=\"application/ld+json\">{\"@type\":\"Recipe\",\"name\":\"Basil Pesto\",\"description\":\"Green\nand bright\",\"recipeIngredient\":[\"2 cups basil\"]}</script>",
+        ]
+        for (name, html) in pages {
+            let recipe = try? RecipeImporter.recipe(fromHTML: html, sourceURL: nil)
+            XCTAssertEqual(recipe?.title, "Basil Pesto", name)
+            XCTAssertEqual(recipe?.ingredients, ["2 cups basil"], name)
+        }
+    }
+
     func testThrowsWithoutRecipe() {
         XCTAssertThrowsError(try RecipeImporter.recipe(fromHTML: "<html></html>", sourceURL: nil))
     }
