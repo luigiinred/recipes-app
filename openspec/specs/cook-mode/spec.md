@@ -44,7 +44,7 @@ The system SHALL show one step per page with a "Step N of M" caption in accent-c
 - **THEN** step 1 is shown
 
 ### Requirement: Cookbook pages on iPhone and iPad
-On iPhone and iPad, the system SHALL draw each step as a cookbook page, in the theme's page color or warm paper by default and shaded along the spine, with the step number at the bottom, and SHALL turn between steps with a page curl when the user swipes.
+On iPhone and iPad, the system SHALL draw each step as a cookbook page, in warm paper shaded along the spine, with the step number at the bottom, and SHALL turn between steps with a page curl when the user swipes.
 
 #### Scenario: Swipe to the next step
 - **GIVEN** cook mode on step 1 of 4 on iPhone

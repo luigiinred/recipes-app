@@ -115,7 +115,7 @@ SHOPPING THAT KEEPS UP
 Add a recipe's ingredients to your grocery list in one tap. The list syncs both ways with the Reminders app.
 
 A HOME THAT'S YOURS
-Home shows today's meals, what's up next, your favorites, your tags and your newest recipes. Reorder the sections, hide the ones you don't use, and pick a cookbook color theme.
+Home shows today's meals, what's up next, your favorites, your tags and your newest recipes. Reorder the sections and hide the ones you don't use.
 
 FOLLOW YOUR FAVORITE COOKS
 Follow recipe blogs and YouTube channels and see their newest posts on Home, saved for reading offline. Swipe through them one at a time and save the ones you want to cook.

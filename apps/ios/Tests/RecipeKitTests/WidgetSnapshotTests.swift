@@ -89,4 +89,11 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(store.hasImage(for: keep))
         XCTAssertFalse(store.hasImage(for: drop))
     }
+
+    func testSnapshotsSavedWithAnAccentStillOpen() throws {
+        let widgets = Data(#"{"meals":[],"upNext":[],"toBuy":[],"checkedCount":2,"pool":[],"accentHex":"3E8E5A"}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: widgets), WidgetSnapshot(checkedCount: 2))
+        let feeds = Data(#"{"feeds":[],"posts":[],"viewed":["a"],"accentHex":"3E8E5A"}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(FeedWidgetSnapshot.self, from: feeds), FeedWidgetSnapshot(viewed: ["a"]))
+    }
 }

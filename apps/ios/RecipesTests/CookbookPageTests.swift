@@ -21,7 +21,7 @@ struct CookbookPageTests {
         #expect(spine.numberSize(for: 100) < spine.numberSize(for: 99))
     }
 
-    @Test(arguments: AccentPreset.all.map(\.hex), ["FFFFFF", "F4ECD8", "27221B", "000000"])
+    @Test(arguments: [Theme.defaultAccentHex, "D9A011", "3E8E5A", "3B6FD6", "5C6670"], ["FFFFFF", "F4ECD8", "27221B", "000000"])
     func everyAccentReadsOnThePage(accent: String, page: String) throws {
         let page = try #require(Color(hex: page)), ink = try #require(Color(hex: accent)).readable(on: page)
         let (a, b) = (ink.resolve(in: EnvironmentValues()).luminance, page.resolve(in: EnvironmentValues()).luminance)
@@ -29,7 +29,7 @@ struct CookbookPageTests {
     }
 
     @Test func aReadableAccentIsLeftAlone() throws {
-        let accent = try #require(Color(hex: AccentPreset.rust))
+        let accent = try #require(Color(hex: "BA3801"))
         #expect(accent.readable(on: .white) == accent)
     }
 }

@@ -33,16 +33,15 @@ def catalog() -> dict:
     folder = HERE / "components"
     path = folder / "catalog.json"
     if not path.exists():
-        return {"themes": [], "components": []}
+        return {"components": []}
     catalog = json.loads(path.read_text())
     for entry in catalog["components"]:
         entry["images"] = {}
-        for theme in catalog["themes"]:
-            for mode in ("light", "dark"):
-                name = f"{entry['id']}.{theme['id']}-{mode}.png"
-                if (folder / name).exists():
-                    entry["images"][f"{theme['id']}-{mode}"] = f"components/{name}"
-        first = folder / f"{entry['id']}.{catalog['themes'][0]['id']}-light.png"
+        for mode in ("light", "dark"):
+            name = f"{entry['id']}.{mode}.png"
+            if (folder / name).exists():
+                entry["images"][mode] = f"components/{name}"
+        first = folder / f"{entry['id']}.light.png"
         if first.exists():
             width, height = png_size(first)
             entry["size"] = [round(width / SCALE), round(height / SCALE)]

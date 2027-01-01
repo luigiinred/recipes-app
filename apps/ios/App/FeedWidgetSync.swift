@@ -11,12 +11,11 @@ enum FeedWidgetSync {
         guard let store = WidgetStore.shared else { return }
         let showViewed = UserDefaults.standard.bool(forKey: AppSettings.Key.feedShowViewed)
         let hidden = showViewed ? [] : (viewed ?? ViewedPostsStore.standard.load()).ids
-        var snapshot = FeedWidgetSnapshot.make(feeds: feeds, entries: entries, viewed: hidden, updatedAt: Date())
-        snapshot.accentHex = ColorTheme.currentAccentHex()
+        let snapshot = FeedWidgetSnapshot.make(feeds: feeds, entries: entries, viewed: hidden, updatedAt: Date())
         let cache = FeedCache.standard
         let saved = await Task.detached { () -> Bool in
             let current = store.loadFeeds()
-            guard current.feeds != snapshot.feeds || current.posts != snapshot.posts || current.viewed != snapshot.viewed || current.accentHex != snapshot.accentHex else { return false }
+            guard current.feeds != snapshot.feeds || current.posts != snapshot.posts || current.viewed != snapshot.viewed else { return false }
             return (try? await store.saveFeeds(snapshot) { cache.photo(for: $0) }) != nil
         }.value
         if saved { WidgetCenter.shared.reloadTimelines(ofKind: kind) }

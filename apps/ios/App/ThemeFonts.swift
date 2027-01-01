@@ -14,19 +14,19 @@ enum ThemeTint {
     }
 }
 
-/// Navigation titles and tab labels are drawn by UIKit, which ignores SwiftUI's font design, so they get the chosen design here.
+/// Navigation titles and tab labels are drawn by UIKit, which ignores SwiftUI's font design, so they get the app's serif here.
 @MainActor
 enum ThemeFonts {
-    private static var applied: FontStyle?
+    private static var applied = false
 
-    static func apply(_ style: FontStyle) {
+    static func apply() {
         // Snapshot tests render the same views in one process; they keep UIKit's own fonts so references stay stable.
-        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil, style != applied else { return }
-        applied = style
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil, !applied else { return }
+        applied = true
 
-        let title: [NSAttributedString.Key: Any] = [.font: font(style, .headline, .semibold)]
-        let largeTitle: [NSAttributedString.Key: Any] = [.font: font(style, .largeTitle, .heavy)]
-        let tabLabel: [NSAttributedString.Key: Any] = [.font: font(style, .caption2, .medium)]
+        let title: [NSAttributedString.Key: Any] = [.font: font(.headline, .semibold)]
+        let largeTitle: [NSAttributedString.Key: Any] = [.font: font(.largeTitle, .heavy)]
+        let tabLabel: [NSAttributedString.Key: Any] = [.font: font(.caption2, .medium)]
 
         let bar = UINavigationBar.appearance()
         bar.titleTextAttributes = title
@@ -39,21 +39,10 @@ enum ThemeFonts {
         }
     }
 
-    private static func font(_ style: FontStyle, _ textStyle: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont {
+    private static func font(_ textStyle: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont {
         let size = UIFont.preferredFont(forTextStyle: textStyle).pointSize
         let base = UIFont.systemFont(ofSize: size, weight: weight)
-        if let family = style.family {
-            let descriptor = UIFontDescriptor(fontAttributes: [.family: family, .traits: [UIFontDescriptor.TraitKey.weight: weight]])
-            return UIFont(descriptor: descriptor, size: size)
-        }
-        let design: UIFontDescriptor.SystemDesign
-        switch style {
-        case .serif: design = .serif
-        case .rounded: design = .rounded
-        case .monospaced: design = .monospaced
-        default: return base
-        }
-        guard let descriptor = base.fontDescriptor.withDesign(design) else { return base }
+        guard let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
         return UIFont(descriptor: descriptor, size: size)
     }
 

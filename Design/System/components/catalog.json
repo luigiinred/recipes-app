@@ -144,31 +144,5 @@
       "title" : "Drink grid skeleton",
       "width" : 370
     }
-  ],
-  "themes" : [
-    {
-      "id" : "classic",
-      "title" : "Coconut"
-    },
-    {
-      "id" : "paper",
-      "title" : "Oat"
-    },
-    {
-      "id" : "tomato",
-      "title" : "Tomato"
-    },
-    {
-      "id" : "pear",
-      "title" : "Pear"
-    },
-    {
-      "id" : "blueberry",
-      "title" : "Blueberry"
-    },
-    {
-      "id" : "plum",
-      "title" : "Plum"
-    }
   ]
 }

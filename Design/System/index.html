@@ -70,13 +70,6 @@
   .screens figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px; }
   .screens img { width: 100%; border-radius: 12px; display: block; }
   .screens figcaption { margin-top: 8px; font-weight: 600; }
-  .picker { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 500; }
-  .picker select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
-  .compare { display: grid; grid-template-columns: 160px repeat(var(--themes), minmax(150px, 1fr)); gap: 12px; align-items: center; overflow-x: auto; }
-  .compare .head { font-weight: 600; text-align: center; }
-  .compare .label { font-weight: 600; }
-  .compare .cell { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: grid; place-items: center; }
-  .compare .cell img { max-width: 100%; height: auto; display: block; }
   .empty { color: var(--muted); padding: 24px; border: 1px dashed var(--line); border-radius: 14px; }
   @media (max-width: 640px) {
     header, main, nav .inner { padding-left: 16px; padding-right: 16px; }
@@ -87,9 +80,8 @@
 </head>
 <body>
 <nav><div class="inner">
-  <a href="#proposal">Proposal</a><a href="#themes">Themes</a><a href="#components">Components</a><a href="#spacing">Spacing audit</a><a href="#screens">Screens</a>
+  <a href="#proposal">Proposal</a><a href="#components">Components</a><a href="#spacing">Spacing audit</a><a href="#screens">Screens</a>
   <span class="spacer"></span>
-  <label class="picker">Theme <select id="theme-select" aria-label="Component theme"></select></label>
   <span class="toggle" role="group" aria-label="Component appearance">
     <button data-mode="light" aria-pressed="true">Light</button><button data-mode="dark" aria-pressed="false">Dark</button>
   </span>
@@ -120,12 +112,6 @@
     </div>
   </section>
 
-  <section id="themes">
-    <h2>Themes</h2>
-    <p class="section-note">The same components in every built-in theme, in the mode picked at the top. Custom themes follow the same layout with your own colors.</p>
-    <div class="compare" id="compare"></div>
-  </section>
-
   <section id="components">
     <h2>Components</h2>
     <p class="section-note">Rendered from the SwiftUI code by <code>DesignSystemCatalogTests</code>, at the width each one is used on an iPhone 17. Sizes are in points.</p>
@@ -147,11 +133,7 @@
 </main>
 <script src="data.js"></script>
 <script>
-  const data = window.DESIGN_SYSTEM || { themes: [], components: [], audit: {}, screens: [] };
-  let theme = (data.themes[0] || {}).id || "classic";
-  const select = document.getElementById("theme-select");
-  for (const option of data.themes) select.append(Object.assign(document.createElement("option"), { value: option.id, textContent: option.title }));
-  select.addEventListener("change", () => { theme = select.value; renderComponents(); });
+  const data = window.DESIGN_SYSTEM || { components: [], audit: {}, screens: [] };
   const scale = [
     [4, "Inside a chip or label pair"], [8, "Icon to text, chip gaps"], [12, "Grid and shelf gaps"],
     [16, "Screen margin, card padding"], [24, "Header to content"], [32, "Between Home sections"],
@@ -192,7 +174,7 @@
       groups.append(el("div", { class: "group-title" }, group));
       const grid = el("div", { class: "grid" });
       for (const item of items) {
-        const img = el("img", { src: item.images[`${theme}-${mode}`] || "", alt: `${item.title}, ${theme} ${mode}`, loading: "lazy" });
+        const img = el("img", { src: item.images[mode] || "", alt: `${item.title}, ${mode}`, loading: "lazy" });
         if (item.size) img.style.width = `${Math.min(item.size[0], 340)}px`;
         const meta = el("div", { class: "meta" });
         if (item.size) meta.append(el("span", { class: "tag" }, `${item.size[0]} × ${item.size[1]}`));
@@ -209,27 +191,8 @@
     mode = button.dataset.mode;
     document.querySelectorAll(".toggle button").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
     renderComponents();
-    renderCompare();
   }));
   renderComponents();
-
-  const compareIDs = ["card-hero", "tile-page", "tile-tag", "row-recipe", "chip-filter-on", "chip-tag"];
-  function renderCompare() {
-    const box = document.getElementById("compare");
-    box.style.setProperty("--themes", data.themes.length);
-    box.replaceChildren(el("div"), ...data.themes.map(t => el("div", { class: "head" }, t.title)));
-    for (const id of compareIDs) {
-      const item = data.components.find(c => c.id === id);
-      if (!item) continue;
-      box.append(el("div", { class: "label" }, item.title));
-      for (const t of data.themes) {
-        const cell = el("div", { class: "cell" }, el("img", { src: item.images[`${t.id}-${mode}`] || "", alt: `${item.title}, ${t.title} ${mode}`, loading: "lazy" }));
-        if (mode === "dark") cell.style.background = "#000";
-        box.append(cell);
-      }
-    }
-  }
-  renderCompare();
 
   const auditBox = document.getElementById("audit");
   const tabs = document.getElementById("audit-tabs");

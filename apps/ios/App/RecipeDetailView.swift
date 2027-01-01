@@ -32,7 +32,6 @@ struct RecipeDetailView: View {
     @State private var editing = false
     @State private var shareThumbnail: CGImage?
     @State private var mealieURL: URL?
-    @AppStorage(AppSettings.Key.fontStyle) private var fontStyleRaw = FontStyle.serif.rawValue
     @State private var findingVideoRecipe = false
     @StateObject private var player = VideoPlayerController()
     @State private var findingTimestamps = false
@@ -76,10 +75,7 @@ struct RecipeDetailView: View {
     @AppStorage(AppSettings.Key.suggestCleanups) private var suggestsCleanups = true
     private var ratingStyle: RatingStyle { RatingStyle(rawValue: ratingStyleRaw) ?? .favorites }
     private var scaled: Recipe { recipe.scaled(by: scale) }
-    private var pdfStyle: RecipePDF.Style {
-        let font = FontStyle(rawValue: fontStyleRaw) ?? .serif
-        return RecipePDF.Style(accent: accent, fontFamily: font.family, fontDesign: font.design)
-    }
+    private var pdfStyle: RecipePDF.Style { RecipePDF.Style(accent: accent) }
 
     var body: some View {
         #if os(macOS)
@@ -155,7 +151,7 @@ struct RecipeDetailView: View {
                         }
                         Button("Print…", systemImage: "printer") { RecipePrinter.print(scaled, photo: shareThumbnail, style: pdfStyle) }
                         Menu {
-                            ShareLink(item: RecipePDFDocument(recipe: scaled, photo: shareThumbnail, accent: accent, fontFamily: pdfStyle.fontFamily, fontDesign: pdfStyle.fontDesign),
+                            ShareLink(item: RecipePDFDocument(recipe: scaled, photo: shareThumbnail, accent: accent),
                                       preview: SharePreview(recipe.title)) { Label("As a PDF", systemImage: "doc.richtext") }
                             ShareLink(item: scaled.markdown, preview: SharePreview(recipe.title)) { Label("As Text", systemImage: "text.alignleft") }
                             if let source = recipe.sourceURL.flatMap(URL.init(string:)), source.scheme?.hasPrefix("http") == true {

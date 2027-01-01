@@ -6,7 +6,7 @@ struct OnboardingView: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.dynamicTypeSize) private var typeSize
     enum Step: Int, CaseIterable {
-        case welcome, add, look
+        case welcome, add
     }
 
     @EnvironmentObject private var library: RecipeLibrary
@@ -45,7 +45,7 @@ struct OnboardingView: View {
                 let isWide = space.size.width >= 700 && space.size.width > space.size.height && !typeSize.isAccessibilitySize
                 ScrollView {
                     page(isWide: isWide)
-                        .frame(maxWidth: isWide && step != .look ? 820 : 560)
+                        .frame(maxWidth: isWide ? 820 : 560)
                         .padding(.horizontal, 24)
                         .padding(.top, 8)
                         .padding(.bottom, 16)
@@ -83,8 +83,8 @@ struct OnboardingView: View {
             .buttonStyle(.plain)
             .appFont(.body, weight: .semibold)
             .foregroundStyle(Theme.accent)
-            .opacity(step == .look ? 0 : 1)
-            .disabled(step == .look)
+            .opacity(step == .add ? 0 : 1)
+            .disabled(step == .add)
             .accessibilityHint("Finishes setup and opens the Kitchen.")
     }
 
@@ -93,7 +93,6 @@ struct OnboardingView: View {
         switch step {
         case .welcome: welcome(isWide: isWide)
         case .add: add(isWide: isWide)
-        case .look: OnboardingLookPage()
         }
     }
 
@@ -317,8 +316,7 @@ struct OnboardingView: View {
     private var primaryTitle: String {
         switch step {
         case .welcome: "Get Started"
-        case .add: library.recipes.isEmpty ? "Not Now" : "Continue"
-        case .look: "Start Cooking"
+        case .add: library.recipes.isEmpty ? "Not Now" : "Start Cooking"
         }
     }
 

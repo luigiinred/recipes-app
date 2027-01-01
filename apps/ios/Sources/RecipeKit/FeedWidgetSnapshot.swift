@@ -31,14 +31,12 @@ public struct FeedWidgetSnapshot: Codable, Equatable, Sendable {
     public var posts: [Post]
     /// Viewed posts still in the feeds, so a refresh in the widget keeps them hidden.
     public var viewed: Set<String>
-    public var accentHex: String?
     public var updatedAt: Date?
 
-    public init(feeds: [Feed] = [], posts: [Post] = [], viewed: Set<String> = [], accentHex: String? = nil, updatedAt: Date? = nil) {
+    public init(feeds: [Feed] = [], posts: [Post] = [], viewed: Set<String> = [], updatedAt: Date? = nil) {
         self.feeds = feeds
         self.posts = posts
         self.viewed = viewed
-        self.accentHex = accentHex
         self.updatedAt = updatedAt
     }
 
@@ -86,9 +84,7 @@ public struct FeedWidgetSnapshot: Codable, Equatable, Sendable {
             for await (url, entries) in group { all[url] = entries ?? saved[url] }
             return all
         }
-        var snapshot = Self.make(feeds: feeds, entries: fetched, viewed: viewed, updatedAt: date)
-        snapshot.accentHex = accentHex
-        return snapshot
+        return Self.make(feeds: feeds, entries: fetched, viewed: viewed, updatedAt: date)
     }
 }
 

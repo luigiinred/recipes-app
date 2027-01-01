@@ -13,16 +13,12 @@ On iPhone and iPad, the system SHALL offer four widgets: Meal Plan and Up Next i
 - **THEN** Meal Plan, Up Next, Groceries and Random Recipe are offered
 
 ### Requirement: Kept in step with the app
-The system SHALL keep the widgets' copy of the library current while the app runs, refreshing the widgets whenever the shown meals, queue, groceries, recipe pool or accent color change, and drawing widget accents in the accent color chosen in Settings. Widgets also refresh at midnight, and Random Recipe every six hours.
+The system SHALL keep the widgets' copy of the library current while the app runs, refreshing the widgets whenever the shown meals, queue, groceries or recipe pool change. Widget accents are the app's tomato. Widgets also refresh at midnight, and Random Recipe every six hours.
 
 #### Scenario: Check off groceries
 - **GIVEN** the Groceries widget is on the Home Screen
 - **WHEN** the user checks off "Milk" in the app
 - **THEN** "Milk" disappears from the widget
-
-#### Scenario: New accent
-- **WHEN** the user changes the accent color in Settings
-- **THEN** the widgets' symbols and highlights use the new color
 
 ### Requirement: No name labels
 Home Screen widgets SHALL NOT show the widget's or feed's name above their content, so the content starts at the top. The Meal Plan widget still labels its days.

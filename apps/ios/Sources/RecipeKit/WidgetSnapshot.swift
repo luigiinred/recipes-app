@@ -55,19 +55,15 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var checkedCount: Int
     /// The recipes the random-recipe widget draws from.
     public var pool: [Dish]
-    /// The accent color chosen in Settings, as a hex string.
-    public var accentHex: String?
 
     public init(
-        meals: [PlannedMeal] = [], upNext: [Dish] = [], toBuy: [Item] = [], checkedCount: Int = 0, pool: [Dish] = [],
-        accentHex: String? = nil
+        meals: [PlannedMeal] = [], upNext: [Dish] = [], toBuy: [Item] = [], checkedCount: Int = 0, pool: [Dish] = []
     ) {
         self.meals = meals
         self.upNext = upNext
         self.toBuy = toBuy
         self.checkedCount = checkedCount
         self.pool = pool
-        self.accentHex = accentHex
     }
 
     public static let empty = WidgetSnapshot()
