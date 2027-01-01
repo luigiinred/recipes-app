@@ -19,6 +19,7 @@ final class MealieSyncController: ObservableObject {
     private let defaults: UserDefaults
     private var pokeRequested = false
     private var isRunning = false
+    private var isPassRunning = false
     private static let interval = 120
     private static let settleSeconds = 5
 
@@ -99,6 +100,39 @@ final class MealieSyncController: ObservableObject {
         status = .disconnected
     }
 
+    /// Disconnects and waits out any pass under way, so erasing the library can't be taken for deletions to send to Mealie.
+    func detach() async {
+        if connection != nil { disconnect() }
+        while isPassRunning { try? await Task.sleep(for: .milliseconds(100)) }
+        MealieSync.forgetHistory()
+    }
+
+    struct ServerDuplicates {
+        fileprivate let plan: MealieCleanup.Plan
+        fileprivate let backup: [Data]
+        var count: Int { plan.duplicates.count }
+    }
+
+    private var cleanup: MealieCleanup? {
+        guard let connection, let url = MealieClient.normalizedServer(connection.server) else { return nil }
+        return MealieCleanup(api: MealieClient(server: url, token: connection.token))
+    }
+
+    /// The empty numbered recipes earlier syncs left in Mealie, or nil without a server.
+    func serverDuplicates() async throws -> ServerDuplicates? {
+        guard let cleanup else { return nil }
+        let (plan, backup) = try await cleanup.plan()
+        return ServerDuplicates(plan: plan, backup: backup)
+    }
+
+    /// Saves every Mealie recipe to a file on this device first.
+    func remove(_ duplicates: ServerDuplicates) async throws -> Int {
+        guard let cleanup, duplicates.count > 0 else { return 0 }
+        let stamp = Date().formatted(.iso8601.timeSeparator(.omitted))
+        let file = URL.applicationSupportDirectory.appending(path: "MealieBackups/\(stamp).json")
+        return try await cleanup.apply(duplicates.plan, backup: duplicates.backup, to: file)
+    }
+
     /// Picks up a pairing made or removed on another device.
     func refresh() {
         guard previewAddress == nil else { return }
@@ -107,6 +141,7 @@ final class MealieSyncController: ObservableObject {
         connection = stored
         if stored == nil {
             status = .disconnected
+            MealieSync.forgetHistory()
         } else {
             if status == .disconnected { status = .idle }
             request()
@@ -146,7 +181,9 @@ final class MealieSyncController: ObservableObject {
             return
         }
         let token = connection.token
-        if status == .syncing { return }
+        if isPassRunning { return }
+        isPassRunning = true
+        defer { isPassRunning = false }
         status = .syncing
         let resolved = await Task.detached { RecipeLocation.resolveForApp() }.value
         let options = MealieSync.Options(
@@ -161,8 +198,11 @@ final class MealieSyncController: ObservableObject {
         )
         do {
             let report = try await sync.sync()
+            guard isConnected else { return }
             lastReport = report
             status = .synced(Date(), problems: report.problems)
+        } catch where !isConnected {
+            return
         } catch let error as MealieError {
             if case .tooManyDeletions = error { status = .failed(error.localizedDescription, canForce: true) } else { status = .failed(error.localizedDescription, canForce: false) }
         } catch {

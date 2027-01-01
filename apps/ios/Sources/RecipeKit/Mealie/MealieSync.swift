@@ -112,6 +112,11 @@ public struct MealieSync: Sendable {
         return url
     }
 
+    /// Makes the next pass start over, matching recipes by what they are instead of treating missing ones as deleted.
+    public static func forgetHistory() {
+        try? FileManager.default.removeItem(at: defaultStateURL(library: RecipeLocation.localRoot, server: URL(fileURLWithPath: "/")).deletingLastPathComponent())
+    }
+
     /// The Mealie slug a recipe was last synced as on this device, if it has been.
     public static func slug(forRecipe id: UUID, stateURL: URL, server: URL) -> String? {
         guard let data = try? Data(contentsOf: stateURL), let state = try? JSONDecoder().decode(State.self, from: data),

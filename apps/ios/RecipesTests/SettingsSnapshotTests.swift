@@ -28,6 +28,11 @@ struct SettingsSnapshotTests {
     #endif
     #endif
 
+    @Test("data")
+    func data() {
+        assertPageSnapshots(of: DataSettingsPage(), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+    }
+
     @Test("features")
     func features() {
         assertPageSnapshots(of: FeaturesSettingsPage(), macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
