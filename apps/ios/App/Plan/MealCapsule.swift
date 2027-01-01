@@ -132,7 +132,7 @@ struct PlanMealRow: View {
             MealCapsule(look: look)
             VStack(alignment: .leading, spacing: 1) {
                 Text(look.title).appFont(.body, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
-                Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)

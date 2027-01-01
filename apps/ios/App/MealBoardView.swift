@@ -462,15 +462,19 @@ struct MealBoardView: View {
     private var weekBoard: some View {
         // Read in the same pass that lays out the columns, so the pieces never fit a width the sidebar or Up Next has since taken.
         GeometryReader { proxy in
-            ScrollView {
+            Group {
                 if typeSize.isAccessibilitySize {
-                    VStack(spacing: 4) { ForEach(days, id: \.self) { agendaPage($0) } }
-                } else {
-                    VStack(alignment: .leading, spacing: 24) {
-                        weekGrid(days, look: .fitting(proxy.size.width, isWide: true))
-                        planDay(isWide: true)
+                    openingOnChosenDay {
+                        ScrollView { VStack(spacing: 4) { ForEach(days, id: \.self) { agendaPage($0) } } }
                     }
-                    .padding(.top, 8)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 32) {
+                            weekGrid(days, look: .fitting(proxy.size.width, isWide: true))
+                            planDay(isWide: true)
+                        }
+                        .padding(.top, 8)
+                    }
                 }
             }
             .contentMargins(.bottom, 20, for: .scrollContent)
@@ -765,7 +769,7 @@ struct MealBoardView: View {
                 // Above the list, not over it, so the day it scrolls to starts below the strip.
                 VStack(spacing: 0) {
                     dayStrip(width: proxy.size.width)
-                    weekList
+                    openingOnChosenDay { weekList }
                 }
             } else {
                 dayPager.environment(\.boardBottomClearance, sheetClearance)
@@ -777,7 +781,7 @@ struct MealBoardView: View {
     /// Beside the week on a phone on its side: the chosen day, then Up Next, in one scroll so neither covers the other.
     private var dayAndUpNext: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 32) {
                 planDay()
                 VStack(spacing: 0) {
                     upNextHeader
@@ -906,13 +910,22 @@ struct MealBoardView: View {
         let key = DayKey.string(from: day, calendar: calendar)
         return pill(id: key, focus: pillFocus(index), top: day.formatted(.dateTime.weekday(typeSize.isAccessibilitySize ? .narrow : .abbreviated)), count: entries(on: day).count,
                     isToday: calendar.isDate(day, inSameDayAs: today)) {
-            Text(day, format: .dateTime.day()).appFont(.headline).monospacedDigit()
+            Text(day, format: .dateTime.day()).appFont(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         } select: {
             centered = key
         }
         .dropDestination(for: BoardCard.self) { cards, _ in drop(cards, on: day) } isTargeted: { target(key, $0) }
         .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide).month().day())), \(entries(on: day).count) meals")
         .accessibilityIdentifier("board.pill.\(key)")
+    }
+
+    /// Starts over when the meals arrive, which would push the day down from where it opened.
+    private func openingOnChosenDay(@ViewBuilder _ content: () -> some View) -> some View {
+        let content = content()
+        return ScrollViewReader { reader in
+            content.task { reader.scrollTo(DayKey.string(from: chosenDay, calendar: calendar), anchor: .top) }
+        }
+        .id(library.isLoaded)
     }
 
     /// The picked week's days one under another, for an overview; the strip's day scrolls into view.
@@ -974,6 +987,9 @@ struct MealBoardView: View {
             }
             .frame(height: 4)
         }
+        // A seventh of the screen holds two digits no larger than this.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
         .foregroundStyle(picked ? AnyShapeStyle(.white) : AnyShapeStyle(accent))
         .frame(maxWidth: .infinity, minHeight: 60)
         .background(picked ? AnyShapeStyle(accent) : AnyShapeStyle(appearance.surface ?? Color.secondary.opacity(0.12)),
@@ -1188,12 +1204,19 @@ struct MealBoardView: View {
     private func dayHeader(_ day: Date) -> some View {
         let isToday = calendar.isDate(day, inSameDayAs: today)
         return HStack(spacing: 6) {
-            Text(day, format: .dateTime.weekday(.wide)).appFont(.headline)
-            Text(day, format: .dateTime.month(.abbreviated).day()).appFont(.subheadline).foregroundStyle(.secondary)
-            if isToday {
-                Text("Today").appFont(.caption2, weight: .bold).textCase(.uppercase)
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Theme.accent, in: Capsule()).foregroundStyle(.white)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(day, format: .dateTime.weekday(.wide)).appFont(.headline).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(isToday ? "Today" : day.formatted(.dateTime.month(.abbreviated).day())).appFont(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                Text(day, format: .dateTime.weekday(.wide)).appFont(.headline)
+                Text(day, format: .dateTime.month(.abbreviated).day()).appFont(.subheadline).foregroundStyle(.secondary)
+                if isToday {
+                    Text("Today").appFont(.caption2, weight: .bold).textCase(.uppercase)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Theme.accent, in: Capsule()).foregroundStyle(.white)
+                }
             }
             Spacer(minLength: 8)
             addToDayButton(day)

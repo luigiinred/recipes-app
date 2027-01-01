@@ -97,7 +97,7 @@ struct WeekGrid<Piece: View>: View {
     private func date(_ day: Date) -> some View {
         let key = DayKey.string(from: day, calendar: calendar)
         let isToday = calendar.isDate(day, inSameDayAs: today), isChosen = chosen == key
-        let arrangement = look.isShort ? AnyLayout(HStackLayout(spacing: 2)) : AnyLayout(VStackLayout(spacing: 2))
+        let arrangement = look.isShort ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 2))
         return Button { choose(day) } label: {
             arrangement {
                 Text(day, format: look.isCards ? .dateTime.weekday(.abbreviated) : .dateTime.weekday(.narrow))
@@ -108,7 +108,7 @@ struct WeekGrid<Piece: View>: View {
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
                     .foregroundStyle(isToday ? AnyShapeStyle(.white) : isChosen ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-                    .frame(width: look.isShort ? 30 : 36, height: look.isShort ? 30 : 36)
+                    .frame(width: look.isShort ? 28 : 36, height: look.isShort ? 28 : 36)
                     .background { if isToday { Circle().fill(accent) } else if isChosen { Circle().fill(.primary) } }
                     .overlay(alignment: .bottom) {
                         if dotted.contains(key) {
@@ -117,6 +117,8 @@ struct WeekGrid<Piece: View>: View {
                         }
                     }
             }
+            // On one line the two share a column, which larger type would overlap.
+            .dynamicTypeSize(...(look.isShort ? DynamicTypeSize.large : .xxxLarge))
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -220,7 +222,7 @@ struct WeekGrid<Piece: View>: View {
             .accessibilityHidden(true)
             .allowsHitTesting(false)
         if look.gutter > 0 {
-            text.minimumScaleFactor(0.7)
+            text.dynamicTypeSize(...DynamicTypeSize.large)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.top, lane.y + 6)
                 .planColumns(0...0, anchor: .gutter)
