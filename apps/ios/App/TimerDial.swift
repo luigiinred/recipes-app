@@ -184,6 +184,8 @@ struct TimerSheet: View {
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 64
 
     @State private var timer: CookTimer
+    /// Set on the dial but not started, so nothing counts down or rings.
+    @State private var isWaiting: Bool
     @State private var wound: Double = 0
     @State private var drag: DialAngle?
     /// The timer rang under the finger, so the rest of that drag means nothing.
@@ -197,11 +199,14 @@ struct TimerSheet: View {
     @FocusState private var isFocused: Bool
     #endif
 
-    init(timer: CookTimer) { _timer = State(initialValue: timer) }
+    init(timer: CookTimer, isWaiting: Bool = false) {
+        _timer = State(initialValue: timer)
+        _isWaiting = State(initialValue: isWaiting)
+    }
 
     var body: some View {
         TimelineView(.periodic(from: timer.ticksFrom, by: 1)) { context in
-            content(remaining: timer.remaining(at: referenceDate ?? context.date))
+            content(remaining: remaining(at: context.date))
         }
         .background(surface.ignoresSafeArea())
         #if os(macOS)
@@ -226,6 +231,8 @@ struct TimerSheet: View {
         .sensoryFeedback(.success, trigger: changes)
         .sensoryFeedback(.selection, trigger: steps)
     }
+
+    private func remaining(at date: Date) -> Int { isWaiting ? timer.duration : timer.remaining(at: referenceDate ?? date) }
 
     private var surface: Color {
         #if os(iOS)
@@ -306,7 +313,7 @@ struct TimerSheet: View {
             #endif
             .accessibilityElement()
             .accessibilityLabel("Timer")
-            .accessibilityValue(remaining == 0 ? "Done" : Duration.seconds(remaining).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
+            .accessibilityValue(remaining == 0 ? "Done" : Duration.seconds(remaining).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)) + (isWaiting ? ", not started" : ""))
             .accessibilityAddTraits(.updatesFrequently)
             .accessibilityAdjustableAction { direction in
                 switch direction {
@@ -372,15 +379,21 @@ struct TimerSheet: View {
             VStack(spacing: 12) { buttons(remaining) }
         }
         .padding(.top, 20)
+        if isWaiting {
+            Button("Start Timer", action: start)
+                .buttonStyle(TimerPillStyle(fill: accent, label: accent.label(in: environment)))
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, 12)
+        }
         #if os(macOS)
         HStack {
-            if !isDone { cancelButton }
+            if !isDone, !isWaiting { cancelButton }
             Spacer()
-            Button("Close") { dismiss() }.keyboardShortcut(.defaultAction).controlSize(.large)
+            Button("Close") { dismiss() }.keyboardShortcut(isWaiting ? .cancelAction : .defaultAction).controlSize(.large)
         }
         .padding(.top, 16)
         #else
-        if !isDone { cancelButton.padding(.top, 16) }
+        if !isDone, !isWaiting { cancelButton.padding(.top, 16) }
         #endif
     }
 
@@ -413,14 +426,25 @@ struct TimerSheet: View {
     }
 
     private func step(by minutes: Int) {
-        guard let seconds = DialAngle.stepped(timer.remaining(at: referenceDate ?? Date()), by: minutes) else { return }
+        guard let seconds = DialAngle.stepped(remaining(at: Date()), by: minutes) else { return }
         withAnimation(reduceMotion ? nil : .snappy) {
             if change(to: seconds) { steps += 1 }
         }
     }
 
+    private func start() {
+        timer = timers.start(label: timer.label, recipeID: timer.recipeID, seconds: timer.duration, asked: timer.asked)
+        isWaiting = false
+        changes += 1
+    }
+
     @discardableResult
     private func change(to seconds: Int) -> Bool {
+        if isWaiting {
+            timer = CookTimer(id: timer.id, label: timer.label, recipeID: timer.recipeID, duration: seconds,
+                              endsAt: Date().addingTimeInterval(Double(seconds)), asked: timer.asked)
+            return true
+        }
         guard let changed = timers.reschedule(timer, seconds: seconds) else { return false }
         timer = changed
         return true

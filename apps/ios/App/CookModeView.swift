@@ -156,7 +156,9 @@ struct CookModeView: View {
         .sheet(isPresented: $showingIngredients) {
             if let recipe { IngredientsSheet(recipe: recipe) }
         }
-        .sheet(item: $openTimer) { TimerSheet(timer: $0).recipeTinted(tint) }
+        .sheet(item: $openTimer) { timer in
+            TimerSheet(timer: timer, isWaiting: !timers.timers.contains { $0.id == timer.id }).recipeTinted(tint)
+        }
         #if os(macOS)
         .frame(minWidth: 760, minHeight: 600)
         #endif
@@ -281,7 +283,9 @@ struct CookModeView: View {
                               let seconds = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                                 .queryItems?.first(where: { $0.name == "seconds" })?.value.flatMap(Int.init)
                         else { return .systemAction }
-                        openTimer = timers.start(label: "\(recipe.title) · step \(index + 1)", recipeID: recipe.id, seconds: seconds)
+                        let label = "\(recipe.title) · step \(index + 1)"
+                        openTimer = timers.running(label: label, recipeID: recipe.id, asked: seconds)
+                            ?? CookTimer(label: label, recipeID: recipe.id, duration: seconds, endsAt: Date().addingTimeInterval(Double(seconds)), asked: seconds)
                         return .handled
                     })
                 CookStepIngredients(recipe: recipe, step: index)

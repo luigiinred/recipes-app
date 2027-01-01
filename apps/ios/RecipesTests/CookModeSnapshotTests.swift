@@ -17,6 +17,12 @@ struct CookModeSnapshotTests {
         assertPageSnapshots(of: TimerSheet(timer: timer), inNavigationStack: false, macSize: CGSize(width: 420, height: 680))
     }
 
+    @Test("the dial before the timer starts")
+    func timerDialWaiting() {
+        let timer = CookTimer(label: "Shakshuka · step 3", duration: 600, endsAt: SampleData.now.addingTimeInterval(600))
+        assertPageSnapshots(of: TimerSheet(timer: timer, isWaiting: true), inNavigationStack: false, macSize: CGSize(width: 420, height: 680))
+    }
+
     @Test("the dial past an hour")
     func timerDialPastAnHour() {
         let timer = CookTimer(label: "Chili · step 2", duration: 4800, endsAt: SampleData.now.addingTimeInterval(4800))
