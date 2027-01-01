@@ -23,9 +23,9 @@ struct TimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmAttributes<TimerAlarmMetadata>.self) { context in
             HStack(spacing: 14) {
-                Image(systemName: "timer")
+                TimerRing(context: context)
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(accent)
+                    .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isDone(context) ? "Timer done" : "Timer").font(.caption).foregroundStyle(.secondary)
                     Text(label(context)).font(.headline).lineLimit(1)
@@ -41,7 +41,7 @@ struct TimerLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: "timer").font(.title2).foregroundStyle(accent)
+                    TimerRing(context: context).font(.title2).frame(width: 32, height: 32)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Countdown(context: context).font(.title2.weight(.semibold)).monospacedDigit().frame(width: 96, alignment: .trailing)
@@ -50,11 +50,11 @@ struct TimerLiveActivity: Widget {
                     Text(label(context)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
             } compactLeading: {
-                Image(systemName: "timer").foregroundStyle(accent)
+                TimerRing(context: context).frame(width: 22, height: 22)
             } compactTrailing: {
                 Countdown(context: context).monospacedDigit().frame(width: 52)
             } minimal: {
-                Image(systemName: "timer").foregroundStyle(accent)
+                TimerRing(context: context).frame(width: 22, height: 22)
             }
             .widgetURL(url(context))
         }
@@ -67,6 +67,28 @@ struct TimerLiveActivity: Widget {
     private func isDone(_ context: TimerContext) -> Bool {
         if case .alert = context.state.mode { return true }
         return false
+    }
+}
+
+/// The time left as a ring, which the system can empty by itself between updates.
+private struct TimerRing: View {
+    let context: TimerContext
+
+    var body: some View {
+        Group {
+            switch context.state.mode {
+            case .countdown(let countdown):
+                ProgressView(timerInterval: countdown.startDate...countdown.fireDate, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+            case .paused(let paused):
+                ProgressView(value: max(0, paused.totalCountdownDuration - paused.previouslyElapsedDuration), total: max(1, paused.totalCountdownDuration))
+            default:
+                Image(systemName: "timer")
+            }
+        }
+        .progressViewStyle(.circular)
+        .tint(accent)
+        .foregroundStyle(accent)
+        .accessibilityHidden(true)
     }
 }
 
