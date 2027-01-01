@@ -153,16 +153,13 @@ struct TagsSheet: View {
     }
 }
 
-/// The capsule a tag sits in: a faint tint in light mode, and a stronger one with lighter text in dark mode so it reads against the page.
+/// The quiet capsule a tag sits in.
 struct TagChip: ViewModifier {
-    @Environment(\.appAccent) private var accent
-    @Environment(\.colorScheme) private var colorScheme
-
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(accent.opacity(colorScheme == .dark ? 0.24 : 0.09), in: Capsule())
-            .foregroundStyle(colorScheme == .dark ? accent.mix(with: .white, by: 0.35) : accent)
+            .background(.well, in: Capsule())
+            .foregroundStyle(Color.primary)
     }
 }
 

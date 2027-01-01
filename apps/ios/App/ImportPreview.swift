@@ -89,7 +89,7 @@ struct RecipePreviewContent: View {
                         .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(recipe.title.isEmpty ? "Untitled Recipe" : recipe.title).appFont(.largeTitle, weight: .bold)
+                    Text(recipe.title.isEmpty ? "Untitled Recipe" : recipe.title).displayTitle()
                     if !recipe.summary.isEmpty { Text(recipe.summary).foregroundStyle(.secondary) }
                     if !facts.isEmpty {
                         Text(facts.joined(separator: "  ·  ")).appFont(.subheadline, weight: .semibold).foregroundStyle(accent)

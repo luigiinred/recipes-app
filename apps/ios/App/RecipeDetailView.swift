@@ -5,6 +5,7 @@ import SwiftUI
 
 struct RecipeDetailView: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appearance) private var appearance
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var cook: CookSession
@@ -364,6 +365,9 @@ struct RecipeDetailView: View {
         }
         // The photo and the card's corners reach the screen edges; the text keeps to the safe area above.
         .ignoresSafeArea(edges: hasArtwork ? [.top, .horizontal] : [])
+        #if os(iOS)
+        .toolbarColorScheme(hasArtwork ? barScheme : nil, for: .navigationBar)
+        #endif
         .scrollEdgeEffectHidden(hasArtwork && !titleScrolledAway, for: .top)
         .trackingVideoScroll($scrolled, position: $videoScroll, active: recipe.video != nil && !fixesVideo)
         .onScrollGeometryChange(for: Bool.self) { [oneColumnBannerHeight] in $0.contentOffset.y + $0.contentInsets.top > (hasArtwork ? oneColumnBannerHeight : 0) + 60 } action: { _, scrolledAway in
@@ -407,7 +411,7 @@ struct RecipeDetailView: View {
     }
     static let heroBannerHeight: CGFloat = 340
     static let heroOverlap: CGFloat = 72
-    static let cardRadius: CGFloat = 28
+    static let cardRadius = Radius.page
 
     private var oneColumnBannerHeight: CGFloat { heroPhoto ? Self.heroBannerHeight : Self.bannerHeight }
 
@@ -433,11 +437,14 @@ struct RecipeDetailView: View {
     private func tint(_ edge: HeroTint.Edge) -> Color { palette.band(pageColor) }
 
     private var pageColor: RecipeColor {
-        recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) ?? .cocoa
+        if needsPhoto { return food.paper.recipeColor }
+        return recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) ?? .cocoa
     }
 
-    /// The photo's color for everything under the hero; nil where there's no photo to take it from.
-    private var pageTint: Color? { tintedHero ? palette.tint(pageColor) : nil }
+    /// The photo's or the paper's color for everything under it; nil where there's neither.
+    private var pageTint: Color? { tintedHero || needsPhoto ? palette.tint(pageColor) : nil }
+
+    private var food: Food { FoodMatcher.match(recipe) }
 
     private func sampleHeroTints() async {
         guard tintedHero else { return }
@@ -692,7 +699,7 @@ struct RecipeDetailView: View {
         return previewSave != nil ? previewImage != nil : true
     }
 
-    private var needsPhoto: Bool { previewSave == nil && !reservesArtwork && !library.hasImage(recipe.id) }
+    private var needsPhoto: Bool { recipe.video == nil && previewSave == nil && library.isLoaded && !reservesArtwork && !library.hasImage(recipe.id) }
 
     private var artwork: some View { artwork() }
 
@@ -704,25 +711,39 @@ struct RecipeDetailView: View {
             Image(decorative: image, scale: 1).resizable().scaledToFill()
         } else if reservesArtwork {
             Color.secondary.opacity(0.12)
-        } else if needsPhoto {
-            Button { choosingPhoto = true } label: {
-                accent.opacity(0.12)
-                    .overlay {
-                        Label("Add a Photo", systemImage: "camera")
-                            .appFont(.headline)
-                            .foregroundStyle(accent)
-                            .padding(.top, isBoxed ? 0 : topInset)
-                            .padding(.bottom, isBoxed ? 0 : Self.cardRadius)
-                            .padding(.leading, isBoxed ? 0 : sideInsets.leading)
-                            .padding(.trailing, isBoxed ? 0 : sideInsets.trailing)
-                    }
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("recipe.addPhoto")
         } else {
-            RecipeImageView(recipe: recipe)
+            RecipeImageView(recipe: recipe, heroFoodSize: 238, heroInsets: foodInsets(isBoxed: isBoxed))
+                .overlay(alignment: .bottomTrailing) {
+                    if needsPhoto {
+                        addPhotoButton
+                            .padding(.trailing, isBoxed ? 16 : 20 + sideInsets.trailing)
+                            .padding(.bottom, isBoxed ? 16 : Self.cardRadius + 16)
+                    }
+                }
         }
+    }
+
+    private func foodInsets(isBoxed: Bool) -> EdgeInsets {
+        EdgeInsets(top: 0, leading: isBoxed ? 0 : sideInsets.leading, bottom: needsPhoto ? 52 : 0, trailing: isBoxed ? 0 : sideInsets.trailing)
+    }
+
+    /// In dark mode the bar's white marks would vanish against a light paper.
+    private var barScheme: ColorScheme? {
+        colorScheme == .dark && needsPhoto && !titleScrolledAway && !food.paper.isDark ? .light : nil
+    }
+
+    private var addPhotoButton: some View {
+        Button { choosingPhoto = true } label: {
+            Label("Add Photo", systemImage: "camera")
+                .appFont(.subheadline, weight: .semibold)
+                .foregroundStyle(colorScheme == .dark ? food.paper.label : .primary)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .glassEffect(.regular.interactive(), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("recipe.addPhoto")
     }
 
     private func savePhoto(_ data: Data) {
@@ -843,7 +864,7 @@ struct RecipeDetailView: View {
         return GlassEffectContainer(spacing: 10) {
             layout {
                 if !recipe.isIdea {
-                    tile("Cook", systemImage: "frying.pan", prominent: true, onPhoto: onPhoto) { cook.start(recipe, scale: scale, overItsPage: pageTint != nil && !reduceMotion) }
+                    tile("Cook", systemImage: "frying.pan", prominent: true, onPhoto: onPhoto) { cook.start(recipe, scale: scale, overItsPage: tintedHero && !reduceMotion) }
                         .disabled(recipe.steps.isEmpty)
                     tile("Groceries", systemImage: "checklist", onPhoto: onPhoto) { addingToGroceries = true }
                         .disabled(recipe.ingredients.isEmpty)
@@ -1052,10 +1073,14 @@ private struct ActionTileSurface: ViewModifier {
                 .foregroundStyle(prominent ? band.band(for: .light).color : .white)
                 .background(prominent ? .white : RecipeDetailView.bandTile, in: shape)
                 .contentShape(shape)
+        } else if prominent {
+            content
+                .foregroundStyle(onAccent)
+                .glassEffect(.regular.tint(accent).interactive(), in: shape)
         } else {
             content
-                .foregroundStyle(prominent ? onAccent : accent)
-                .glassEffect(.regular.tint(prominent ? accent : accent.opacity(0.1)).interactive(), in: shape)
+                .background(.well, in: shape)
+                .contentShape(shape)
         }
     }
 }

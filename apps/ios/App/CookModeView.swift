@@ -101,7 +101,7 @@ struct CookModeView: View {
                                 .modifier(CookPageShape(hasBand: hasBand))
                         }
                     } else {
-                        EmptyStateView(symbol: "frying.pan", title: "Nothing to cook", message: "Start cooking from a recipe's page.")
+                        EmptyStateView(symbol: "frying.pan", food: .pancakes, title: "Nothing to cook", message: "Start cooking from a recipe's page.")
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {

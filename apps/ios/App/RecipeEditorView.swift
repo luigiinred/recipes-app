@@ -428,13 +428,19 @@ struct RecipeEditorView: View {
     private var photoPreview: some View {
         if case .set(let data) = imageChange, let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: 400) {
             Image(decorative: image, scale: 1).resizable().scaledToFill()
-        } else if case .remove = imageChange {
-            Color.secondary.opacity(0.12).overlay(Image(systemName: "photo").foregroundStyle(.secondary))
-        } else if library.hasImage(original.id) {
+        } else if hasPhoto {
             RecipeImageView(recipe: original)
         } else {
-            Color.secondary.opacity(0.12).overlay(Image(systemName: "photo").foregroundStyle(.secondary))
+            let food = FoodMatcher.match(titled)
+            PaperPicture(food: food, angle: Food.tilt(for: original.id)).animation(Motion.settle, value: food)
         }
+    }
+
+    private var titled: Recipe {
+        var recipe = original
+        recipe.title = title
+        recipe.tags = tags
+        return recipe
     }
 
     private func keptSteps() -> [(text: String, seconds: Int?, line: EditableLine)] {

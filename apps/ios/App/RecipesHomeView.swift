@@ -896,7 +896,7 @@ struct RecipesHomeView: View {
 
     private func tagTile(_ node: CategoryNode) -> some View {
         let collection = RecipeCollection.category(node.path)
-        return TagTile(title: node.name, collection: collection, symbol: node.children.isEmpty ? "tag" : "folder",
+        return TagTile(title: node.name, collection: collection,
                        count: count(in: collection), isOn: isWithin(node), width: tagWidth, route: .tag(node.path))
             .categoryDragAndDrop(node.path, axis: .horizontal)
             .frame(width: tagWidth)
@@ -1007,7 +1007,7 @@ struct RecipesHomeView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .appFont(.largeTitle, weight: .bold)
+                    .displayTitle()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
@@ -1188,7 +1188,7 @@ private struct HeroCarousel<Actions: View>: View {
     var body: some View {
         VStack(spacing: 14) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: TagTile.spacing) {
+                HStack(alignment: .top, spacing: TagTile.spacing) {
                     ForEach(picks.indices, id: \.self) { index in
                         Button { open(picks[index].recipe.id) } label: { HeroCard(pick: picks[index]) }
                             .buttonStyle(.plain)
@@ -1213,9 +1213,7 @@ struct HeroCard: View {
     let pick: HeroPick
 
     var body: some View {
-        PhotoCard(title: pick.recipe.title) {
-            RecipeImageView(recipe: pick.recipe)
-        } detail: {
+        RecipePictureCard(recipe: pick.recipe) { _ in
             if let minutes = pick.recipe.totalMinutes {
                 Label(HomeFilter.minutes(minutes), systemImage: "clock").appFont(.subheadline, weight: .medium)
             }
@@ -1244,14 +1242,13 @@ private struct TagPageDots: View {
     }
 }
 
-/// A tag as a photo tile, from the newest recipe in it that has one, badged with how many recipes choosing it shows.
+/// A tag as a tile: a photo from the newest recipe in it that has one, or a food on paper, badged with how many recipes choosing it shows.
 struct TagTile: View {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.appAccent) private var accent
     @Environment(\.openRecipesRoute) private var openRoute
     let title: String
     let collection: RecipeCollection
-    let symbol: String
     let count: Int
     var isOn = false
     var width: CGFloat = 76
@@ -1265,6 +1262,10 @@ struct TagTile: View {
         collection.filter(library.recipes)
             .sorted { $0.createdAt > $1.createdAt }
             .first { library.hasImage($0.id) }
+    }
+
+    private var food: Food {
+        FoodMatcher.food(forShelf: title) ?? collection.filter(library.recipes).min { $0.createdAt < $1.createdAt }.map(FoodMatcher.match) ?? .bowl
     }
 
     var body: some View {
@@ -1281,11 +1282,7 @@ struct TagTile: View {
                 if let cover {
                     RecipeImageView(recipe: cover)
                 } else {
-                    Image(systemName: symbol)
-                        .appFont(.title2)
-                        .foregroundStyle(accent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                    PaperPicture(food: food, scale: 0.88)
                 }
             }
             .frame(width: width - 8, height: width - 8)
@@ -1312,10 +1309,10 @@ struct TagTile: View {
             .appFont(.caption, weight: .bold)
             .monospacedDigit()
             .contentTransition(.numericText())
-            .foregroundStyle(.white)
+            .foregroundStyle(cover == nil ? AnyShapeStyle(food.paper.fill) : AnyShapeStyle(.white))
             .padding(.horizontal, 6)
             .frame(minWidth: 22, minHeight: 22)
-            .background(accent, in: Capsule())
+            .background(cover == nil ? AnyShapeStyle(food.paper.label) : AnyShapeStyle(accent), in: Capsule())
             .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
     }
 }
@@ -1423,13 +1420,13 @@ private struct HomeFilterSheet: View {
             HStack(alignment: .top, spacing: 14) {
                 ForEach(nodes) { node in
                     let collection = RecipeCollection.category(node.path)
-                    TagTile(title: node.name, collection: collection, symbol: node.children.isEmpty ? "tag" : "folder",
+                    TagTile(title: node.name, collection: collection,
                             count: count(in: collection), isOn: isOn(node)) {
                         withAnimation(.snappy) { filter.scope = filter.scope == collection ? parent(of: node) : collection }
                     }
                 }
                 if showsUncategorized, !RecipeCollection.uncategorized.filter(library.recipes).isEmpty {
-                    TagTile(title: RecipeCollection.uncategorized.title, collection: .uncategorized, symbol: RecipeCollection.uncategorized.symbol,
+                    TagTile(title: RecipeCollection.uncategorized.title, collection: .uncategorized,
                             count: count(in: .uncategorized), isOn: filter.scope == .uncategorized) {
                         withAnimation(.snappy) { filter.scope = filter.scope == .uncategorized ? .all : .uncategorized }
                     }
@@ -1493,38 +1490,48 @@ private struct TimeHistogram: View {
 }
 
 
-/// A run of page tiles on Home, two to a row, in the order Settings → Layout gives them.
+/// A run of page tiles on Home, in the order Settings → Layout gives them. Rows always fill, so no count leaves a hole.
 struct HomePages: View {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.openRecipesRoute) private var open
-    @Environment(\.appAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSize
     let pages: [HomeSection]
 
+    private var rows: [[HomeSection]] {
+        let columns = typeSize.isAccessibilitySize ? 1 : pages.count.isMultiple(of: 3) || pages.count == 5 ? 3 : 2
+        let perRow = typeSize > .xLarge ? min(columns, 2) : columns
+        return stride(from: 0, to: pages.count, by: perRow).map { Array(pages[$0..<min($0 + perRow, pages.count)]) }
+    }
+
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            ForEach(pages) { page in
-                Button { if let route = page.route { open(route) } } label: { tile(page) }
-                    .buttonStyle(.plain)
+        VStack(spacing: 10) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 10) {
+                    ForEach(row) { page in
+                        Button { if let route = page.route { open(route) } } label: { tile(page) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(page.title), \(detail(page))")
+                            .lands(order: pages.firstIndex(of: page) ?? 0, once: page.rawValue)
+                    }
+                }
             }
         }
     }
 
     private func tile(_ page: HomeSection) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Symbols differ in height; a hidden one evens out the tiles in a row.
-            Image(systemName: "calendar")
-                .hidden()
-                .overlay(alignment: .leading) { Image(systemName: page.symbol).fixedSize() }
-                .appFont(.title2)
-                .foregroundStyle(accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(page.title).appFont(.headline).foregroundStyle(.primary)
-                Text(detail(page)).appFont(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
+        let (food, paper) = art(page)
+        return PaperTile(title: page == .recipesPage ? "Recipes" : page.title, food: food, paper: paper, height: verticalSize == .compact ? 84 : 108)
+    }
+
+    private func art(_ page: HomeSection) -> (Food, Paper) {
+        switch page {
+        case .discoverPage: (.kiwi, .sky)
+        case .planPage: (.egg, .lemon)
+        case .groceriesPage: (.radish, .pea)
+        case .drinksPage: (.glass, .berry)
+        default: (.farfalle, .tomato)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .tintedCard()
     }
 
     private func detail(_ page: HomeSection) -> String {

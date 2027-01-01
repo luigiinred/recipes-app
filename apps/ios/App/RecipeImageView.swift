@@ -1,31 +1,46 @@
 import RecipeKit
 import SwiftUI
 
+/// A recipe's photo, or its food on paper when it has none.
 struct RecipeImageView: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @Environment(\.appAccent) private var accent
     let recipe: Recipe
+    /// The food's size where the picture leads the page, and where it lands as the page opens.
+    var heroFoodSize: CGFloat?
 
     @State private var loaded: CGImage?
+    /// Stays true while a photo just added loads, so it fades in over the paper.
+    @State private var showedPaper = false
+
+    private var hasPaper: Bool { library.isLoaded && !library.hasImage(recipe.id) }
 
     var body: some View {
         let image = library.cachedThumbnail(for: recipe.id) ?? loaded
         ZStack {
-            LinearGradient(
-                colors: [accent.opacity(0.22), accent.opacity(0.08)],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            )
-            Image(systemName: "fork.knife").appFont(.largeTitle).foregroundStyle(Theme.accent.opacity(0.45))
-            if let image {
+            if hasPaper || showedPaper { paper } else { Rectangle().fill(.well) }
+            if let image, !hasPaper {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .scaledToFill()
+                    .transition(.opacity)
             }
         }
+        .animation(showedPaper ? Motion.settle : nil, value: image == nil || hasPaper)
         .clipped()
+        .onChange(of: hasPaper, initial: true) { _, paper in if paper { showedPaper = true } }
         .task(id: library.imageStamps[recipe.id]) {
             loaded = await library.loadThumbnail(for: recipe.id)
         }
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var paper: some View {
+        let food = FoodMatcher.match(recipe)
+        if let heroFoodSize {
+            Rectangle().fill(food.paper.fill).overlay { FoodArt(food, size: heroFoodSize, angle: Food.tilt(for: recipe.id)).lands() }
+        } else {
+            PaperPicture(food: food, angle: Food.tilt(for: recipe.id))
+        }
     }
 }
