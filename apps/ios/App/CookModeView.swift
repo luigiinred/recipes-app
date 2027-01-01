@@ -38,6 +38,7 @@ struct CookModeView: View {
                         if wide || fold != nil {
                             HStack(spacing: 0) {
                                 IngredientChecklist(recipe: recipe)
+                                    .contentMargins(.bottom, timers.timers.isEmpty ? 0 : Self.floatingControlsClearance, for: .scrollContent)
                                     .frame(width: fold?.minX ?? min(340, geometry.size.width * 0.32))
                                     #if os(iOS)
                                     .background { CookbookPaper(spine: .trailing) }

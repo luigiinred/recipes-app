@@ -520,7 +520,7 @@ struct RecipeDetailView: View {
             .environment(\.colorScheme, .dark)
         } else {
             HStack(alignment: .top, spacing: grid.gutter) {
-                artwork
+                artwork(isBoxed: true)
                     .aspectRatio(4 / 3, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .frame(width: grid.sideWidth)
@@ -636,8 +636,11 @@ struct RecipeDetailView: View {
 
     private var needsPhoto: Bool { previewSave == nil && !reservesArtwork && !library.hasImage(recipe.id) }
 
+    private var artwork: some View { artwork() }
+
+    /// `isBoxed` is a photo in a frame of its own, clear of the bars and the sidebar.
     @ViewBuilder
-    private var artwork: some View {
+    private func artwork(isBoxed: Bool = false) -> some View {
         if previewSave != nil, let data = previewImage,
            let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: RecipeLibrary.thumbnailSize) {
             Image(decorative: image, scale: 1).resizable().scaledToFill()
@@ -650,8 +653,10 @@ struct RecipeDetailView: View {
                         Label("Add a Photo", systemImage: "camera")
                             .appFont(.headline)
                             .foregroundStyle(accent)
-                            .padding(.top, topInset)
-                            .padding(.bottom, Self.cardRadius)
+                            .padding(.top, isBoxed ? 0 : topInset)
+                            .padding(.bottom, isBoxed ? 0 : Self.cardRadius)
+                            .padding(.leading, isBoxed ? 0 : sideInsets.leading)
+                            .padding(.trailing, isBoxed ? 0 : sideInsets.trailing)
                     }
                     .contentShape(Rectangle())
             }

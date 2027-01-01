@@ -28,6 +28,7 @@ struct MealBoardView: View {
     @Environment(\.appearance) private var appearance
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     #endif
     @AppStorage(AppSettings.Key.weekStart) private var weekStartSetting = AppSettings.WeekStart.system.rawValue
     @AppStorage(AppSettings.Key.boardShowsUpNext) private var keepsUpNextOpen = true
@@ -65,6 +66,8 @@ struct MealBoardView: View {
     @State private var stripWeek: Int?
     /// How far the pager has scrolled; a day's width of it is a pill's width of the strip, so the strip moves with it rather than after it.
     @State private var pagerX: CGFloat = 0
+    // At rest the picked day is the truth; the offset can be left over from before a rotation.
+    @State private var pagerIsMoving = false
     @State private var pagerWidth: CGFloat = 0
     /// While typing a meal on iPhone the Up Next tray steps aside for the keyboard.
     /// The iPhone's Up Next sheet: low, with a row of cards, or pulled up to show them all.
@@ -86,6 +89,14 @@ struct MealBoardView: View {
     private var isCompact: Bool {
         #if os(iOS)
         sizeClass != .regular
+        #else
+        false
+        #endif
+    }
+
+    private var isShort: Bool {
+        #if os(iOS)
+        verticalSizeClass == .compact
         #else
         false
         #endif
@@ -428,11 +439,19 @@ struct MealBoardView: View {
 
     private var compactPlanner: some View {
         // The days run on under the glass sheet; their scrolling stops short of it so the last meal can still be reached.
-        Group {
-            if showsList { weekList } else { dayPager.environment(\.boardBottomClearance, sheetClearance) }
+        HStack(spacing: 0) {
+            Group {
+                if showsList { weekList } else { dayPager.environment(\.boardBottomClearance, sheetClearance) }
+            }
+            .safeAreaBar(edge: .top, spacing: 0) { dayStrip }
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) { if !isShort { upNextSheet } }
+            // A phone on its side is too short for a sheet over the days, so Up Next sits beside them.
+            if isShort {
+                Divider()
+                upNextColumn.frame(width: 300)
+            }
         }
-        .safeAreaBar(edge: .top, spacing: 0) { dayStrip }
-        .overlay(alignment: .bottom) { upNextSheet }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { plannerHeight = $0 }
         #if os(iOS)
@@ -440,7 +459,7 @@ struct MealBoardView: View {
         #endif
     }
 
-    private var sheetClearance: CGFloat { max(0, sheetHeight - bottomInset) + 8 }
+    private var sheetClearance: CGFloat { isShort ? 8 : max(0, sheetHeight - bottomInset) + 8 }
 
     /// Nil lets the title step hug its title; the other steps take a share of the screen.
     private var sheetContentHeight: CGFloat? {
@@ -581,7 +600,7 @@ struct MealBoardView: View {
 
     /// 1 for the day the pager is on, falling to 0 a day away, read from how far the pager has scrolled.
     private func pillFocus(_ index: Int) -> CGFloat {
-        guard !showsList, pagerStride > 12 else { return selectedPage == DayKey.string(from: stripDays[index], calendar: calendar) ? 1 : 0 }
+        guard !showsList, pagerIsMoving, pagerStride > 12 else { return selectedPage == DayKey.string(from: stripDays[index], calendar: calendar) ? 1 : 0 }
         return max(0, 1 - abs(CGFloat(index) - pagerX / pagerStride))
     }
 
@@ -633,6 +652,7 @@ struct MealBoardView: View {
         .contentMargins(.horizontal, (pagerWidth - pagerColumnWidth) / 2, for: .scrollContent)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
+        .onScrollPhaseChange { _, phase in pagerIsMoving = phase != .idle }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
             pagerX = x
         }
