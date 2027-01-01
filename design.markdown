@@ -70,6 +70,7 @@ Rules:
 
 - **Recipe content is serif, interface is sans.** If it's a recipe's words (title, ingredient, step), it's serif. If it's a control or a label, it's the default system font.
 - **Ingredients:** the amount is bold and the preparation note is grey italic, for example **2 tbsp** butter *softened*. This is drawn by `IngredientLine`.
+- **The spine:** on a recipe page, amounts and step numbers share one right-aligned column in the accent, with the text beside it and no boxes. `SpineMetrics` holds the sizes, and `AlignedIngredientLine`, `IngredientPage` and `StepLine` draw it. At accessibility text sizes the amount and number move above their text.
 - **Weights:** `.semibold` for emphasis in metadata, `.bold` only for display titles and small badges.
 - **Numbers that change** (timers, counts) use `.monospacedDigit()` so they don't jiggle.
 - Fixed point sizes are used only for the cook-mode text size setting, large play and placeholder glyphs (44 to 64 pt), and the rating stars.
@@ -90,7 +91,7 @@ Layouts respond to width, not device: ingredients and steps sit side by side whe
 ## Components
 
 - **Buttons:** `.borderedProminent` for the one primary action on a screen, `.bordered` for secondary, `.glass` for controls floating over content. Destructive actions use `.red`.
-- **Chips:** laid out by `ChipFlow` (wrapping). Under each step they list the ingredients that step uses. Timer pills in cook mode are drawn as capsules in the accent at low opacity.
+- **Chips:** laid out by `ChipFlow` (wrapping). Timer pills in cook mode are drawn as capsules in the accent at low opacity.
 - **Lists:** compact list is the default, with photo cards one tap away. Swipe actions are user-configurable.
 - **Empty states:** `EmptyStateView` with an SF Symbol and a short sentence-case title.
 - **Icons:** SF Symbols only. `fork.knife` stands for "recipe" and `book.closed` for the Recipes tab.

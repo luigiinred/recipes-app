@@ -1,4 +1,3 @@
-import RecipeKit
 import SwiftUI
 
 /// Lays views out in rows, wrapping to a new row when one fills up.
@@ -63,30 +62,6 @@ struct TitledSection<Content: View>: View {
             Section(title) { content() }
         } else {
             Section { content() }
-        }
-    }
-}
-
-/// The ingredients a step uses, as small chips.
-struct StepIngredientChips: View {
-    let recipe: Recipe
-    let step: Int
-
-    var body: some View {
-        let used = IngredientMatcher.indices(in: recipe.steps[step], ingredients: recipe.ingredients)
-        if !used.isEmpty {
-            FlowLayout(spacing: 6) {
-                ForEach(used, id: \.self) { index in
-                    Text(IngredientLine.chipText(recipe.ingredients[index]))
-                        .appFont(.caption, weight: .medium)
-                        .lineLimit(1)
-                        .padding(.horizontal, 9).padding(.vertical, 4)
-                        .background(Theme.accent.opacity(0.12), in: Capsule())
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Uses " + used.map { IngredientLine.chipText(recipe.ingredients[$0]) }.joined(separator: ", "))
         }
     }
 }

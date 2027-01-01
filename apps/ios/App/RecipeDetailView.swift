@@ -50,6 +50,7 @@ struct RecipeDetailView: View {
     @State private var topInset: CGFloat = 0
     @Environment(\.recipeZoom) private var zoom
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// False for a moment after zooming out of a card, while the page's card rises into place under the photo.
     @State private var settled = false
     /// Until a rising card is in place, the page is see-through so what's under it shows around the card.
@@ -310,8 +311,8 @@ struct RecipeDetailView: View {
                     if recipe.isIdea {
                         ideaNote
                     } else {
-                        TwoPaneLayout {
-                            ingredientList(alignsAmounts: false)
+                        TwoPaneLayout(stackedSpacing: 32) {
+                            ingredientList
                             if !recipe.steps.isEmpty { steps }
                         }
                     }
@@ -430,7 +431,7 @@ struct RecipeDetailView: View {
                     .zIndex(recipe.video != nil ? 1 : 0)
                 HStack(alignment: .top, spacing: grid.gutter) {
                     if !recipe.isIdea {
-                        ingredientList(alignsAmounts: true)
+                        ingredientList
                             .frame(width: grid.sideWidth)
                             .visualEffect { [directionsHeight, scrollHeight, topInset] content, proxy in
                                 content.offset(y: Self.pinnedOffset(
@@ -449,6 +450,7 @@ struct RecipeDetailView: View {
                     .frame(maxWidth: 720, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { directionsHeight = $0 }
                 }
+                .environment(\.spine, grid.isShort ? .short : .wide)
                 .frame(width: grid.contentWidth, alignment: .leading)
                 .padding(.vertical, grid.isShort ? 24 : 32)
                 .frame(maxWidth: .infinity)
@@ -570,7 +572,7 @@ struct RecipeDetailView: View {
                             .overlay { artwork }
                             .clipped()
                     }
-                    ingredientList(alignsAmounts: false).padding(24).padding(.trailing, trailingInset)
+                    ingredientList.padding(24).padding(.trailing, trailingInset)
                 }
             }
             .ignoresSafeArea(edges: .top)
@@ -588,7 +590,7 @@ struct RecipeDetailView: View {
     @ViewBuilder
     private var footer: some View {
         if !recipe.notes.isEmpty {
-            section("Notes") { Text(recipe.notes).foregroundStyle(.secondary) }
+            section("Notes") { Text(recipe.notes).foregroundStyle(.secondary) }.padding(.top, 8)
         }
         if sourceLink == nil, recipe.video == nil, let source = recipe.sourceURL, let url = URL(string: source) {
             Link(destination: url) { Label(url.host ?? source, systemImage: "link").foregroundStyle(.tint) }
@@ -822,69 +824,14 @@ struct RecipeDetailView: View {
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
     }
 
-    private func ingredientList(alignsAmounts: Bool) -> some View {
-        section("Ingredients", trailing: { if previewSave == nil, !recipe.ingredients.isEmpty { ScaleMenu(scale: $scale) } }) {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(scaled.ingredientGroups.enumerated()), id: \.offset) { _, group in
-                    if let title = group.title {
-                        Text(title)
-                            .appFont(.subheadline, weight: .semibold)
-                            .padding(.top, 6)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    ForEach(group.items, id: \.index) { index, text in
-                        HStack {
-                            if alignsAmounts {
-                                AlignedIngredientLine(text: text)
-                            } else {
-                                IngredientLine(text: text).multilineTextAlignment(.leading)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(12)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
-                        .contentShape(RoundedRectangle(cornerRadius: Radius.medium))
-                        .textSelection(.disabled)
-                        .conversionMenu(for: text)
-                    }
-                }
-            }
+    private var ingredientList: some View {
+        section("Ingredients", trailing: { if previewSave == nil, !recipe.ingredients.isEmpty { ScaleMenu(scale: $scale, servings: scaled.servings) } }) {
+            IngredientPage(recipe: scaled)
         }
     }
 
     private var steps: some View {
-        section("Steps") {
-            VStack(alignment: .leading, spacing: 22) {
-                ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, text in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Step \(index + 1)")
-                                .eyebrow()
-                                .foregroundStyle(Theme.accent)
-                            Spacer(minLength: 0)
-                            if recipe.video != nil, let seconds = recipe.timestamp(forStep: index) {
-                                Button {
-                                    player.play(from: seconds)
-                                } label: {
-                                    Label(Recipe.clock(seconds), systemImage: "play.fill")
-                                        .appFont(.caption, weight: .semibold).monospacedDigit()
-                                        .padding(.horizontal, 9).padding(.vertical, 5)
-                                        .background(Theme.accent.opacity(0.12), in: Capsule())
-                                        .foregroundStyle(Theme.accent)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Play from \(Recipe.clock(seconds))")
-                            }
-                        }
-                        Text(text)
-                            .appFont(.body)
-                            .multilineTextAlignment(.leading)
-                        StepIngredientChips(recipe: recipe, step: index)
-                        if let imageID = recipe.stepImage(forStep: index) { StepImageView(id: imageID) }
-                    }
-                }
-            }
-        }
+        section("Steps") { StepList(recipe: recipe, ingredients: scaled.ingredients, player: player).padding(.top, 6) }
     }
 
     private func findTimestamps() {
@@ -906,13 +853,60 @@ struct RecipeDetailView: View {
         _ title: String, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(title).eyebrow().foregroundStyle(.secondary)
-                Spacer()
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
+                SectionHeader(title: title)
                 trailing()
             }
             content()
         }
+    }
+}
+
+/// The steps, each with the ingredients it uses, its place in the video and its photo.
+private struct StepList: View {
+    @Environment(\.spine) private var spine
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let recipe: Recipe
+    /// At the size being made, where the recipe's own are as written.
+    let ingredients: [String]
+    let player: VideoPlayerController
+
+    var body: some View {
+        let line = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        VStack(alignment: .leading, spacing: spine.stepSpacing) {
+            ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, text in
+                StepLine(number: index + 1, text: text) {
+                    line {
+                        StepIngredients(step: text, ingredients: ingredients)
+                        if recipe.video != nil, let seconds = recipe.timestamp(forStep: index) {
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                            playButton(from: seconds)
+                        }
+                    }
+                    if let imageID = recipe.stepImage(forStep: index) { StepImageView(id: imageID).frame(maxHeight: spine.photoHeight).padding(.top, 8) }
+                }
+            }
+        }
+    }
+
+    private func playButton(from seconds: Int) -> some View {
+        Button { player.play(from: seconds) } label: {
+            Label(Recipe.clock(seconds), systemImage: "play.fill")
+                .appFont(.subheadline, weight: .semibold).monospacedDigit()
+                .foregroundStyle(Theme.accent)
+                .padding(.vertical, 13)
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -13)
+        .fixedSize()
+        .accessibilityLabel("Play from \(Recipe.clock(seconds))")
     }
 }
 
