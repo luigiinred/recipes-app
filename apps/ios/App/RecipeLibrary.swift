@@ -55,6 +55,9 @@ final class RecipeLibrary: ObservableObject {
     private var remoteImage: (@Sendable (UUID) async -> Data?)?
     private var reminders: RemindersSync?
     private var remindersChanged = false
+    private var remindersCheckedAt: Date?
+    private var reconciledGroceries: [GroceryItem]?
+    private static let remindersInterval: TimeInterval = 300
     #if os(iOS) && !SHARE_EXTENSION
     private let widgets = WidgetSync()
     #endif
@@ -286,21 +289,24 @@ final class RecipeLibrary: ObservableObject {
     func setRemindersEnabled(_ enabled: Bool) async {
         UserDefaults.standard.set(enabled, forKey: Self.remindersKey)
         remindersStatus = enabled ? .needsAccess : .off
+        remindersCheckedAt = nil
         await syncReminders()
     }
 
     private func syncReminders() async {
         guard let reminders, let library, remindersEnabled else {
-            if reminders != nil, remindersStatus != .off { remindersStatus = .off }
+            if reminders != nil { setRemindersStatus(.off) }
             return
         }
+        if !remindersChanged, groceries == reconciledGroceries, let remindersCheckedAt, -remindersCheckedAt.timeIntervalSinceNow < Self.remindersInterval { return }
         guard await reminders.requestAccess() else {
-            remindersStatus = reminders.isDenied ? .denied : .needsAccess
+            setRemindersStatus(reminders.isDenied ? .denied : .needsAccess)
             return
         }
         remindersChanged = false
         do {
-            let outcome = try await reminders.reconcile(local: groceries)
+            let local = groceries
+            let outcome = try await reminders.reconcile(local: local)
             if !outcome.save.isEmpty || !outcome.delete.isEmpty {
                 let result = await Task.detached {
                     Result {
@@ -308,13 +314,20 @@ final class RecipeLibrary: ObservableObject {
                         for item in outcome.delete { try library.groceries.delete(item) }
                     }
                 }.value
-                if case .failure(let error) = result { remindersStatus = .failed(error.localizedDescription); return }
+                if case .failure(let error) = result { setRemindersStatus(.failed(error.localizedDescription)); return }
                 await reload()
             }
-            remindersStatus = .synced(Date())
+            reconciledGroceries = local
+            remindersCheckedAt = Date()
+            setRemindersStatus(.synced(Date()))
         } catch {
-            remindersStatus = .failed(error.localizedDescription)
+            setRemindersStatus(.failed(error.localizedDescription))
         }
+    }
+
+    private func setRemindersStatus(_ status: RemindersStatus) {
+        if case .synced = status, case .synced = remindersStatus { return }
+        if status != remindersStatus { remindersStatus = status }
     }
 
     func reload() async {
@@ -322,7 +335,7 @@ final class RecipeLibrary: ObservableObject {
         let isFirstLoad = !isLoaded
         let coordinated = hasReadLibrary
         let report: @Sendable (Int, Int) -> Void = { [weak self] done, total in
-            guard isFirstLoad, let self else { return }
+            guard isFirstLoad, let self, done == total || done.isMultiple(of: max(1, total / 20)) else { return }
             Task { await self.updateLoadProgress(LoadProgress(done: done, total: total)) }
         }
         let found: @Sendable ([Recipe]) -> Void = { [weak self] recipes in
@@ -336,7 +349,8 @@ final class RecipeLibrary: ObservableObject {
         case .success(let (recipeListing, planListing, noteListing, groceryListing, feedListing, imageListing, stepImageListing, order)):
             hasReadLibrary = true
             // Files iCloud has evicted from this device keep the copy already on screen until they download again.
-            let recipes = recipeListing.keeping(self.recipes).sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+            var recipes = recipeListing.keeping(self.recipes)
+            if !recipeListing.notLocal.isEmpty { recipes.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending } }
             let plan = planListing.keeping(mealPlan)
             let notes = noteListing.keeping(upNextNotes)
             let groceries = groceryListing.keeping(self.groceries)
@@ -356,11 +370,12 @@ final class RecipeLibrary: ObservableObject {
             if stamps != imageStamps { imageStamps = stamps }
             if stepStamps != stepImageStamps { stepImageStamps = stepStamps }
             if !isLoaded { isLoaded = true }
-            loadProgress = nil
-            errorMessage = nil
+            // Assigning a published value redraws every screen watching the library, even when it's the same value.
+            if loadProgress != nil { loadProgress = nil }
+            if errorMessage != nil { errorMessage = nil }
             saveSnapshot(of: library)
         case .failure(let error):
-            errorMessage = error.localizedDescription
+            if errorMessage != error.localizedDescription { errorMessage = error.localizedDescription }
         }
     }
 
