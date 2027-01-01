@@ -11,7 +11,7 @@ export const dishes = {
   soup: { paper: 'basil', pieces: () => [
     plate(C.white, 336), sheet(C.orange, round(0, 0, 276, { seed: 6 })),
     sheet(C.cream, strip('-190,50 -170,-90 -30,-180 110,-110 100,10 0,60 -80,0 -30,-60 30,-40', 38, { seed: 3, taper: .3, taper0: .3, step: 44 })), sheet(C.leaf, blade(-130, 150, 120, 62, -20, .1)), sheet(C.leaf, blade(-120, 160, 110, 56, 36, .1)),
-    sheet(C.steel, cut('40,110 90,60 170,70 220,130 250,190! 560,470! 520,520! 210,240! 120,230 50,190')),
+    at(sheet(C.steel, cut('-90,-40 -40,-90 40,-80 90,-20 120,40! 350,250! 310,300! 80,90! -10,80 -80,40')), 130, 150, -25),
   ] },
   // A ladle, held level, instead of one more bowl from above.
   vegetableSoup: { paper: 'plum', pieces: () => at([
