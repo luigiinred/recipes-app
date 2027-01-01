@@ -24,7 +24,7 @@ enum TimerAlarms {
         let attributes = AlarmAttributes(
             presentation: AlarmPresentation(alert: alert, countdown: .init(title: title)),
             metadata: TimerAlarmMetadata(label: timer.label, recipeID: timer.recipeID),
-            tintColor: accent
+            tintColor: Theme.defaultAccent
         )
         let configuration = AlarmManager.AlarmConfiguration<TimerAlarmMetadata>.timer(
             duration: timer.ringsIn,
@@ -54,10 +54,6 @@ enum TimerAlarms {
     }
 
     static var current: Set<UUID> { Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id)) }
-
-    private static var accent: Color {
-        Color(hex: UserDefaults.standard.string(forKey: AppSettings.Key.accentColor) ?? Theme.defaultAccentHex) ?? Theme.defaultAccent
-    }
 }
 
 struct OpenCookModeIntent: LiveActivityIntent {

@@ -1,12 +1,12 @@
 # app-settings Specification
 
 ## Purpose
-The app's Settings on iPhone, iPad and Mac: pages of preferences for recipes, the planner, cooking, groceries, reminders, theme, Mealie, Apple Intelligence and data, plus Developer Tools and links for support, feedback and the welcome tour. Preferences are stored on the device in user defaults.
+The app's Settings on iPhone, iPad and Mac: pages of preferences for recipes, the planner, cooking, groceries, reminders, appearance, Mealie, Apple Intelligence and data, plus Developer Tools and links for support, feedback and the welcome tour. Preferences are stored on the device in user defaults.
 
 ## Requirements
 
 ### Requirement: Where Settings opens
-The system SHALL open Settings from a Settings tab on iPhone (pages pushed onto a stack) and on iPad (pages in a sidebar beside the selected page, opening on Recipes), and on Mac from the app's Settings window (⌘,) or the gear at the bottom of the sidebar. Settings applies the chosen theme itself, so theme changes show immediately.
+The system SHALL open Settings from a Settings tab on iPhone (pages pushed onto a stack) and on iPad (pages in a sidebar beside the selected page, opening on Recipes), and on Mac from the app's Settings window (⌘,) or the gear at the bottom of the sidebar. Settings applies light or dark itself, so a change shows immediately.
 
 #### Scenario: iPad settings tab
 - **GIVEN** an iPad in regular width
@@ -89,36 +89,24 @@ The system SHALL offer "Sync with Reminders" on the Groceries page, which keeps 
 
 ### Requirement: Appearance page
 The system SHALL offer Settings → Appearance with, in order:
-- Color scheme: three cards, Light, Dark and System (key `appearance`, values `light`, `dark`, `system`; default System), each with a miniature phone drawn in the chosen light or dark theme, System showing the two side by side; the chosen card has an accent border.
-- Themes: a two-column grid of theme cards, Coconut (plain white or black with the accent chosen below), Oat, Tomato, Pear, Blueberry, Plum and Custom, each with a light orb and a dark orb drawn from the theme's page, card and accent colors. Tapping a card uses the theme for both modes; tapping one orb uses it for that mode only. The light theme is stored in `colorTheme` (default Coconut, stored as `classic`) and a different dark theme in `colorThemeDark`, which is empty while dark follows light. The orb in use for each mode has an accent ring and a sun or moon badge, and a card used for both has an accent border. Theme Creator follows the grid.
-- Coconut accent, only while Coconut is in use for either mode: accent presets (key `accentColorHex`, default Tomato) and a custom color picker.
-- Text: a live preview and a Font row that opens the Font page; text size follows the device.
+- Color scheme: three cards, Light, Dark and System (key `appearance`, values `light`, `dark`, `system`; default System), each with a miniature phone drawn in that mode, System showing the two side by side; the chosen card has an accent border.
 - App icon: a grid of the default pot, nine more cut-paper icons and Classic (the earlier fork, spoon and book), with an accent ring on the one in use. On iPhone and iPad the choice changes the Home Screen icon. On Mac (key `macAppIcon`) it changes the Dock icon while the app is open.
 
-#### Scenario: Different themes for light and dark
-- **WHEN** the user taps Tomato's card, then Blueberry's dark orb
-- **THEN** the app uses Tomato in light mode and Blueberry in dark mode
+#### Scenario: Choose dark
+- **WHEN** the user taps Dark
+- **THEN** `appearance` becomes `dark` and every screen turns dark
 
-#### Scenario: Pick an accent preset
-- **WHEN** Coconut is in use and the user taps the Basil swatch
-- **THEN** `accentColorHex` becomes 3E8E5A and the swatch shows a checkmark
+### Requirement: One look
+The system SHALL draw every screen, sheet and full-screen cover in one look: the system's white and black pages, the tomato accent (DB4738) on buttons, links, highlights and ratings, and the New York typeface throughout, including navigation titles and tab labels on iPhone and iPad. A recipe's own color stands in for the accent on its page and in Cook Mode. Light and Dark force a color scheme and System follows the device; text size follows the device. There is no choice of theme, accent or font, and values saved by versions that had them (`colorTheme`, `colorThemeDark`, `accentColorHex`, `fontStyle`, `customTheme…Hex`) are ignored.
 
-### Requirement: Font page
-The system SHALL show the live preview at the top of the Font page and list fonts (key `fontStyle`, default New York) in sections: System (New York, San Francisco, Rounded, Monospaced), Serif (Georgia, Charter, Iowan Old Style, Palatino, Baskerville), Sans Serif (Avenir Next, Gill Sans, Futura, Optima) and Typewriter (American Typewriter), each drawn in its own font, with a checkmark on the chosen one.
-
-### Requirement: Theme Creator
-The system SHALL let the user build the Custom color on the Theme Creator page: Light and Dark thumbnails choose which version is edited, and Page, Cards and Accent color pickers edit it. Start From a Theme copies a theme's light and dark colors. Any edit selects Custom.
-
-### Requirement: Theme applies across the app
-The system SHALL apply the chosen appearance, color, font and accent color to every screen, sheet and full-screen cover. Light and Dark force a color scheme and Auto follows the device. Every color has a light and a dark version: Classic uses the system's white and black pages with the chosen accent, and the others tint the page and cards and use their own accent. The font applies throughout, including navigation titles and tab labels on iPhone and iPad, while text size follows the device. The accent colors buttons, links, highlights and ratings.
-
-#### Scenario: Classic dark is black
-- **WHEN** the user picks Classic and Dark
+#### Scenario: Dark is black
+- **WHEN** the user picks Dark
 - **THEN** pages are pure black
 
-#### Scenario: Blueberry follows light and dark
-- **WHEN** the user picks Blueberry and switches Appearance between Light and Dark
-- **THEN** pages and cards are a pale blue in Light and a dark blue in Dark
+#### Scenario: Updating with an old theme
+- **GIVEN** a version with themes, set to Blueberry, Dark and the Georgia font, with the Ramen icon
+- **WHEN** the user updates and opens the app
+- **THEN** it opens in the one look, still dark and still with the Ramen icon
 
 ### Requirement: Apple Intelligence page
 The system SHALL show on the Apple Intelligence page whether each of "Smart Plan for My Week", "Recipes from video captions", "Recipes from meal photos" and "Photos with Image Playground" is "Ready" or "Not available" on this device, and when the model is unavailable, why, and what falls back (see apple-intelligence).

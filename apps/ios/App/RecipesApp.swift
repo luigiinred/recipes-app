@@ -13,7 +13,7 @@ struct RecipesApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        ColorTheme.migrateLegacyAppearance()
+        Appearance.migrateLegacy()
         ReminderCenter.shared.install()
     }
 

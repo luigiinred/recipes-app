@@ -113,12 +113,7 @@ private struct FeedsWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: FeedsEntry
 
-    private var accent: Color {
-        guard let hex = entry.snapshot.accentHex, hex.count == 6, let value = UInt32(hex, radix: 16) else {
-            return Color(red: 0.86, green: 0.28, blue: 0.22)
-        }
-        return Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
-    }
+    private let accent = Color(red: 219 / 255, green: 71 / 255, blue: 56 / 255)
 
     private static let feedsURL = URL(string: "recipes://feeds")!
 

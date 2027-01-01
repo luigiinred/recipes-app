@@ -109,8 +109,8 @@ The system SHALL show Settings as a pushed list of pages in compact width and on
 
 #### Scenario: iPhone settings push
 - **GIVEN** an iPhone
-- **WHEN** the user taps Theme in Settings
-- **THEN** the Theme page is pushed onto the Settings stack
+- **WHEN** the user taps Appearance in Settings
+- **THEN** the Appearance page is pushed onto the Settings stack
 
 ### Requirement: Mac window and sheet sizes
 On Mac, the system SHALL give sheets minimum sizes so their content fits: the recipe editor at least 560 by 640 points, the Settings window at least 460 by 520, the category "Add to" sheet at least 420 by 480, the Tags sheet at least 380 by 320, and Add to Planner at least 380 by 240.

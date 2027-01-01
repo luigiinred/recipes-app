@@ -99,7 +99,4 @@ struct OnboardingTests {
 
     @Test("add: a web recipe and a video imported")
     func addSome() { snapshot(.add, library: library(adding: [0, 2])) }
-
-    @Test("look")
-    func look() { snapshot(.look) }
 }

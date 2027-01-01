@@ -104,33 +104,25 @@ struct DesignSystemCatalogTests {
     }
 
     struct Catalog: Encodable {
-        let themes: [[String: String]]
         let components: [Entry]
     }
 
-    private static let themes: [ColorTheme] = [.classic, .paper, .tomato, .pear, .blueberry, .plum]
-
-    @Test("render every component in every theme")
+    @Test("render every component")
     func render() throws {
         MascotCast.deterministic = true
         UIView.setAnimationsEnabled(false)
         try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
-        let keys = [AppSettings.Key.appearance, AppSettings.Key.colorTheme]
-        let saved = keys.map { SampleData.defaults.object(forKey: $0) }
-        defer { for (key, value) in zip(keys, saved) { SampleData.defaults.set(value, forKey: key) } }
+        let saved = SampleData.defaults.object(forKey: AppSettings.Key.appearance)
+        defer { SampleData.defaults.set(saved, forKey: AppSettings.Key.appearance) }
         SampleData.defaults.set(Appearance.system.rawValue, forKey: AppSettings.Key.appearance)
-        for theme in Self.themes {
-            SampleData.defaults.set(theme.rawValue, forKey: AppSettings.Key.colorTheme)
-            for item in Self.items { try render(item, theme: theme) }
-        }
+        for item in Self.items { try render(item) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let themes = Self.themes.map { ["id": $0.rawValue, "title": $0.title] }
-        try encoder.encode(Catalog(themes: themes, components: Self.items.map(\.entry)))
+        try encoder.encode(Catalog(components: Self.items.map(\.entry)))
             .write(to: Self.directory.appendingPathComponent("catalog.json"))
     }
 
-    private func render(_ item: Item, theme: ColorTheme) throws {
+    private func render(_ item: Item) throws {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let view = item.view
                 .frame(maxWidth: item.entry.width)
@@ -145,7 +137,7 @@ struct DesignSystemCatalogTests {
             _ = verifySnapshot(
                 of: AnyView(view),
                 as: .wait(for: 0.4, on: .image(drawHierarchyInKeyWindow: true, layout: .fixed(width: ceil(measured.width), height: ceil(measured.height)), traits: traits)),
-                named: "\(theme.rawValue)-\(style == .dark ? "dark" : "light")",
+                named: style == .dark ? "dark" : "light",
                 record: .all,
                 snapshotDirectory: Self.directory.path,
                 testName: item.entry.id

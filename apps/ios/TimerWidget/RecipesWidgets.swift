@@ -60,12 +60,7 @@ extension WidgetSnapshot {
 
 // MARK: - Shared pieces
 
-private func widgetAccent(of snapshot: WidgetSnapshot) -> Color {
-    guard let hex = snapshot.accentHex, hex.count == 6, let value = UInt32(hex, radix: 16) else {
-        return Color(red: 0.86, green: 0.28, blue: 0.22)
-    }
-    return Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
-}
+private let accent = Color(red: 219 / 255, green: 71 / 255, blue: 56 / 255)
 
 private func duration(_ minutes: Int) -> String {
     minutes < 60 ? "\(minutes) min" : minutes % 60 == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(minutes % 60) min"
@@ -150,7 +145,6 @@ private struct MealPlanView: View {
     @Environment(\.widgetFamily) private var family
     let entry: SnapshotEntry
 
-    private var accent: Color { widgetAccent(of: entry.snapshot) }
     private var calendar: Calendar { .current }
 
     private func day(_ offset: Int) -> Date {
@@ -244,7 +238,6 @@ private struct UpNextView: View {
     @Environment(\.widgetFamily) private var family
     let entry: SnapshotEntry
 
-    private var accent: Color { widgetAccent(of: entry.snapshot) }
     private var queue: [WidgetSnapshot.Dish] { entry.snapshot.upNext }
 
     var body: some View {
@@ -312,7 +305,6 @@ private struct GroceriesView: View {
     @Environment(\.widgetFamily) private var family
     let entry: SnapshotEntry
 
-    private var accent: Color { widgetAccent(of: entry.snapshot) }
     private var items: [WidgetSnapshot.Item] { entry.snapshot.toBuy }
 
     var body: some View {

@@ -9,8 +9,6 @@ import UniformTypeIdentifiers
 enum RecipePDF {
     struct Style {
         var accent: Color = Theme.defaultAccent
-        var fontFamily: String?
-        var fontDesign: Font.Design? = .serif
     }
 
     static let pageSize = CGSize(width: 612, height: 792)
@@ -124,8 +122,7 @@ enum RecipePDF {
             .fixedSize(horizontal: false, vertical: true)
             .environment(\.colorScheme, .light)
             .environment(\.appAccent, style.accent)
-            .environment(\.appFontFamily, style.fontFamily)
-            .fontDesign(style.fontFamily == nil ? style.fontDesign : nil)
+            .fontDesign(.serif)
             .foregroundStyle(Color.black)
     }
 
@@ -154,13 +151,11 @@ struct RecipePDFDocument: Transferable {
     let recipe: Recipe
     let photo: CGImage?
     let accent: Color
-    let fontFamily: String?
-    let fontDesign: Font.Design?
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .pdf) { document in
             let url = try await MainActor.run {
-                try RecipePDF.file(for: document.recipe, photo: document.photo, style: .init(accent: document.accent, fontFamily: document.fontFamily, fontDesign: document.fontDesign))
+                try RecipePDF.file(for: document.recipe, photo: document.photo, style: .init(accent: document.accent))
             }
             return SentTransferredFile(url)
         }
@@ -170,18 +165,8 @@ struct RecipePDFDocument: Transferable {
 
 // MARK: - Page parts
 
-private struct PDFFont: ViewModifier {
-    @Environment(\.appFontFamily) private var family
-    let size: CGFloat
-    let weight: Font.Weight
-
-    func body(content: Content) -> some View {
-        content.font(family.map { Font.custom($0, fixedSize: size).weight(weight) } ?? .system(size: size, weight: weight))
-    }
-}
-
 private extension View {
-    func pdfFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View { modifier(PDFFont(size: size, weight: weight)) }
+    func pdfFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View { font(.system(size: size, weight: weight)) }
 }
 
 private let secondary = Color(white: 0.38)

@@ -97,10 +97,9 @@ struct RecipeColorTests {
         #expect((40...52).contains(OKLCH(deep).hue))
     }
 
-    @Test("the accent reads on every theme's page and on its own wash", arguments: [ColorScheme.light, .dark])
-    func accentOnThemes(scheme: ColorScheme) throws {
-        let pages = ColorTheme.colors.compactMap { $0.swatch(for: scheme) }.compactMap { RecipeColor.Tone(hex: $0.canvasHex) } + [nil]
-        #expect(pages.count == ColorTheme.colors.count)
+    @Test("the accent reads on the page, on cookbook paper and on its own wash", arguments: [ColorScheme.light, .dark])
+    func accentOnPages(scheme: ColorScheme) throws {
+        let pages: [RecipeColor.Tone?] = [nil, .init(hex: scheme == .dark ? 0x0E0A08 : 0xFEFBF4)]
         let colors = try Self.photos.get().map(\.color) + stride(from: 0.0, to: 360, by: 20).map { RecipeColor(hue: $0, chroma: 0.15) } + [.cocoa]
         for page in pages {
             let paper = page ?? (scheme == .dark ? .black : .white)
@@ -113,9 +112,9 @@ struct RecipeColorTests {
         }
     }
 
-    @Test("every theme's light page takes the ink tone as it is")
-    func inkOnThemes() throws {
-        let pages = ColorTheme.colors.compactMap { $0.swatch(for: .light) }.compactMap { RecipeColor.Tone(hex: $0.canvasHex) } + [.white]
+    @Test("light pages take the ink tone as it is")
+    func inkOnPages() throws {
+        let pages: [RecipeColor.Tone] = [.white, .init(hex: 0xFEFBF4)]
         let colors = try Self.photos.get().map(\.color) + stride(from: 0.0, to: 360, by: 10).map { RecipeColor(hue: $0, chroma: 0.15) } + [.cocoa]
         for page in pages {
             for color in colors { #expect(color.ink.contrast(with: page) >= 4.5) }
