@@ -2,14 +2,14 @@ import CoreImage
 import SwiftUI
 
 enum HeroTint {
-    enum Edge: Hashable { case leading, bottom, center }
+    enum Edge: Hashable { case trailing, bottom, center }
 
     /// The average colour along one edge (or the middle) of the image, darkened so white text reads on it.
     static func color(from image: CGImage, edge: Edge) -> Color? {
         let input = CIImage(cgImage: image)
         let extent = input.extent
         let strip = switch edge {
-        case .leading: CGRect(x: extent.minX, y: extent.minY, width: extent.width * 0.2, height: extent.height)
+        case .trailing: CGRect(x: extent.maxX - extent.width * 0.2, y: extent.minY, width: extent.width * 0.2, height: extent.height)
         case .bottom: CGRect(x: extent.minX, y: extent.minY, width: extent.width, height: extent.height * 0.2)
         case .center: extent.insetBy(dx: extent.width * 0.2, dy: extent.height * 0.25)
         }
