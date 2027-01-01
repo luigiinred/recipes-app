@@ -326,8 +326,8 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                 section(second, shown, arrangement)
             } else {
                 HStack(alignment: .top, spacing: 40) {
-                    section(first, shown, arrangement, margin: 0).frame(maxWidth: .infinity).clipShape(ColumnClip(leading: margin))
-                    section(second, shown, arrangement, margin: 0).frame(maxWidth: .infinity).clipShape(ColumnClip(trailing: margin))
+                    section(first, shown, arrangement, margin: 0).frame(maxWidth: .infinity)
+                    section(second, shown, arrangement, margin: 0).frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, margin)
             }
@@ -354,14 +354,14 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     @ViewBuilder
     private func section(_ section: HomeSection, _ shown: Shown, _ arrangement: Arrangement, margin inset: CGFloat? = nil, linkBesideTitle: Bool = false) -> some View {
-        let margin = inset ?? margin
+        let margin = inset ?? margin, isAlone = inset == nil
         switch section {
         case .today:
             if let next = shown.next { NextMealView(dish: next.dish, look: next.look, style: .card, now: now).padding(.horizontal, margin) }
         case .week:
             KitchenWeek(week: shown.week, now: now, isWide: arrangement == .wide, startsAfterToday: shown.next != nil, margin: margin, linkBesideTitle: linkBesideTitle)
         case .upNext where !library.upNext.isEmpty:
-            UpNextRows(limit: inset == nil ? 3 : 4, linkBesideTitle: linkBesideTitle, open: open, recipeMenu: recipeMenu).padding(.horizontal, margin)
+            UpNextRows(limit: isAlone && arrangement != .wide ? 3 : 4, columns: isAlone && arrangement == .wide ? 2 : 1, linkBesideTitle: linkBesideTitle, open: open, recipeMenu: recipeMenu).padding(.horizontal, margin)
         case .favorites where !favorites(shown).isEmpty:
             FavoritesMosaic(recipes: favorites(shown), linkBesideTitle: linkBesideTitle, open: open, recipeMenu: recipeMenu).padding(.horizontal, margin)
         default:
@@ -394,16 +394,6 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         case .mealtimes: MealtimesSheet()
         case .settings: SettingsView()
         }
-    }
-}
-
-/// Lets a row of cards run to the page's edge, but not over the section beside it.
-private struct ColumnClip: Shape {
-    var leading: CGFloat = 0
-    var trailing: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX - leading, y: rect.minY - 20, width: rect.width + leading + trailing, height: rect.height + 40))
     }
 }
 

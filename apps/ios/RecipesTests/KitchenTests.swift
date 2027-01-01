@@ -99,10 +99,10 @@ struct KitchenTests {
         #expect(room.height(words: 400) == 486)
     }
 
-    @Test("with room, two short lists share a row")
+    @Test("with room, two short lists share a row, but a row that scrolls sideways never does")
     func pairs() {
-        let blocks = HomeSection.blocks([.upNext, .recent, .favorites, .tags], pairs: true)
-        #expect(blocks.map(\.id) == ["upNext+recent", "favorites", "tags"])
+        #expect(HomeSection.blocks([.recent, .upNext, .favorites, .tags], pairs: true).map(\.id) == ["recent", "upNext+favorites", "tags"])
+        #expect(HomeSection.blocks([.upNext, .recent, .favorites], pairs: true).map(\.id) == ["upNext", "recent", "favorites"])
     }
 
     @Test("every planning change undoes to exactly what was there")

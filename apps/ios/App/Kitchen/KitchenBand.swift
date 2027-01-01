@@ -94,7 +94,8 @@ extension View {
     /// Fills the gap a pull down would open above it.
     func growsWhenPulled(from anchor: UnitPoint) -> some View {
         visualEffect { content, proxy in
-            let pulled = max(proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)
+            // The scroll view's own space leaves out the room it makes for the refresh spinner.
+            let pulled = max(proxy.frame(in: .global).minY, 0)
             return content.scaleEffect(1 + pulled / max(proxy.size.height, 1), anchor: anchor)
         }
     }
