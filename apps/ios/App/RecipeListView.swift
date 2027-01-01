@@ -372,13 +372,19 @@ private struct RecipeActionsModifier: ViewModifier {
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var router: AppRouter
     @Environment(\.discover) private var scope
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var verticalSize
+    #endif
     @Binding var selection: Recipe.ID?
     var findRecipes: FindRecipesAction?
     var addsAtTrailing = false
     var addsBesideSearch = false
+    /// On a short screen Add and search go to the top, where they cover none of the page.
+    var movesUpWhenShort = false
 
     @State private var showingNew = false
     @State private var showingImport = false
+    @State private var sample: (recipe: SampleRecipe, photo: Data?)?
     @State private var showingFileImporter = false
     @State private var showingScanner = false
     @State private var draft: ScanDraft?
@@ -425,6 +431,7 @@ private struct RecipeActionsModifier: ViewModifier {
     private func actions(_ content: Content) -> some View {
         page(content)
         .environment(\.addRecipeItems, AnyView(addItems))
+        .environment(\.addRecipe, AddRecipeAction(pasteLink: { showingImport = true }, scan: startScan, importSample: { sample = ($0, $1); showingImport = true }))
         .overlay {
             if let progressMessage {
                 VStack(spacing: 4) {
@@ -447,11 +454,18 @@ private struct RecipeActionsModifier: ViewModifier {
                 }
             } else if addsBesideSearch {
                 #if os(iOS)
-                ToolbarItem(placement: .bottomBar) {
-                    Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
+                if movesUpWhenShort, verticalSize == .compact {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
+                    }
+                    DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
+                } else {
+                    ToolbarItem(placement: .bottomBar) {
+                        Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
+                    }
+                    ToolbarSpacer(.flexible, placement: .bottomBar)
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
                 }
-                ToolbarSpacer(.flexible, placement: .bottomBar)
-                DefaultToolbarItem(kind: .search, placement: .bottomBar)
                 #endif
             } else {
                 ToolbarItem(placement: addPlacement) {
@@ -465,9 +479,15 @@ private struct RecipeActionsModifier: ViewModifier {
             router.reminder = nil
         }
         .panel(isPresented: opensInPlace ? .constant(false) : $showingNew) { newRecipeEditor(closeInline: nil) }
-        .panel(isPresented: $showingImport) {
+        .panel(isPresented: $showingImport, onDismiss: { sample = nil }) {
             ImportURLView(
+                link: sample?.recipe.link,
                 onReview: { result in
+                    var result = result
+                    if let sample {
+                        result.recipe.title = sample.recipe.name
+                        if sample.recipe.photo != nil, let photo = sample.photo { result.imageData = photo }
+                    }
                     draft = ScanDraft(
                         recipe: library.filed(result.recipe), text: result.sourceText, textTitle: result.sourceTitle,
                         notice: result.message, imageData: result.imageData, stepImages: result.stepImageData
@@ -521,15 +541,21 @@ private struct RecipeActionsModifier: ViewModifier {
         Button("Paste a Link…", systemImage: "link") { showingImport = true }
         #if os(iOS)
         Menu("From a Photo or PDF", systemImage: "doc.viewfinder") {
-            Button("Scan with Camera", systemImage: "camera.viewfinder") {
-                if DocumentScanner.isAvailable { showingScanner = true } else { scanError = "Scanning needs a device with a camera." }
-            }
+            Button("Scan with Camera", systemImage: "camera.viewfinder", action: startScan)
             Button("Choose a File", systemImage: "folder") { showingFileImporter = true }
         }
         #else
         Button("From a Photo or PDF…", systemImage: "doc.viewfinder") { showingFileImporter = true }
         #endif
         Button("Write Your Own", systemImage: "pencil.line") { showingNew = true }
+    }
+
+    private func startScan() {
+        #if os(iOS)
+        if DocumentScanner.isAvailable { showingScanner = true } else { scanError = "Scanning needs a device with a camera." }
+        #else
+        showingFileImporter = true
+        #endif
     }
 
     private func offerUpNext(_ recipe: Recipe) {
@@ -579,9 +605,9 @@ extension View {
 
     /// `addsBesideSearch` puts Add at the bottom left with the search button at the bottom right, on iPhone.
     func recipeActions(selection: Binding<Recipe.ID?>, findRecipes: FindRecipesAction? = nil, addsAtTrailing: Bool = false,
-                       addsBesideSearch: Bool = false) -> some View {
+                       addsBesideSearch: Bool = false, movesUpWhenShort: Bool = false) -> some View {
         modifier(RecipeActionsModifier(selection: selection, findRecipes: findRecipes, addsAtTrailing: addsAtTrailing,
-                                       addsBesideSearch: addsBesideSearch))
+                                       addsBesideSearch: addsBesideSearch, movesUpWhenShort: movesUpWhenShort))
     }
 }
 

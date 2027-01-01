@@ -101,7 +101,6 @@ enum AppSettings {
         static let homeSections = "homeSections"
         static let hiddenHomeSections = "hiddenHomeSections"
         static let recentlyViewed = "recentlyViewed"
-        static let homeTipDismissed = "homeCustomizeTipDismissed"
         static let dismissedHomeCards = "dismissedHomeCards"
         static let recipeDetails = "recipeDetails"
         static let reminders = "syncGroceriesWithReminders"

@@ -3,6 +3,8 @@ import SwiftUI
 
 struct ImportURLView: View {
     @SheetDismiss private var dismiss
+    /// Imports this as soon as it opens.
+    var link: URL?
     let onReview: (ImportResult) -> Void
     @EnvironmentObject private var library: RecipeLibrary
 
@@ -44,6 +46,11 @@ struct ImportURLView: View {
                 }
             }
             .formStyle(.grouped)
+            .onAppear {
+                guard let link, address.isEmpty else { return }
+                address = link.absoluteString
+                importRecipe()
+            }
             .animation(.snappy, value: isLoading)
             .panelTitle("Import from Web or YouTube")
             #if os(iOS)

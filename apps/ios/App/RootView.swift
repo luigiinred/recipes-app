@@ -426,6 +426,9 @@ struct RootView: View {
             choose(.settings)
             router.showsSettings = false
         }
+        .onChange(of: router.editsKitchen) { _, edits in
+            if edits, shownSection != .home || !path.isEmpty { choose(.home) }
+        }
         .onChange(of: tabOrderRaw) {
             switch shownSection {
             case .discover, .settings: break

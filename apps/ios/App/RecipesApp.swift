@@ -5,7 +5,7 @@ import SwiftUI
 struct RecipesApp: App {
     @StateObject private var library = RecipeLibrary()
     @StateObject private var feeds = FeedLoader()
-    @StateObject private var cook = CookSession()
+    @StateObject private var cook = CookSession(restoringFrom: .standard)
     @StateObject private var timers = TimerCenter()
     @StateObject private var router = AppRouter.shared
     @StateObject private var mealie = MealieSyncController()
@@ -73,6 +73,9 @@ struct RecipesApp: App {
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { router.showsSettings = true }.keyboardShortcut(",", modifiers: .command)
+            }
+            CommandGroup(after: .sidebar) {
+                Button("Edit Kitchen") { router.editsKitchen = true }
             }
             // File → Take Photo with an iPhone or iPad, for a recipe page's photo.
             ImportFromDevicesCommands()

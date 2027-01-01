@@ -54,8 +54,8 @@ struct DesignSystemCatalogTests {
             },
             item("card-feed", "Cards", "Feed post card", width: 260, source: "FeedStreamView.swift · FeedCard",
                  note: "FeedShelf is 260 wide (300 on iPad); FeedRow uses 240.") { FeedCard(entry: feedEntry, source: "Smitten Kitchen") },
-            item("tile-page", "Tiles", "Home page tile", width: phoneContent, source: "RecipesHomeView.swift · HomePages",
-                 note: "PaperTile: 108 tall, corner 24, 10 apart, two or three to a row.") { HomePages(pages: [.planPage, .groceriesPage]) },
+            item("tile-page", "Tiles", "Home page tile", width: phoneContent, source: "KitchenPages.swift · KitchenPages",
+                 note: "WellRow: 64 tall, corner 18, 10 apart, two to a row.") { KitchenPages(pages: [.planPage, .groceriesPage]) },
             item("tile-tag", "Tiles", "Tag tile", width: 84, source: "RecipesHomeView.swift · TagTile",
                  note: "Minimum 84 wide, 16 apart.") {
                 TagTile(title: "Dinner", collection: .category("Dinner"), count: 12, width: 84)
