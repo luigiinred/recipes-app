@@ -45,6 +45,30 @@ struct OfflineLibraryTests {
         #expect(model.isFirstRead)
     }
 
+    @Test("a replaced photo shows its new version, and reading the library readies both sizes")
+    func replacedPhoto() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let recipe = try library.recipes.save(Recipe(title: "Pancakes"))
+        let photos = try Array(ScreenshotLibrary().images.values.prefix(2))
+        try library.images.save(photos[0], for: recipe.id)
+        let model = RecipeLibrary(opening: library, cache: cache)
+        await model.reload()
+        #expect(await model.loadThumbnail(for: recipe.id, size: .small) != nil)
+        #expect(model.cachedThumbnail(for: recipe.id) != nil)
+
+        await model.save(recipe, image: .set(photos[1]))
+        #expect(model.cachedThumbnail(for: recipe.id) == nil)
+        #expect(await model.loadThumbnail(for: recipe.id) != nil)
+        let stamp = try #require(model.imageStamps[recipe.id])
+        for _ in 0..<500 where !cache.hasThumbnails(for: recipe.id, stamp: stamp) { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(cache.hasThumbnails(for: recipe.id, stamp: stamp))
+
+        await model.save(recipe, image: .remove)
+        await model.snapshotWrite?.value
+        #expect(model.cachedThumbnail(for: recipe.id) == nil)
+        #expect(cache.thumbnail(for: recipe.id, stamp: stamp, size: .small) == nil)
+    }
+
     @Test("a recipe iCloud evicts from the device stays, and one deleted elsewhere goes")
     func evictedRecipesStay() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
