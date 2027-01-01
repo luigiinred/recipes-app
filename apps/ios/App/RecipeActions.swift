@@ -122,6 +122,18 @@ extension View {
     }
 }
 
+extension View {
+    /// Lets rows in a plain scroll view swipe, where the system can; elsewhere their menus hold the same actions.
+    @ViewBuilder
+    func swipeActionsOutsideLists() -> some View {
+        #if os(iOS)
+        if #available(iOS 27.0, *) { swipeActionsContainer() } else { self }
+        #else
+        self
+        #endif
+    }
+}
+
 struct RatingMenu: View {
     @EnvironmentObject private var library: RecipeLibrary
     let recipe: Recipe
