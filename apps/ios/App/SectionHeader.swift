@@ -1,3 +1,4 @@
+import RecipeKit
 import SwiftUI
 
 /// The one heading for a section or shelf: the title on the left, an optional View All at the right.
@@ -13,13 +14,19 @@ struct SectionHeader: View {
 
     let title: String
     var subtitle: String?
+    var food: Food?
     var accessory: Accessory?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
+            if let food {
+                FoodDisc(food: food)
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
+                    .padding(.trailing, 2)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 // A list dims its headers' hierarchical styles, so these are plain colors.
-                Text(title).appFont(.title3, weight: .semibold).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
+                Text(title).appFont(.title3, weight: .bold).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
                 if let subtitle { Text(subtitle).appFont(.subheadline).foregroundStyle(Color.secondary) }
             }
             Spacer(minLength: 8)

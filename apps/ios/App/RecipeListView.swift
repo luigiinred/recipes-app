@@ -132,9 +132,9 @@ struct RecipeListView: View {
             EmptyLibraryView()
         } else if items.isEmpty {
             #if os(iOS)
-            if subcategories.isEmpty { EmptyStateView(symbol: "tray", title: collection.title, message: "No recipes here yet.") }
+            if subcategories.isEmpty { EmptyStateView(symbol: "tray", food: FoodMatcher.food(forShelf: collection.title) ?? .bowl, title: collection.title, message: "No recipes here yet.") }
             #else
-            EmptyStateView(symbol: "tray", title: collection.title, message: "No recipes here yet.")
+            EmptyStateView(symbol: "tray", food: FoodMatcher.food(forShelf: collection.title) ?? .bowl, title: collection.title, message: "No recipes here yet.")
             #endif
         }
     }
@@ -200,11 +200,20 @@ struct RecipeListView: View {
 /// Shown in place of the recipes: shimmering rows until the first load finishes, then the empty library.
 struct EmptyLibraryView: View {
     @EnvironmentObject private var library: RecipeLibrary
+    @Environment(\.addRecipeItems) private var addRecipeItems
 
     var body: some View {
         if library.isLoaded {
-            EmptyStateView(symbol: "book.closed", title: "No recipes yet",
-                           message: "Tap the pencil to add one, share one from Safari, or use the recipes command-line tool.")
+            EmptyStateView(symbol: "book.closed", food: .cookie, title: "No recipes yet",
+                           message: "Save one from Safari, scan a cookbook page, or write your own.") {
+                if let addRecipeItems {
+                    Menu("Add a Recipe") { addRecipeItems }
+                        .menuStyle(.button)
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                }
+            }
         } else if let message = library.errorMessage {
             EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipes", message: message)
         } else {
@@ -348,6 +357,11 @@ private struct GridSpace: Equatable {
     var fold: CGRect?
 }
 
+extension EnvironmentValues {
+    /// The ways to add a recipe, as menu items, where a page offers them.
+    @Entry var addRecipeItems: AnyView?
+}
+
 struct FindRecipesAction {
     let title: String
     let perform: () -> Void
@@ -410,6 +424,7 @@ private struct RecipeActionsModifier: ViewModifier {
 
     private func actions(_ content: Content) -> some View {
         page(content)
+        .environment(\.addRecipeItems, AnyView(addItems))
         .overlay {
             if let progressMessage {
                 VStack(spacing: 4) {
@@ -428,6 +443,7 @@ private struct RecipeActionsModifier: ViewModifier {
                         Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
                         Button("Find Recipes for \(findRecipes.title)", systemImage: "sparkle.magnifyingglass", action: findRecipes.perform)
                     } label: { Label("More", systemImage: "ellipsis") }
+                    .tint(.primary)
                 }
             } else if addsBesideSearch {
                 #if os(iOS)
@@ -711,19 +727,27 @@ struct RecipeFacts: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.discover) private var scope
     let recipe: Recipe
-    var onPhoto = false
+    /// Set over a photo or on paper, where every mark takes the one color that reads there.
+    var label: Color?
 
     var body: some View {
         line
-            .appFont(.subheadline, weight: onPhoto ? .medium : nil)
-            .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            .appFont(.subheadline, weight: label == nil ? nil : .medium)
+            .foregroundStyle(label.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
             .lineLimit(1)
     }
 
     private var line: Text {
         let groups = [marks, facts].filter { !$0.isEmpty }.map { $0.dropFirst().reduce($0[0]) { $0 + Text("  ") + $1 } }
         guard let first = groups.first else { return Text(verbatim: "") }
-        return groups.dropFirst().reduce(first) { $0 + Text("  ·  ").foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.7)) : AnyShapeStyle(.tertiary)) + $1 }
+        return groups.dropFirst().reduce(first) { $0 + Text("  ·  ").foregroundStyle(separator) + $1 }
+    }
+
+    private var isOnPaper: Bool { label != nil && label != .white }
+
+    private var separator: AnyShapeStyle {
+        guard let label else { return AnyShapeStyle(.tertiary) }
+        return AnyShapeStyle(isOnPaper ? label : label.opacity(0.7))
     }
 
     private var marks: [Text] {
@@ -733,7 +757,7 @@ struct RecipeFacts: View {
             marks.append(Text("\(Image(systemName: "star.fill")) \(rating)").fontWeight(.semibold).foregroundStyle(.primary))
         }
         if shown.contains(.favorite), recipe.isFavorite {
-            marks.append(Text(Image(systemName: "heart.fill")).foregroundStyle(accent))
+            marks.append(Text(Image(systemName: "heart.fill")).foregroundStyle(isOnPaper ? label ?? accent : accent))
         }
         if shown.contains(.upNext), recipe.wantToCook {
             marks.append(Text(Image(systemName: "text.line.first.and.arrowtriangle.forward")).foregroundStyle(.primary))
@@ -756,15 +780,31 @@ struct RecipeFacts: View {
     }
 }
 
+/// A recipe as a card: its photo, or its food on paper when it has none. `detail` gets the color its text is drawn in.
+struct RecipePictureCard<Detail: View>: View {
+    @EnvironmentObject private var library: RecipeLibrary
+    let recipe: Recipe
+    @ViewBuilder let detail: (Color) -> Detail
+
+    var body: some View {
+        let onPaper = library.isLoaded && !library.hasImage(recipe.id)
+        ZStack {
+            if onPaper {
+                let food = FoodMatcher.match(recipe)
+                PaperCard(title: recipe.title, food: food, angle: Food.tilt(for: recipe.id)) { detail(food.paper.label) }.transition(.opacity)
+            } else {
+                PhotoCard(title: recipe.title) { RecipeImageView(recipe: recipe) } detail: { detail(.white) }.transition(.opacity)
+            }
+        }
+        .animation(Motion.settle, value: onPaper)
+    }
+}
+
 struct RecipeCard: View {
     let recipe: Recipe
 
     var body: some View {
-        PhotoCard(title: recipe.title) {
-            RecipeImageView(recipe: recipe)
-        } detail: {
-            RecipeFacts(recipe: recipe, onPhoto: true)
-        }
+        RecipePictureCard(recipe: recipe) { RecipeFacts(recipe: recipe, label: $0) }
         .recipeZoomSource(recipe.id, in: "card", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
     }
 }

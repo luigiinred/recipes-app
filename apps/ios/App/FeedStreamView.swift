@@ -677,7 +677,7 @@ struct FeedEntryRow: View {
 
     var body: some View {
         ThumbnailRow(title: entry.title) {
-            FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
+            FeedPhoto(url: entry.imageURL, title: entry.title).saturation(viewed ? 0.4 : 1)
                 .recipeZoomSource(entry.zoomID, in: "feedRow", cornerRadius: Radius.small)
         } subtitle: {
             if let date = entry.published { Text(date, format: .relative(presentation: .named)) }
@@ -786,20 +786,21 @@ extension FeedEntry {
 /// A post's photo, from the offline cache when it's saved there.
 struct FeedPhoto: View {
     let url: URL?
+    /// Names the food shown on paper when the post has no photo.
+    var title = ""
     @State private var saved: CGImage?
 
     var body: some View {
         Group {
-            if let saved {
+            if url == nil {
+                PaperPicture(food: FoodMatcher.food(named: title) ?? .bowl)
+            } else if let saved {
                 Image(decorative: saved, scale: 1).resizable().scaledToFill()
             } else {
                 AsyncImage(url: url) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
-                    ZStack {
-                        Color.secondary.opacity(0.12)
-                        Image(systemName: "fork.knife").font(.largeTitle).foregroundStyle(.tertiary)
-                    }
+                    Rectangle().fill(.well)
                 }
             }
         }
@@ -818,11 +819,16 @@ struct FeedCard: View {
     var viewed = false
 
     var body: some View {
-        PhotoCard(kicker: source, title: entry.title) {
-            FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
-        } detail: {
-            if let date = entry.published {
-                Text(date, format: .relative(presentation: .named)).appFont(.subheadline, weight: .medium).lineLimit(1)
+        Group {
+            if entry.imageURL == nil {
+                PaperCard(kicker: source, title: entry.title, food: FoodMatcher.food(named: entry.title) ?? .bowl) { date }
+                    .saturation(viewed ? 0.4 : 1)
+            } else {
+                PhotoCard(kicker: source, title: entry.title) {
+                    FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
+                } detail: {
+                    date
+                }
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -831,6 +837,13 @@ struct FeedCard: View {
         .recipeZoomSource(entry.zoomID, in: "feedCard", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
         .opacity(viewed ? 0.6 : 1)
         .accessibilityValue(viewed ? "Viewed" : "")
+    }
+
+    @ViewBuilder
+    private var date: some View {
+        if let date = entry.published {
+            Text(date, format: .relative(presentation: .named)).appFont(.subheadline, weight: .medium).lineLimit(1)
+        }
     }
 }
 

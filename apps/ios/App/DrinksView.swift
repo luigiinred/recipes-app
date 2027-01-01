@@ -318,7 +318,7 @@ private struct DrinksContent: View {
             if ingredients.isEmpty {
                 EmptyStateView.search(text)
             } else {
-                EmptyStateView(symbol: "wineglass", title: "No drinks", message: "Nothing has \(ingredients.map(\.title).formatted(.list(type: .and))). Try removing one.")
+                EmptyStateView(symbol: "wineglass", food: .glass, title: "No drinks", message: "Nothing has \(ingredients.map(\.title).formatted(.list(type: .and))). Try removing one.")
             }
         case .loaded(let found):
             VStack(alignment: .leading, spacing: 4) {

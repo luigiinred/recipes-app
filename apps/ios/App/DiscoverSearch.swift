@@ -306,7 +306,6 @@ struct OnlineResultCard: View {
 
 /// A video as YouTube shows it: the picture first, at 16:9, with its running time, then the title and channel.
 struct VideoResultCard: View {
-    @Environment(\.appAccent) private var accent
     let result: RecipeSearchResult
 
     var body: some View {
@@ -320,8 +319,8 @@ struct VideoResultCard: View {
                         image.resizable().scaledToFill()
                     } placeholder: {
                         ZStack {
-                            accent.opacity(0.12)
-                            Image(systemName: "play.rectangle").appFont(.largeTitle).foregroundStyle(accent.opacity(0.45))
+                            Rectangle().fill(.well)
+                            Image(systemName: "play.rectangle").appFont(.largeTitle).foregroundStyle(.tertiary)
                         }
                     }
                 }
@@ -386,7 +385,6 @@ private struct OnlineResultSource: View {
 }
 
 private struct OnlineResultImage: View {
-    @Environment(\.appAccent) private var accent
     let result: RecipeSearchResult
     let preview: PagePreview?
 
@@ -394,12 +392,7 @@ private struct OnlineResultImage: View {
         AsyncImage(url: result.imageURL ?? preview?.imageURL) { image in
             image.resizable().scaledToFill()
         } placeholder: {
-            ZStack {
-                accent.opacity(0.12)
-                Image(systemName: result.kind == .video ? "play.rectangle" : "fork.knife")
-                    .appFont(.title2)
-                    .foregroundStyle(accent.opacity(0.45))
-            }
+            Rectangle().fill(.well)
         }
     }
 }

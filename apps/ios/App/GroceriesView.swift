@@ -19,6 +19,7 @@ struct GroceriesView: View {
     private struct Group: Identifiable {
         let id: String
         let title: String
+        var food: Food?
         let items: [GroceryItem]
     }
 
@@ -30,7 +31,7 @@ struct GroceriesView: View {
         case .aisle:
             let byAisle = Dictionary(grouping: toBuy) { aisles.aisle(for: $0) }
             return GroceryAisle.allCases.compactMap { aisle in
-                byAisle[aisle].map { Group(id: aisle.rawValue, title: aisle.title, items: $0) }
+                byAisle[aisle].map { Group(id: aisle.rawValue, title: aisle.title, food: aisle.food, items: $0) }
             }
         case .recipe:
             let byRecipe = Dictionary(grouping: toBuy) { $0.recipeID.flatMap { library.recipe(id: $0)?.title } ?? "" }
@@ -52,7 +53,7 @@ struct GroceriesView: View {
                     }
                 } else {
                     ForEach(groups) { group in
-                        section(group.title) { ForEach(group.items) { row($0) } }
+                        section(group.title, food: group.food) { ForEach(group.items) { row($0) } }
                     }
                     Section { addField }
                 }
@@ -88,18 +89,20 @@ struct GroceriesView: View {
         }
         .overlay {
             if layout == .completed, completed.isEmpty {
-                EmptyStateView(symbol: "checkmark.circle", title: "Nothing completed", message: "Things you check off end up here.")
-            } else if layout == .toBuy, toBuy.isEmpty {
-                EmptyStateView(symbol: "cart", title: "Nothing to buy", message: "Add ingredients from any recipe.")
+                EmptyStateView(symbol: "checkmark.circle", food: .basil, title: "Nothing completed", message: "Things you check off end up here.")
+            } else if layout == .toBuy ? toBuy.isEmpty : library.groceries.isEmpty, !addingItem {
+                EmptyStateView(symbol: "cart", food: .radish, title: "Nothing to buy", message: "Add ingredients from any recipe.")
+                    .padding(.top, layout == .completed ? 0 : 52)
+                    .allowsHitTesting(false)
             }
         }
         .modifier(GroceriesChrome(embedded: embedded, title: layout == .completed ? "Completed" : "Groceries", showsMenu: layout != .completed))
     }
 
     @ViewBuilder
-    private func section(_ title: String?, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: String?, food: Food? = nil, @ViewBuilder content: () -> some View) -> some View {
         if let title {
-            Section { content() } header: { SectionHeader(title: title) }
+            Section { content() } header: { SectionHeader(title: title, food: food) }
         } else {
             Section { content() }
         }
@@ -268,6 +271,7 @@ struct GroceriesMenu: ToolbarContent {
                 }
                 .disabled(library.groceries.isEmpty)
             }
+            .tint(.primary)
             .confirmationDialog("Clear the whole grocery list?", isPresented: $confirmingClearAll, titleVisibility: .visible) {
                 Button("Clear All", role: .destructive) { Task { await library.clearAllGroceries() } }
             } message: {

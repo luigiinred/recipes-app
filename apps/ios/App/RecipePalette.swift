@@ -78,6 +78,17 @@ struct RecipePalette: DynamicProperty {
     }
 }
 
+extension Paper {
+    /// A recipe with no photo takes the color of the paper its food lies on.
+    var recipeColor: RecipeColor { Self.recipeColors[self] ?? .cocoa }
+
+    private static let recipeColors = Dictionary(uniqueKeysWithValues: allCases.map { paper in
+        let fill = paper.fill.color(in: .light).resolve(in: EnvironmentValues())
+        let color = OKLCH(RecipeColor.Tone(red: Double(fill.red), green: Double(fill.green), blue: Double(fill.blue)))
+        return (paper, RecipeColor(hue: color.hue, chroma: color.chroma))
+    })
+}
+
 extension View {
     /// Puts a recipe's own color in place of the chosen accent, for everything inside. Nil leaves the accent alone.
     func recipeTinted(_ tint: Color?) -> some View { modifier(RecipeTinted(recipeTint: tint)) }

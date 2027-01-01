@@ -106,7 +106,7 @@ struct ThemeSnapshotTests {
 
     @Test("paper reaches the bottom of an idea")
     func paperIdea() {
-        with(.light, .paper) { assertPageSnapshots(of: RecipeDetailView(recipe: Recipe(title: "Sunday Sauce", summary: "Nonna's, from memory.")), coverage: .sheet) }
+        with(.light, .paper) { assertPageSnapshots(of: RecipeDetailView(recipe: Recipe(id: UUID(uuidString: "5A5A5A5A-0000-0000-0000-0000000000AA")!, title: "Sunday Sauce", summary: "Nonna's, from memory.")), coverage: .sheet) }
     }
 
     @Test("a recipe's timeline")

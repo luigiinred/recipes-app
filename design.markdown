@@ -15,7 +15,7 @@ What the app does today, taken from the code. Where a value is a choice rather t
 
 | Role | Value | Where |
 |---|---|---|
-| Accent | `Theme.accent` = sRGB `0.86, 0.28, 0.22` (`#DB4738`, a tomato red) | Cook-mode timer chips and progress, prominent glass buttons, ingredient "ready" state, placeholder photo tint |
+| Accent | `Theme.accent` = sRGB `0.86, 0.28, 0.22` (`#DB4738`, a tomato red) | Cook-mode timer chips and progress, prominent glass buttons, ingredient "ready" state |
 | Text | `.primary`, `.secondary`, `.tertiary` | All text. `.secondary` is the most used style by far (about 40 uses) |
 | Surfaces | System backgrounds, `.regularMaterial`, `.bar`, glass | Lists and grouped screens use system backgrounds; floating controls use glass or material |
 | Destructive and errors | `.red` | Delete actions, import failure text |
@@ -25,9 +25,20 @@ What the app does today, taken from the code. Where a value is a choice rather t
 Notes:
 
 - There is no `AccentColor` asset. The accent is applied per view with `.tint(Theme.accent)`, so a new screen has to opt in.
-- A recipe with no photo gets a gradient of the accent at 22% to 8% opacity with a `fork.knife` glyph at 45%.
+- A recipe with no photo gets its food cut out on paper. See Paper below.
 - Timer pills in cook-mode text are the accent at 14% opacity.
 - Always reference `Theme.accent`. Don't copy the numbers.
+
+### Paper
+
+Anything the app draws itself is flat paper with a cut-out food: a recipe with no photo, a Kitchen tile, an empty screen. Photos never get paper, a tint or a food on top.
+
+- `Paper` has ten fixed colors, each with a cream or ink label at full strength. They don't follow the theme or the accent, and darken 12% in dark mode.
+- `Food` has 33 drawings, each with the paper it stands out on. `FoodMatcher` in RecipeKit picks one from a recipe's title, tags and ingredients, by whole words, and stores nothing.
+- Use `PaperCard`, `PaperTile`, `PaperPicture`, `FoodDisc` and `FoodCapsule` rather than drawing paper by hand.
+- The art is in `apps/ios/app-store/design/templates`. After changing it, run `apps/ios/bin/export-food-art`.
+- Errors, searches that found nothing and Settings keep a plain symbol.
+- Quiet grouped areas fill with `.well`, not a wash of the accent.
 
 ### App icon and brand
 
@@ -84,7 +95,7 @@ Rules:
 | Corner radius | 8, 10, 12 (cards, step photos), 20 (tour cards and floating panels) | Pills and timers are full capsules. Continuous corner style is set in only two places, so most radii use the SwiftUI default |
 | Materials | `.regularMaterial` for floating panels, `.bar` for bottom bars | |
 | Glass | `.glassEffect(.regular, in: Capsule())` for floating pills. `.tint(Theme.accent)` for the primary one. `.buttonStyle(.glass)` in cook mode | iOS 26 and macOS 26 |
-| Photos | 4:3 on recipe cards, 16:10 for step photos, `scaledToFill`, clipped | Recipes without photos fall back to the accent gradient |
+| Photos | 4:3 on recipe cards, 16:10 for step photos, `scaledToFill`, clipped | Recipes without photos use paper |
 
 Layouts respond to width, not device: ingredients and steps sit side by side when there is room, and iPad and Mac use a three-column split (collections, recipes, recipe).
 
@@ -93,7 +104,7 @@ Layouts respond to width, not device: ingredients and steps sit side by side whe
 - **Buttons:** `.borderedProminent` for the one primary action on a screen, `.bordered` for secondary, `.glass` for controls floating over content. Destructive actions use `.red`.
 - **Chips:** laid out by `ChipFlow` (wrapping). Timer pills in cook mode are drawn as capsules in the accent at low opacity.
 - **Lists:** compact list is the default, with photo cards one tap away. Swipe actions are user-configurable.
-- **Empty states:** `EmptyStateView` with an SF Symbol and a short sentence-case title.
+- **Empty states:** `EmptyStateView` with a food on paper, or a plain SF Symbol for errors, and a short sentence-case title.
 - **Icons:** SF Symbols only. `fork.knife` stands for "recipe" and `book.closed` for the Recipes tab.
 - **Haptics:** `.sensoryFeedback` is used sparingly, for example after adding sample data.
 

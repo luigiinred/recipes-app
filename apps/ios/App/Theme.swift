@@ -478,16 +478,13 @@ extension ShapeStyle where Self == WellStyle {
     static var well: WellStyle { WellStyle() }
 }
 
-extension Motion {
-    /// Color and photo fades.
-    static let settle = Animation.smooth(duration: 0.4)
-}
-
 extension View {
     /// `raised` rows are cards on the page, as in inset grouped lists; the rest sit flush on it.
     func themedRow(raised: Bool = false) -> some View { modifier(ThemedRow(raised: raised)) }
     func appTheme() -> some View { modifier(AppThemeModifier()) }
     func appFont(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> some View { modifier(AppFont(style: style, weight: weight)) }
+    /// A screen's or a recipe's title; one to a screen.
+    func displayTitle() -> some View { appFont(.largeTitle, weight: .heavy).tracking(-0.4) }
     /// The small uppercase label over a block of content.
     func eyebrow() -> some View { appFont(.caption, weight: .semibold).tracking(1).textCase(.uppercase) }
     func themedCanvas(_ isOn: Bool = true) -> some View { modifier(ThemedCanvas(isOn: isOn)) }

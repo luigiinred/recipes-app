@@ -61,7 +61,7 @@ enum StirFryScene {
     ]
 
     static func pose(_ c: MascotCharacter, _ t: Double, tossing: Bool) -> Pose {
-        typealias M = Motion
+        typealias M = MascotEasing
         let baked = Double(Arms.baked(c, "r"))
         let rest = -90 - baked
         let sq = tossing ? M.keys(t, [(0, 0), (0.2, 1), (0.3, 0), (1, 0)]) : 0
@@ -111,7 +111,7 @@ enum StirFryScene {
         let wok = SVGRig.named(tossing ? "wok" : "wok-empty")
         var p = pose(c, t, tossing: tossing)
         let happy = tossing && t >= 0.28 && t < 0.7
-        let blink = Motion.blink(t, at: 0.9, width: 0.04)
+        let blink = MascotEasing.blink(t, at: 0.9, width: 0.04)
         p["eye-l"] = BonePose(sy: blink)
         p["eye-r"] = BonePose(sy: blink)
 
@@ -150,7 +150,7 @@ enum StirFryScene {
                 let drift = 10 * sin(2 * .pi * (0.8 * u + 0.37 * Double(k)))
                 let x = anchor.x + CGFloat(k - 2) * 6 + CGFloat(drift)
                 let y = anchor.y - 38 - CGFloat(90 * u)
-                let opacity = Motion.smooth(min(1, u / 0.35)) * pow(1 - u, 1.2) * 0.85
+                let opacity = MascotEasing.smooth(min(1, u / 0.35)) * pow(1 - u, 1.2) * 0.85
                 let puff = Path { path in
                     for (dx, dy, rr) in [(CGFloat(0), CGFloat(0), r), (r * 0.8, r * 0.25, r * 0.75), (-r * 0.7, r * 0.3, r * 0.6)] {
                         path.addEllipse(in: CGRect(x: x + dx - rr, y: y + dy - rr, width: 2 * rr, height: 2 * rr))
@@ -197,7 +197,7 @@ enum BookScene {
     }
 
     private static func basePose(_ c: MascotCharacter, _ t: Double, lean: Double) -> Pose {
-        typealias M = Motion
+        typealias M = MascotEasing
         var p: Pose = ["root": BonePose(), "body": BonePose(rot: lean + 0.8 * M.sine(t), sx: 1 - 0.008 * M.sine(t), sy: 1 + 0.018 * M.sine(t))]
         switch c {
         case .chili:
@@ -226,7 +226,7 @@ enum BookScene {
     }
 
     private static func turning(_ rig: SVGRig, _ c: MascotCharacter, _ t: Double, _ yb: CGFloat) -> (Pose, Double) {
-        typealias M = Motion
+        typealias M = MascotEasing
         var p = basePose(c, t, lean: 1.5 * M.keys(t, [(0, 0), (0.3, 1), (0.7, 0), (1, 0)]))
         let phi = M.keys(t, [(0, 0), (0.14, 0), (0.5, 62), (0.6, 70), (0.8, 180), (1, 180)])
         let rest = CGPoint(x: spine + half - 12, y: yb + 16)
@@ -266,16 +266,16 @@ enum BookScene {
                 return (CGPoint(x: at.x, y: at.y - 3 * abs(CGFloat(sin(2 * .pi * q * 7)))), (q * 3).truncatingRemainder(dividingBy: 1) < 0.8)
             }
             if k < 3, t >= start + rowLength, t < start + rowStep {
-                return (lerp(row.1, rows[k + 1].0, CGFloat(Motion.smooth((t - start - rowLength) / (rowStep - rowLength)))), false)
+                return (lerp(row.1, rows[k + 1].0, CGFloat(MascotEasing.smooth((t - start - rowLength) / (rowStep - rowLength)))), false)
             }
         }
         let end = rowStart + rowStep * 3 + rowLength
-        if t >= end { return (lerp(rows[3].1, rows[0].0, CGFloat(Motion.smooth(min(1, (t - end) / 0.09)))), false) }
+        if t >= end { return (lerp(rows[3].1, rows[0].0, CGFloat(MascotEasing.smooth(min(1, (t - end) / 0.09)))), false) }
         return (rows[0].0, false)
     }
 
     private static func writing(_ rig: SVGRig, _ c: MascotCharacter, _ t: Double, _ yb: CGFloat) -> (Pose, CGPoint, CGPoint) {
-        var p = basePose(c, t, lean: 2 * Motion.keys(t, [(0, 0), (0.1, 1), (0.8, 1), (0.95, 0), (1, 0)]))
+        var p = basePose(c, t, lean: 2 * MascotEasing.keys(t, [(0, 0), (0.1, 1), (0.8, 1), (0.95, 0), (1, 0)]))
         let tip = nib(t, yb).0
         aim(rig, c, &p, "r", at: CGPoint(x: tip.x - tipOffset.x, y: tip.y - tipOffset.y))
         aim(rig, c, &p, "l", at: CGPoint(x: spine - half + 18, y: yb + 20))
@@ -298,7 +298,7 @@ enum BookScene {
             (pose, phi) = turning(rig, c, t, yb)
             happy = t > 0.5 && t < 0.85
         }
-        let blink = Motion.blink(t, at: 0.9, width: 0.04)
+        let blink = MascotEasing.blink(t, at: 0.9, width: 0.04)
         pose["eye-l"] = BonePose(sy: blink)
         pose["eye-r"] = BonePose(sy: blink)
         let faces = ["eyes-open": !happy, "eyes-happy": happy]
@@ -310,7 +310,7 @@ enum BookScene {
         drawBook(in: &ctx, yb: yb)
         if isWriting {
             let inkTill = min(t, rowStart + rowStep * 3 + rowLength)
-            let fade = 1 - Motion.smooth(max(0, (t - 0.9) / 0.1))
+            let fade = 1 - MascotEasing.smooth(max(0, (t - 0.9) / 0.1))
             ink(in: &ctx, yb: yb, until: inkTill, opacity: fade)
         } else {
             flipping(in: &ctx, yb: yb, angle: phi)

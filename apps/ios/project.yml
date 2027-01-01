@@ -113,6 +113,7 @@ targets:
       - App/Theme.swift
       - App/RecipeLink.swift
       - App/Mascot
+      - App/Paper
       - App/MascotStyle.swift
       - App/Assets.xcassets
     dependencies:

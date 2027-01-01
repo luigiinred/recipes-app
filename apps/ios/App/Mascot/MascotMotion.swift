@@ -14,7 +14,7 @@ struct MascotFrame {
 }
 
 /// Easing, keyframes and waves shared by every animation. Time is a fraction of a loop, 0 to 1.
-enum Motion {
+enum MascotEasing {
     static func smooth(_ x: Double) -> Double { x * x * (3 - 2 * x) }
 
     /// Keyframes `(time, value)` with eased steps between them, looping.
@@ -39,7 +39,7 @@ enum Motion {
 extension MascotFrame {
     /// Blinks both eyes; call after the rest of the pose is set.
     mutating func blink(_ t: Double, at: Double = 0.62, width: Double = 0.07) {
-        let s = Motion.blink(t, at: at, width: width)
+        let s = MascotEasing.blink(t, at: at, width: width)
         pose["eye-l"] = BonePose(sy: s)
         pose["eye-r"] = BonePose(sy: s)
     }
@@ -48,7 +48,7 @@ extension MascotFrame {
 /// The simple loops: a character on its own.
 enum MascotMotions {
     static func idle(_ c: MascotCharacter, _ t: Double) -> MascotFrame {
-        typealias M = Motion
+        typealias M = MascotEasing
         var f = MascotFrame()
         f.pose["body"] = BonePose(sx: 1 - 0.012 * M.sine(t), sy: 1 + 0.026 * M.sine(t))
         f.pose["arm-l"] = BonePose(rot: 4 * M.sine(t, 1, 0.15))
@@ -70,7 +70,7 @@ enum MascotMotions {
     }
 
     static func wave(_ c: MascotCharacter, _ t: Double) -> MascotFrame {
-        typealias M = Motion
+        typealias M = MascotEasing
         var f = MascotFrame()
         let lift = M.keys(t, [(0, 0), (0.14, 1), (0.86, 1), (1, 0)])
         let w = M.sine(t, 3)
@@ -106,7 +106,7 @@ enum MascotMotions {
     }
 
     static func hop(_ c: MascotCharacter, _ t: Double) -> MascotFrame {
-        typealias M = Motion
+        typealias M = MascotEasing
         var f = MascotFrame()
         let (lift, k, air) = hopCurve(t)
         let amount = k < 0 ? 0.09 : 0.07
@@ -140,7 +140,7 @@ enum MascotMotions {
 
     /// Lift in points, squash (-1) to stretch (+1), and 1 while airborne.
     private static func hopCurve(_ t: Double) -> (Double, Double, Double) {
-        let s = Motion.smooth
+        let s = MascotEasing.smooth
         if t < 0.22 { return (0, -s(t / 0.22), 0) }
         if t < 0.30 { return (0, -1 + 2 * s((t - 0.22) / 0.08), 0) }
         if t < 0.68 { let u = (t - 0.30) / 0.38; return (44 * sin(.pi * u), 1 - 0.6 * s(u), 1) }
@@ -152,7 +152,7 @@ enum MascotMotions {
     /// The lemon biting something sour. Only the lemon has the face for it.
     static func sour(_ c: MascotCharacter, _ t: Double) -> MascotFrame {
         guard c == .lemon else { return hop(c, t) }
-        typealias M = Motion
+        typealias M = MascotEasing
         var f = MascotFrame()
         let env = M.keys(t, [(0, 0), (0.2, 0), (0.28, 1), (0.74, 1), (0.86, 0), (1, 0)])
         let shake = env * M.sine(t, 9)
