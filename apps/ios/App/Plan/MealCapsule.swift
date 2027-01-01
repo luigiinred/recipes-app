@@ -46,16 +46,15 @@ struct MealCapsule: View {
     var body: some View {
         if let caption {
             VStack(alignment: .leading, spacing: 2) {
-                mark(40).frame(width: 40, height: 40).padding(.leading, -2)
-                Text(caption)
-                    .appFont(captionStyle, weight: .bold)
-                    .minimumScaleFactor(0.8)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                mark(40).frame(width: 40, height: 40)
+                ViewThatFits(in: .horizontal) {
+                    words(caption, captionStyle)
+                    words(caption, .caption2)
+                }
                 if let detail { Text(detail).appFont(captionStyle).lineLimit(1).minimumScaleFactor(0.8) }
             }
             .foregroundStyle(look.paper.label)
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 7)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(look.paper.fill, in: shape)
@@ -69,6 +68,19 @@ struct MealCapsule: View {
                 .contentShape(Capsule())
                 .contentShape(.dragPreview, Capsule())
         }
+    }
+
+    /// Fits only where its longest word does, so a narrow card sets smaller type before it breaks a word.
+    private func words(_ caption: String, _ style: Font.TextStyle) -> some View {
+        let longest = caption.components(separatedBy: CharacterSet(charactersIn: " -")).max { $0.count < $1.count } ?? ""
+        return ZStack(alignment: .topLeading) {
+            Text(longest).lineLimit(1).hidden()
+            Text(caption)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.leading)
+                .frame(idealWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .appFont(style, weight: .bold)
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Self.cardRadius, style: .continuous) }
