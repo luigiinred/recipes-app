@@ -43,6 +43,8 @@ struct KitchenHighlights<RecipeMenu: View>: View {
     @ViewBuilder let recipeMenu: (Recipe) -> RecipeMenu
 
     private var index: Int { pages.firstIndex { $0.id == showing } ?? 0 }
+    /// Beside a photo the dots go under the words, as they'd vanish over a pale plate.
+    private var shift: CGFloat { style.isWide ? width * 0.24 : 0 }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -61,7 +63,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
                     NextMealView(dish: page.dish, look: page.look, style: style, now: now, insets: insets, margin: margin, room: room)
                         .frame(width: width)
                         .frame(maxHeight: .infinity)
-                        .modifier(PageMenu(recipe: page.dish.recipe, menu: recipeMenu))
+                        .modifier(PageMenu(recipe: page.dish.recipe, isCooking: page.dish.showsTimer, menu: recipeMenu))
                         .accessibilityHidden(page.id != showing)
                 }
             }
@@ -72,6 +74,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         .scrollPosition($position)
         .onAppear { position.scrollTo(id: showing) }
         .onChange(of: width) { position.scrollTo(id: showing) }
+        .onChange(of: pages.map(\.id)) { position.scrollTo(id: showing) }
         .onChange(of: showing) { if !isDragged { position.scrollTo(id: showing) } }
         .onScrollPhaseChange { _, phase in isDragged = phase == .tracking || phase == .interacting || phase == .decelerating }
         .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / max($0.containerSize.width, 1)).rounded()) } action: { _, index in
@@ -94,7 +97,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
             }
         }
         .animation(reduceMotion ? Motion.reduced : Motion.turn, value: showing)
-        .modifier(PagerTint(colors: pages.map(\.look.label), width: width, travel: travel))
+        .modifier(PagerTint(colors: pages.map(\.look.label), width: width, shift: shift, travel: travel))
         .padding(.horizontal, 24)
         .padding(.vertical, 10)
         .overlay {
@@ -119,6 +122,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         .focused($isFocused)
         .focusEffectDisabled()
         .padding(.bottom, style.isSide ? 12 : Radius.page + 8)
+        .offset(x: shift)
     }
 
     @discardableResult
@@ -147,6 +151,8 @@ private final class PagerTravel {
 private struct PagerTint: ViewModifier {
     let colors: [Color]
     let width: CGFloat
+    /// How far the content is from the middle of the page.
+    let shift: CGFloat
     let travel: PagerTravel
 
     func body(content: Content) -> some View {
@@ -155,7 +161,7 @@ private struct PagerTint: ViewModifier {
                 ForEach(colors.indices, id: \.self) { Rectangle().fill(colors[$0]).frame(width: width) }
             }
             .fixedSize(horizontal: true, vertical: false)
-            .offset(x: CGFloat(colors.count - 1) * width / 2 - travel.offset)
+            .offset(x: CGFloat(colors.count - 1) * width / 2 - shift - travel.offset)
         }
         .mask { content }
     }
@@ -164,12 +170,17 @@ private struct PagerTint: ViewModifier {
 /// The recipe's usual menu, with its picture rather than the whole band lifted off the page.
 private struct PageMenu<Menu: View>: ViewModifier {
     @EnvironmentObject private var library: RecipeLibrary
+    @EnvironmentObject private var cook: CookSession
     let recipe: Recipe?
+    let isCooking: Bool
     let menu: (Recipe) -> Menu
 
     func body(content: Content) -> some View {
         if let recipe {
-            content.contextMenu { menu(recipe) } preview: {
+            content.contextMenu {
+                if isCooking { Button("Stop Cooking", systemImage: "stop.circle") { cook.finish() } }
+                menu(recipe)
+            } preview: {
                 RecipeImageView(recipe: recipe).frame(width: 280, height: 210).environmentObject(library)
             }
         } else {
