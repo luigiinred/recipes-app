@@ -1,12 +1,15 @@
 import Foundation
 
 /// Words in Up Next that aren't a recipe yet, such as "eggs", until they're made an idea or a recipe is found for them.
-public struct UpNextNote: Codable, Identifiable, Hashable, Sendable {
+public struct UpNextNote: LibraryDocument, Hashable {
     public var id: UUID
     public var title: String
     public var queuedAt: Date
     public var createdAt: Date
     public var updatedAt: Date
+
+    private enum CodingKeys: CodingKey { case id, title, queuedAt, createdAt, updatedAt }
+    public static var knownFields: any CodingKey.Type { CodingKeys.self }
 
     public init(id: UUID = UUID(), title: String, queuedAt: Date = Date(), createdAt: Date = Date(), updatedAt: Date = Date()) {
         self.id = id

@@ -235,7 +235,8 @@ struct RecipeEditorView: View {
     /// The editor's rows: each section heading, then its ingredients.
     static func rows(for recipe: Recipe) -> [EditableIngredient] {
         recipe.ingredientGroups.flatMap { group -> [EditableIngredient] in
-            let heading = group.title.map { [EditableIngredient(heading: $0)] } ?? []
+            let section = recipe.ingredientSections.last { $0.start == group.items.first?.index }
+            let heading = group.title.map { [EditableIngredient(heading: $0, section: section)] } ?? []
             return heading + group.items.map { EditableIngredient(parsing: $0.text, customUnits: CustomUnits.all) }
         }
     }
@@ -454,7 +455,10 @@ struct RecipeEditorView: View {
         var sections: [IngredientSection] = []
         for row in ingredients {
             if row.isHeading {
-                sections.append(IngredientSection(title: row.item, start: texts.count))
+                var section = row.section ?? IngredientSection(title: "", start: 0)
+                section.title = row.item
+                section.start = texts.count
+                sections.append(section)
             } else if !row.text.isEmpty {
                 texts.append(row.text)
             }
@@ -512,11 +516,14 @@ struct EditableIngredient: Identifiable, Hashable {
     var item = ""
     /// A section heading (its title is in `item`) rather than an ingredient.
     var isHeading = false
+    /// The saved section this heading edits.
+    var section: IngredientSection?
 
     init() {}
 
-    init(heading: String) {
+    init(heading: String, section: IngredientSection? = nil) {
         item = heading
+        self.section = section
         isHeading = true
     }
 

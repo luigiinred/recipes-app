@@ -38,7 +38,9 @@ public enum RecipeStandards {
             let trimmed = title.trimmingCharacters(in: CharacterSet(charactersIn: ":").union(.whitespaces))
             guard !trimmed.isEmpty, section.start >= 0, section.start < ingredientCount else { continue }
             if result.last?.start == section.start { result.removeLast() }
-            result.append(IngredientSection(title: trimmed, start: section.start))
+            var kept = section
+            kept.title = trimmed
+            result.append(kept)
         }
         return result
     }
@@ -166,7 +168,8 @@ extension Recipe {
             }
         }
         recipe.ingredients = cleanedIngredients
-        let moved = ingredientSections.map { IngredientSection(title: $0.title, start: landing.indices.contains($0.start) ? landing[$0.start] : cleanedIngredients.count) }
+        var moved = ingredientSections
+        for index in moved.indices { moved[index].start = landing.indices.contains(moved[index].start) ? landing[moved[index].start] : cleanedIngredients.count }
         recipe.ingredientSections = RecipeStandards.standardSections(moved + headings, ingredientCount: cleanedIngredients.count)
 
         var expanded: [(text: String, origin: Int, isFirst: Bool)] = []

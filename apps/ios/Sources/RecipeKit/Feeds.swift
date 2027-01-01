@@ -1,10 +1,13 @@
 import Foundation
 
-public struct Feed: Codable, Identifiable, Hashable, Sendable {
+public struct Feed: LibraryDocument, Hashable {
     public var id: UUID
     public var url: String
     public var title: String
     public var createdAt: Date
+
+    private enum CodingKeys: CodingKey { case id, url, title, createdAt }
+    public static var knownFields: any CodingKey.Type { CodingKeys.self }
 
     public init(id: UUID = UUID(), url: String, title: String, createdAt: Date = Date()) {
         self.id = id

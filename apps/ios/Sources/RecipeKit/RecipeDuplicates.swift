@@ -71,6 +71,7 @@ public enum RecipeDuplicates {
         if kept.ingredientSections.isEmpty { kept.ingredientSections = other.ingredientSections }
         if kept.stepTimestamps.isEmpty { kept.stepTimestamps = other.stepTimestamps }
         if kept.stepImages.compactMap({ $0 }).isEmpty { kept.stepImages = other.stepImages }
+        kept.unknownFields.fill(from: other.unknownFields)
         return kept
     }
 

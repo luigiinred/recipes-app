@@ -180,6 +180,22 @@ final class ServerSyncTests: XCTestCase {
         XCTAssertNil(local("Recipes/\(b).json"))
     }
 
+    func testAnOlderAppWinningAConflictKeepsFieldsItDoesntKnow() async throws {
+        let path = "Recipes/\(a).json"
+        server.put(path, doc("Soup"))
+        let sync = makeSync()
+        try await sync.sync()
+        server.put(path, #"{"title":"Soup","servings":4,"nutrition":{"calories":402},"updatedAt":"2026-02-01T00:00:00Z"}"#)
+        try writeLocal(path, doc("Stew", updatedAt: "2026-03-01T00:00:00Z"))
+        let report = try await sync.sync()
+        XCTAssertEqual(report.conflicts, 1)
+        let merged = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(XCTUnwrap(server.text(path)).utf8)) as? NSDictionary)
+        XCTAssertEqual(merged, ["title": "Stew", "nutrition": ["calories": 402], "updatedAt": "2026-03-01T00:00:00Z"])
+        XCTAssertEqual(local(path), server.text(path))
+        let again = try await sync.sync()
+        XCTAssertEqual(again, ServerSync.Report())
+    }
+
     func testTheNewerEditWinsWhenBothSidesChanged() async throws {
         server.put("Recipes/\(a).json", doc("Original"))
         server.put("Recipes/\(b).json", doc("Original"))

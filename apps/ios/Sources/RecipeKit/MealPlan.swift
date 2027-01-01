@@ -17,7 +17,7 @@ public enum Meal: String, Codable, CaseIterable, Sendable {
     public var order: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 }
 
-public struct MealPlanEntry: Codable, Identifiable, Hashable, Sendable {
+public struct MealPlanEntry: LibraryDocument, Hashable {
     public var id: UUID
     public var recipeID: UUID?
     public var title: String
@@ -27,6 +27,9 @@ public struct MealPlanEntry: Codable, Identifiable, Hashable, Sendable {
     public var updatedAt: Date
     /// Where it sits among the day's meals of its kind, once someone has dragged it into place.
     public var position: Double?
+
+    private enum CodingKeys: CodingKey { case id, recipeID, title, day, meal, createdAt, updatedAt, position }
+    public static var knownFields: any CodingKey.Type { CodingKeys.self }
 
     public init(
         id: UUID = UUID(),
