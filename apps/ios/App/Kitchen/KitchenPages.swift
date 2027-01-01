@@ -87,7 +87,7 @@ struct KitchenPages: View {
         case .groceriesPage:
             if explains { return "A shopping list, sorted by aisle" }
             let left = library.groceries.count { !$0.isChecked }
-            return left == 0 ? "Nothing to buy" : "\(left) to buy"
+            return left == 0 ? "No items" : "\(left) to buy"
         case .discoverPage:
             if explains { return "Follow recipe sites and save from them" }
             let new = feeds.items(for: library.feeds).count { !feeds.isViewed($0.entry) }
@@ -96,7 +96,7 @@ struct KitchenPages: View {
             if explains { return "Give each dinner a day" }
             let today = DayKey.string(from: referenceDate ?? Date())
             let planned = library.mealPlan.count { $0.day >= today }
-            return planned == 0 ? "Nothing planned" : "\(planned) planned"
+            return planned == 0 ? "No meals" : "\(planned) planned"
         case .drinksPage:
             let saved = library.favoriteDrinks.count
             return saved == 0 ? "Cocktails" : saved == 1 ? "1 favorite" : "\(saved) favorites"

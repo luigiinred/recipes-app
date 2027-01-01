@@ -8,6 +8,8 @@ struct KitchenSectionsList: View {
     @AppStorage(AppSettings.Key.homeSections) private var orderRaw = ""
     @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenRaw = ""
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
+    @AppStorage(AppSettings.Key.hiddenHighlights) private var hiddenHighlights: String?
+    @State private var showsKinds = false
     @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
     /// An inspector is narrow on any device, so it's told rather than guessing from its own width.
     var hasSidebar: Bool?
@@ -32,15 +34,17 @@ struct KitchenSectionsList: View {
         List {
             Section {
                 ForEach(listed) { section in
-                    Toggle(isOn: Binding(
-                        get: { !hidden.contains(section) },
-                        set: { (orderRaw, hiddenRaw) = HomeSection.showing(section, $0, order: orderRaw, hidden: hiddenRaw) }
-                    )) {
-                        Label(section.title, systemImage: section.symbol)
+                    Group {
+                        if section == .today { highlights(isOn: isShown(section, hidden)) } else {
+                            Toggle(isOn: isShown(section, hidden)) { Label(section.title, systemImage: section.symbol) }
+                        }
                     }
                     .themedRow(raised: true)
                 }
-                .onMove { (orderRaw, hiddenRaw) = HomeSection.moving(listed, from: $0, to: $1, order: orderRaw, hidden: hiddenRaw) }
+                .onMove { from, to in
+                    hiddenHighlights = HomeSection.keptHighlights(hiddenHighlights, hidden: hiddenRaw)
+                    (orderRaw, hiddenRaw) = HomeSection.moving(listed, from: from, to: to, order: orderRaw, hidden: hiddenRaw)
+                }
             }
             if !dismissedCardsRaw.isEmpty {
                 Section {
@@ -52,12 +56,46 @@ struct KitchenSectionsList: View {
         .environment(\.editMode, .constant(.active))
         #endif
     }
+
+    private func isShown(_ section: HomeSection, _ hidden: Set<HomeSection>) -> Binding<Bool> {
+        Binding { !hidden.contains(section) } set: { shown in
+            hiddenHighlights = HomeSection.keptHighlights(hiddenHighlights, hidden: hiddenRaw)
+            (orderRaw, hiddenRaw) = HomeSection.showing(section, shown, order: orderRaw, hidden: hiddenRaw)
+        }
+    }
+
+    /// Its name opens a switch for each kind of page, in the same row so the row still moves as one.
+    private func highlights(isOn: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button { withAnimation(Motion.turn) { showsKinds.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Label { Text(HomeSection.today.title).foregroundStyle(Color.primary) } icon: { Image(systemName: HomeSection.today.symbol).foregroundStyle(.tint) }
+                        Image(systemName: "chevron.right").appFont(.caption, weight: .semibold).foregroundStyle(.secondary).rotationEffect(.degrees(showsKinds ? 90 : 0))
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 30)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Choose Highlights")
+                .accessibilityValue(showsKinds ? "Expanded" : "Collapsed")
+                Toggle(HomeSection.today.title, isOn: isOn).labelsHidden()
+            }
+            if showsKinds {
+                let off = HomeSection.highlightsOff(HomeSection.keptHighlights(hiddenHighlights, hidden: hiddenRaw), hidden: "")
+                ForEach(Highlights.Kind.switches) { kind in
+                    Toggle(kind.title, isOn: Binding { !off.contains(kind) } set: { hiddenHighlights = Highlights.saved($0 ? off.subtracting([kind]) : off.union([kind])) })
+                }
+                .padding(.leading, 40)
+                .disabled(!isOn.wrappedValue)
+            }
+        }
+    }
 }
 
 /// Edit Kitchen: the list on its own, over the Kitchen on iPhone and beside it elsewhere.
 struct KitchenEditor: View {
-    @AppStorage(AppSettings.Key.homeSections) private var orderRaw = ""
-    @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenRaw = ""
     var hasSidebar = false
     /// Beside the Kitchen it has a heading of its own, as the bar above belongs to the page.
     var isBeside = false
@@ -67,7 +105,7 @@ struct KitchenEditor: View {
         if isBeside {
             VStack(spacing: 0) {
                 HStack {
-                    reset
+                    ResetKitchenButton()
                     Spacer()
                     ConfirmButton(action: done).buttonBorderShape(.circle)
                 }
@@ -84,22 +122,28 @@ struct KitchenEditor: View {
                     .navigationBarTitleDisplayMode(.inline)
                     #endif
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { reset }
+                        ToolbarItem(placement: .cancellationAction) { ResetKitchenButton() }
                         ToolbarItem(placement: .confirmationAction) { ConfirmButton(action: done) }
                     }
             }
         }
     }
 
-    private var reset: some View {
-        Button("Reset") { withAnimation { orderRaw = ""; hiddenRaw = "" } }.disabled(orderRaw.isEmpty && hiddenRaw.isEmpty)
+}
+
+private struct ResetKitchenButton: View {
+    @AppStorage(AppSettings.Key.homeSections) private var orderRaw = ""
+    @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenRaw = ""
+    @AppStorage(AppSettings.Key.hiddenHighlights) private var hiddenHighlights: String?
+
+    var body: some View {
+        Button("Reset") { withAnimation { orderRaw = ""; hiddenRaw = ""; hiddenHighlights = nil } }
+            .disabled(orderRaw.isEmpty && hiddenRaw.isEmpty && hiddenHighlights == nil)
     }
 }
 
 /// The Kitchen's sections inside Settings.
 struct HomeSettingsPage: View {
-    @AppStorage(AppSettings.Key.homeSections) private var orderRaw = ""
-    @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenRaw = ""
     var title = "Kitchen"
 
     var body: some View {
@@ -107,7 +151,7 @@ struct HomeSettingsPage: View {
             .settingsPage(title)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Reset") { withAnimation { orderRaw = ""; hiddenRaw = "" } }.disabled(orderRaw.isEmpty && hiddenRaw.isEmpty)
+                    ResetKitchenButton()
                 }
             }
     }

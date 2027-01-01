@@ -17,7 +17,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
 
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = library
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-defaultMeal", "lunch", "-reviewPromptDismissed", "YES", "-homeCustomizeTipDismissed", "YES", "-hiddenTabs", "feeds"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-defaultMeal", "lunch", "-reviewPromptDismissed", "YES", "-hiddenTabs", "feeds"]
         if dark { app.launchArguments += ["-AppleInterfaceStyle", "Dark"] }
         if scene == "home" {
             app.launchArguments += ["-homeSections", "feeds,tags,recipes,today,upNext,favorites,discover", "-hiddenHomeSections", "today,upNext,favorites,discover"]
@@ -181,7 +181,8 @@ final class AppStoreScreenshotUITests: XCTestCase {
 
     /// A page is a tile on the iPhone Home, or a row in the iPad sidebar.
     private func tab(_ name: String) {
-        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        if name == "Settings", app.navigationBars["Kitchen"].buttons["More"].exists { app.navigationBars["Kitchen"].buttons["More"].tap() }
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label == %@", name + ",", "Open " + name)).firstMatch
         let places: [XCUIElement] = [app.buttons[name].firstMatch, tile, app.cells.staticTexts[name].firstMatch, app.staticTexts[name].firstMatch]
         let deadline = Date().addingTimeInterval(10)
         while Date() < deadline {

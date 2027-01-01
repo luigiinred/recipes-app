@@ -329,13 +329,14 @@ struct OnboardingView: View {
 private struct OnboardingGate: ViewModifier {
     @EnvironmentObject private var library: RecipeLibrary
     @AppStorage(AppSettings.Key.onboardingCompleted) private var completed = false
+    @AppStorage(AppSettings.Key.recentlyViewedStartsOff) private var recentStartsOff = false
     @State private var isPresented = false
 
     func body(content: Content) -> some View {
         content
             .onChange(of: library.isLoaded, initial: true) { _, loaded in
                 guard loaded, !completed else { return }
-                if library.recipes.isEmpty { isPresented = true } else { completed = true }
+                if library.recipes.isEmpty { (isPresented, recentStartsOff) = (true, true) } else { completed = true }
             }
             #if os(iOS)
             .fullScreenCover(isPresented: $isPresented) { tour }

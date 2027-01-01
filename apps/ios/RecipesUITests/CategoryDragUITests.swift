@@ -21,7 +21,7 @@ final class CategoryDragUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-homeCustomizeTipDismissed", "YES", "-ApplePersistenceIgnoreState", "YES", "-hiddenHomeSections", "today,upNext,favorites,feeds"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-ApplePersistenceIgnoreState", "YES", "-hiddenHomeSections", "today,upNext,favorites,feeds"]
         app.launch()
         XCTAssertTrue(item(app, "Sweets").waitForExistence(timeout: 15), "the Kitchen should show the tags")
         return app

@@ -38,7 +38,7 @@ struct KitchenDish {
     var cardLine = ""
     var dishName = ""
     /// Changes when something is planned, for a tap you can feel.
-    var plannedID: UUID?
+    var plannedID: String?
     var ideaID: UUID?
 
     var id: String { recipe?.id.uuidString ?? entry?.id.uuidString ?? title }
@@ -54,6 +54,56 @@ struct NextMealPage {
     let motion: Animation
 
     private var planner: KitchenPlanner { KitchenPlanner(library: library, cook: cook) }
+
+    /// A page that isn't the next meal: why it's here, then the recipe.
+    func highlight(_ page: Highlights.Page, now: Date, open: @escaping (UUID) -> Void) -> KitchenDish? {
+        guard let id = page.dish?.id, let recipe = library.recipe(id: id) else { return nil }
+        let label: String, reason: String?
+        switch page.reason {
+        case .now: return nil
+        case .leftOff(let opened): (label, reason) = ("Pick Up Where You Left Off", "Opened \(Self.ago(opened, now)).")
+        // Dragging the queue rewrites its dates, so how long something has waited isn't known.
+        case .upNext: (label, reason) = ("Up Next", nil)
+        case .makeAgain(let last): (label, reason) = ("Make It Again", "You last made this in \(Self.month(last, now)).")
+        }
+        let openRecipe = KitchenDish.Action(title: "Open Recipe", symbol: "book", kind: .run { open(id) })
+        let planIt = KitchenDish.Action(title: "Plan It", symbol: "calendar.badge.plus", kind: .menu(.day(for: recipe)))
+        var result = KitchenDish(label: label, title: recipe.title, recipe: recipe, dishName: recipe.title)
+        if let day = page.plannedFor {
+            result.line = "Planned for \(Self.dayName(day, now))."
+            result.plannedID = DayKey.string(from: day)
+            result.main = openRecipe
+        } else {
+            let line = [reason, page.dish?.minutes.map { "\(NextMeal.duration($0))." }].compactMap(\.self).joined(separator: " ")
+            result.line = line.isEmpty ? nil : line
+            result.main = page.kind == .leftOff ? openRecipe : planIt
+            result.other = page.kind == .leftOff ? .init(title: planIt.title, kind: planIt.kind) : nil
+        }
+        return result
+    }
+
+    static func ago(_ date: Date, _ now: Date) -> String {
+        guard now.timeIntervalSince(date) >= 60 else { return "just now" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: date, relativeTo: now)
+    }
+
+    static func month(_ date: Date, _ now: Date, calendar: Calendar = .current) -> String {
+        let isThisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
+        return date.formatted(isThisYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
+    }
+
+    static func dayName(_ day: Date, _ now: Date, calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: day)).day ?? 0
+        switch days {
+        case 0: return "today"
+        case 1: return "tomorrow"
+        case 2..<7: return day.formatted(.dateTime.weekday(.wide))
+        default: return day.formatted(.dateTime.month(.wide).day())
+        }
+    }
 
     func callAsFunction(_ next: NextMeal) -> KitchenDish {
         switch next.moment {
@@ -101,7 +151,7 @@ struct NextMealPage {
         let start = sitting.start.map { sitting.readyAround == nil ? ", start around \(NextMeal.clock($0))" : ", start now" }
         return KitchenDish(meal: sitting.meal, label: sitting.when(), title: title, second: others.isEmpty ? nil : "with \(others.formatted(.list(type: .and)))",
                            recipe: recipe, entry: recipe == nil ? sitting.entry : nil,
-                           cardLine: sitting.when() + (start ?? " at \(NextMeal.clock(sitting.eatAt))"), dishName: title, plannedID: sitting.entry.id)
+                           cardLine: sitting.when() + (start ?? " at \(NextMeal.clock(sitting.eatAt))"), dishName: title, plannedID: sitting.entry.id.uuidString)
     }
 
     private func suggestion(_ idea: NextMeal.Idea) -> KitchenDish {

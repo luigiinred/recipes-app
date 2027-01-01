@@ -24,10 +24,17 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     @Environment(\.referenceDate) private var fixedNow
     @AppStorage(AppSettings.Key.mealtimes) private var mealtimesRaw = ""
     @AppStorage(AppSettings.Key.hiddenMeals) private var hiddenMealsRaw = ""
+    @AppStorage(AppSettings.Key.ratingStyle) private var ratingStyle: RatingStyle = .favorites
+    @AppStorage(AppSettings.Key.recentlyViewed) private var openedRaw = ""
+    @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenSectionsRaw = ""
+    @AppStorage(AppSettings.Key.hiddenHighlights) private var hiddenHighlights: String?
     private let palette = RecipePalette()
     @State private var clock = Date()
     @State private var colorsLoaded = 0
     @State private var isPastTop = false
+    /// The tiles under the week, from the page's top.
+    @State private var tiles: ClosedRange<CGFloat>?
+    @State private var tilesAreBelow = false
     @State private var sheet: KitchenSheet?
     @State private var swapping: (entry: MealPlanEntry, before: PlanValues)?
 
@@ -44,36 +51,75 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     private var hiddenMeals: Set<Meal> { AppSettings.hiddenMeals(hiddenMealsRaw) }
     private var dishes: [UUID: NextMeal.Dish] { Dictionary(library.recipes.map { ($0.id, NextMeal.Dish($0)) }) { $1 } }
 
-    private func answer(dishes: [UUID: NextMeal.Dish]) -> NextMeal {
-        let queued = library.upNext.compactMap { item -> UUID? in if case .recipe(let recipe) = item { recipe.id } else { nil } }
-        let ideas = NextMeal.ideas(upNext: queued, favorites: Set(RecipeCollection.favorites.filter(library.recipes).map(\.id)), dishes: Array(dishes.values))
-        return NextMeal.resolve(plan: library.mealPlan, dishes: dishes, ideas: ideas, cooking: cook.cooking(timers: timers.timers),
-                                mealtimes: Mealtimes(rawValue: mealtimesRaw), hiddenMeals: hiddenMeals, now: now)
+    /// Moved down it's one card, and while recipes are still arriving more pages would appear under someone's thumb.
+    private var highlightsOff: Set<Highlights.Kind> {
+        let off = HomeSection.highlightsOff(hiddenHighlights, hidden: hiddenSectionsRaw)
+        return sections.first == .today && library.waitingCount == 0 ? off : off.union(Highlights.Kind.allCases.filter { $0 != .now })
+    }
+
+    private func input(_ dishes: [UUID: NextMeal.Dish], now: Date) -> Highlights.Input {
+        Highlights.Input(recipes: library.recipes, dishes: dishes, plan: library.mealPlan, upNext: library.upNext, cooking: cook.cooking(timers: timers.timers),
+                         opened: RecentlyOpened(rawValue: openedRaw).dates, off: highlightsOff, ratingStyle: ratingStyle,
+                         mealtimes: Mealtimes(rawValue: mealtimesRaw), hiddenMeals: hiddenMeals, now: now)
+    }
+
+    private func choosePages(keepingPlace: Bool = false) {
+        let chosen = Highlights.resolve(input(dishes, now: fixedNow ?? Date()))
+        browsing.kitchenIdea = nil
+        browsing.highlights = chosen
+        if !keepingPlace || browsing.kitchenPage.map({ chosen[$0] == nil }) ?? true { browsing.kitchenPage = chosen.pages.first?.id }
     }
 
     var body: some View {
         if library.recipes.isEmpty, library.mealPlan.isEmpty || !library.isLoaded || library.waitingCount > 0 {
             KitchenStart(margin: margin)
         } else {
-            let dishes = dishes, next = answer(dishes: dishes)
-            let week = MealWeek.resolve(plan: library.mealPlan, dishes: dishes, mealtimes: Mealtimes(rawValue: mealtimesRaw), hiddenMeals: hiddenMeals, now: now)
-            let dish = NextMealPage(library: library, cook: cook, browsing: browsing, motion: reduceMotion ? Motion.reduced : Motion.settle)(next)
+            let dishes = dishes, input = input(dishes, now: now)
+            let highlights = (browsing.highlights ?? .resolve(input)).updated(input)
+            let week = MealWeek.resolve(plan: library.mealPlan, dishes: dishes, mealtimes: input.mealtimes, hiddenMeals: hiddenMeals, now: now)
             let _ = colorsLoaded
-            let look = DishLook(dish, library: library, palette: palette, scheme: scheme)
-            GeometryReader { space in page(Shown(next: next, week: week, dish: dish, look: look), space) }
-                .task(id: min(next.nextChange, next.nextClockChange ?? .distantFuture)) { await wake(at: min(next.nextChange, next.nextClockChange ?? .distantFuture)) }
-                .onChange(of: scenePhase) { if scenePhase == .active { clock = Date() } }
-                .task(id: dish.recipe.map { "\($0.id)-\(String(describing: library.imageStamps[$0.id]))" }) { await warm(dish.recipe) }
+            let shown = Shown(pages: pages(highlights), week: week, showing: browsing.kitchenPage)
+            let next: NextMeal? = if case .now(let next)? = highlights[.now]?.reason { next } else { nil }
+            let change = next.map { min($0.nextChange, $0.nextClockChange ?? .distantFuture) } ?? .distantFuture
+            GeometryReader { space in page(shown, space) }
+                .task(id: change) { await wake(at: change) }
+                .onAppear { if browsing.highlights == nil, library.isLoaded { choosePages(keepingPlace: true) } }
+                .onChange(of: library.isLoaded) { if $1 { choosePages(keepingPlace: true) } }
+                .onChange(of: highlightsOff) { choosePages(keepingPlace: true) }
+                .onChange(of: input.cooking?.recipeID) { if $1 != nil { choosePages() } }
+                .onChange(of: scenePhase) { scenePhaseChanged() }
+                .onChange(of: shown.pages.first { $0.id == .now }?.dish.ideaID) { if let id = $1 { browsing.kitchenIdea = id } }
+                .task(id: shown.pages.compactMap(\.dish.recipe).map { "\($0.id)-\(String(describing: library.imageStamps[$0.id]))" }) {
+                    for page in shown.pages { await warm(page.dish.recipe) }
+                }
                 .environment(\.kitchenActions, KitchenActions(open: open, openEntry: openPlanned, show: show))
                 .sheet(item: $sheet, onDismiss: finishSwap, content: sheetContent)
         }
     }
 
     private struct Shown {
-        let next: NextMeal
+        let pages: [KitchenPage]
         let week: MealWeek
-        let dish: KitchenDish
-        let look: DishLook
+        let showing: Highlights.Kind?
+
+        var page: KitchenPage? { pages.first { $0.id == showing } ?? pages.first }
+        var next: KitchenPage? { pages.first { $0.id == .now } }
+    }
+
+    private func pages(_ highlights: Highlights) -> [KitchenPage] {
+        let factory = NextMealPage(library: library, cook: cook, browsing: browsing, motion: reduceMotion ? Motion.reduced : Motion.settle)
+        return highlights.pages.compactMap { page in
+            let dish: KitchenDish? = if case .now(let next) = page.reason { factory(next) } else { factory.highlight(page, now: now, open: open) }
+            return dish.map { KitchenPage(id: page.id, dish: $0, look: DishLook($0, library: library, palette: palette, scheme: scheme)) }
+        }
+    }
+
+    private func scenePhaseChanged() {
+        if scenePhase == .background { browsing.leftAt = Date() }
+        guard scenePhase == .active else { return }
+        clock = Date()
+        if let left = browsing.leftAt, Date().timeIntervalSince(left) >= Highlights.keptFor { choosePages() }
+        browsing.leftAt = nil
     }
 
     private func wake(at date: Date) async {
@@ -102,31 +148,59 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     @ViewBuilder
     private func page(_ shown: Shown, _ space: GeometryProxy) -> some View {
-        let arrangement = arrangement(space), leads = sections.first == .today
+        let arrangement = arrangement(space), leads = leads(shown)
         if case .beside(let side, let fold) = arrangement {
             beside(shown, space, side: side, fold: fold)
         } else {
             scroll {
                 if leads {
-                    NextMealView(dish: shown.dish, look: shown.look, style: style(arrangement, space), now: now, insets: space.safeAreaInsets, margin: margin)
-                        .overlay(alignment: .top) { statusShade(shown.look) }
+                    top(shown, style: style(arrangement, space), width: space.size.width, insets: space.safeAreaInsets, room: room(space))
+                        .overlay(alignment: .top) { statusShade(shown.page?.look) }
+                        .onGeometryChange(for: Bool.self) { [room = room(space)] in room?.isBelow(band: $0.size.height - Radius.page) ?? false } action: { tilesAreBelow = $0 }
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).maxY < space.safeAreaInsets.top + Radius.page } action: { isPastTop = $0 }
                 }
                 VStack(alignment: .leading, spacing: KitchenSpace.section) {
                     if !leads { title }
                     KitchenRatingSlot()
-                    blocks(leads ? Array(sections.dropFirst()) : sections, shown, arrangement)
+                    blocks(rest(shown), shown, arrangement)
                 }
                 .padding(.top, leads ? KitchenSpace.top : 8)
                 .padding(.bottom, KitchenSpace.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .coordinateSpace(.named("kitchen.page"))
                 .background(canvas, in: UnevenRoundedRectangle(topLeadingRadius: leads ? Radius.page : 0, topTrailingRadius: leads ? Radius.page : 0, style: .continuous))
                 .padding(.top, leads ? -Radius.page : 0)
             }
+            .background {
+                // Behind a pull down at the top; the page covers the rest.
+                if leads { VStack(spacing: 0) { shown.page?.look.band; Color.clear }.ignoresSafeArea() }
+            }
             .ignoresSafeArea(edges: leads ? .top : [])
             .scrollEdgeEffectHidden(leads && !isPastTop, for: .top)
-            .modifier(BarColor(scheme: leads && !isPastTop && !browsing.editsBeside ? (shown.look.isDark ? .dark : .light) : nil))
+            .modifier(BarColor(scheme: leads && !isPastTop && !browsing.editsBeside ? (shown.page?.look.isDark == false ? .light : .dark) : nil))
         }
+    }
+
+    private func leads(_ shown: Shown) -> Bool { sections.first == .today && !shown.pages.isEmpty }
+
+    /// Everything under the top, or all of it when nothing is on top.
+    private func rest(_ shown: Shown) -> [HomeSection] { sections.filter { $0 != .today || (!leads(shown) && shown.next != nil) } }
+
+    private func top(_ shown: Shown, style: NextMealView.Style, width: CGFloat, insets: EdgeInsets, room: BandRoom? = nil) -> some View {
+        KitchenHighlights(pages: shown.pages, showing: Binding { shown.page?.id ?? .now } set: { browsing.kitchenPage = $0 }, style: style, width: width,
+                          now: now, insets: insets, margin: margin, room: room, recipeMenu: recipeMenu)
+    }
+
+    /// Only where the buttons float over the page, and the tiles come right after the week.
+    private func room(_ space: GeometryProxy) -> BandRoom? {
+        guard space.size.width < 500, !typeSize.isAccessibilitySize, tilesAfterWeek != nil else { return nil }
+        return BandRoom(tiles: tiles ?? 328...392, buttons: space.size.height + space.safeAreaInsets.top + 16)
+    }
+
+    private var tilesAfterWeek: HomeSection? {
+        let blocks = HomeSection.blocks(sections)
+        if blocks.count > 2, case .section(.week) = blocks[1], case .pages(let pages) = blocks[2] { return pages.first }
+        return nil
     }
 
     private func style(_ arrangement: Arrangement, _ space: GeometryProxy) -> NextMealView.Style {
@@ -141,14 +215,17 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
             VStack(alignment: .leading, spacing: 0) { content() }
         }
         .modifier(KeptScroll(browsing: browsing))
-        .refreshable { await refresh() }
+        .refreshable {
+            await refresh()
+            choosePages()
+        }
         .swipeActionsOutsideLists()
     }
 
     /// Darkens the photo behind the clock and bar buttons, whatever is in it.
     @ViewBuilder
-    private func statusShade(_ look: DishLook) -> some View {
-        if look.food == nil {
+    private func statusShade(_ look: DishLook?) -> some View {
+        if let look, look.food == nil {
             LinearGradient(colors: [.black.opacity(0.36), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 90).allowsHitTesting(false)
         }
     }
@@ -158,21 +235,21 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     }
 
     private func beside(_ shown: Shown, _ space: GeometryProxy, side: CGFloat, fold: CGFloat) -> some View {
-        let leads = sections.first == .today
+        let leads = leads(shown)
         let height = space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom
         // The page's rounded edge covers the end of the band.
         let insets = EdgeInsets(top: space.safeAreaInsets.top, leading: space.safeAreaInsets.leading, bottom: space.safeAreaInsets.bottom, trailing: fold == 0 ? Radius.page : 0)
-        let blocks = HomeSection.blocks(leads ? Array(sections.dropFirst()) : sections)
+        let blocks = HomeSection.blocks(self.rest(shown))
         let first = leads ? [] : Array(blocks.prefix(1)), rest = leads ? blocks : Array(blocks.dropFirst())
         return HStack(spacing: 0) {
             Group {
                 if leads {
                     ScrollView {
-                        NextMealView(dish: shown.dish, look: shown.look, style: .side(height: height), now: now, insets: insets, margin: margin)
+                        top(shown, style: .side(height: height), width: side, insets: insets)
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicators(.hidden)
-                    .overlay(alignment: .top) { statusShade(shown.look) }
+                    .overlay(alignment: .top) { statusShade(shown.page?.look) }
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
@@ -204,7 +281,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: leads && fold == 0 ? Radius.page : 0, bottomLeadingRadius: leads && fold == 0 ? Radius.page : 0, style: .continuous))
             .padding(.leading, leads && fold == 0 ? -Radius.page : 0)
         }
-        .background(alignment: .leading) { if leads { shown.look.band.frame(width: side + (fold == 0 ? Radius.page : 0)) } }
+        .background(alignment: .leading) { if leads { shown.page?.look.band.frame(width: side + (fold == 0 ? Radius.page : 0)) } }
         .ignoresSafeArea()
         .scrollEdgeEffectHidden(true, for: .top)
     }
@@ -220,8 +297,12 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         switch block {
         case .pages(let pages):
             KitchenPages(pages: pages).padding(.horizontal, margin)
+                .onGeometryChange(for: ClosedRange<CGFloat>.self) { let frame = $0.frame(in: .named("kitchen.page")); let extra = tilesAreBelow ? BandRoom.extraGap : 0; return (frame.minY - extra).rounded()...(max(frame.minY, frame.maxY) - extra).rounded() } action: { place in
+                    if pages.first == tilesAfterWeek { tiles = place }
+                }
+                .padding(.top, tilesAreBelow && self.sections.first == .today && pages.first == tilesAfterWeek ? BandRoom.extraGap : 0)
         case .pair(let first, let second):
-            if isEmpty(first) || isEmpty(second) {
+            if isEmpty(first, shown) || isEmpty(second, shown) {
                 section(first, shown, arrangement)
                 section(second, shown, arrangement)
             } else {
@@ -236,13 +317,18 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         }
     }
 
-    private var favorites: [Recipe] { RecipeCollection.favorites.filter(library.recipes) }
+    /// Leaves out what's on top, if there are others.
+    private func favorites(_ shown: Shown) -> [Recipe] {
+        let all = RecipeCollection.favorites.filter(library.recipes), top = Set(leads(shown) ? shown.pages.compactMap(\.dish.recipe?.id) : [])
+        let others = all.filter { !top.contains($0.id) }
+        return others.isEmpty ? all : others
+    }
 
-    private func isEmpty(_ section: HomeSection) -> Bool {
+    private func isEmpty(_ section: HomeSection, _ shown: Shown) -> Bool {
         switch section {
         case .upNext: library.upNext.isEmpty
-        case .favorites: favorites.isEmpty
-        case .recent: RecentlyViewed.ids(UserDefaults.standard.string(forKey: AppSettings.Key.recentlyViewed) ?? "").allSatisfy { library.recipe(id: $0) == nil }
+        case .favorites: favorites(shown).isEmpty
+        case .recent: RecentlyOpened(rawValue: openedRaw).ids.allSatisfy { library.recipe(id: $0) == nil }
         default: false
         }
     }
@@ -252,13 +338,13 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         let margin = inset ?? margin
         switch section {
         case .today:
-            NextMealView(dish: shown.dish, look: shown.look, style: .card, now: now).padding(.horizontal, margin)
+            if let next = shown.next { NextMealView(dish: next.dish, look: next.look, style: .card, now: now).padding(.horizontal, margin) }
         case .week:
-            KitchenWeek(week: shown.week, now: now, isWide: arrangement == .wide, startsAfterToday: sections.contains(.today), margin: margin, linkBesideTitle: linkBesideTitle)
+            KitchenWeek(week: shown.week, now: now, isWide: arrangement == .wide, startsAfterToday: shown.next != nil, margin: margin, linkBesideTitle: linkBesideTitle)
         case .upNext where !library.upNext.isEmpty:
             UpNextRows(limit: inset == nil ? 3 : 4, linkBesideTitle: linkBesideTitle, open: open, recipeMenu: recipeMenu).padding(.horizontal, margin)
-        case .favorites where !favorites.isEmpty:
-            FavoritesMosaic(recipes: favorites, linkBesideTitle: linkBesideTitle, open: open, recipeMenu: recipeMenu).padding(.horizontal, margin)
+        case .favorites where !favorites(shown).isEmpty:
+            FavoritesMosaic(recipes: favorites(shown), linkBesideTitle: linkBesideTitle, open: open, recipeMenu: recipeMenu).padding(.horizontal, margin)
         default:
             other(section, margin)
         }
@@ -285,6 +371,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         switch sheet {
         case .allRecipes(let day, let meal, _): AddToPlanSheet(destination: .day(day), meal: meal)
         case .groceries(let recipe): AddToGroceriesSheet(recipe: recipe)
+        case .anotherDay(let recipe): AddToCalendarSheet(recipe: recipe)
         case .mealtimes: MealtimesStandIn()
         case .settings: SettingsView()
         }

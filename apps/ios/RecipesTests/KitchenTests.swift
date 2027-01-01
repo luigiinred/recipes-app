@@ -64,6 +64,44 @@ struct KitchenTests {
         #expect(Set(moved) == Set(HomeSection.allCases))
     }
 
+    @Test("Recently Viewed starts off for new people without turning off Where You Left Off")
+    func recentStartsOff() {
+        #expect(HomeSection.hidden("", order: "", tabs: tabs, recentStartsOff: true).contains(.recent))
+        #expect(!HomeSection.hidden("", order: "", tabs: tabs, recentStartsOff: false).contains(.recent))
+        #expect(HomeSection.highlightsOff(nil, hidden: "").isEmpty)
+        #expect(HomeSection.keptHighlights(nil, hidden: "") == "")
+    }
+
+    @Test("sections someone hid start off on top, and bringing back Highlights brings back the rest")
+    func hiddenSectionsOnTop() {
+        #expect(HomeSection.highlightsOff(nil, hidden: "upNext,tags") == [.upNext])
+        #expect(HomeSection.highlightsOff(nil, hidden: "today") == Set(Highlights.Kind.allCases))
+        #expect(HomeSection.keptHighlights(nil, hidden: "today,recent") == "leftOff")
+        #expect(HomeSection.keptHighlights("upNext", hidden: "recent") == "upNext")
+    }
+
+    @Test("a dish can go on any empty dinner in the next seven days, and not on one that's past")
+    func openDays() throws {
+        let noon = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 12)))
+        let taken = MealPlanEntry(title: "Pizza", day: "2026-11-06", meal: .dinner)
+        func days(_ now: Date) -> [String] {
+            KitchenPlanner.openDays(for: .dinner, plan: [taken], mealtimes: Mealtimes(), now: now).map { DayKey.string(from: $0) }
+        }
+        #expect(days(noon) == ["2026-11-04", "2026-11-05", "2026-11-07", "2026-11-08", "2026-11-09", "2026-11-10"])
+        #expect(days(noon.addingTimeInterval(9 * 3600)).first == "2026-11-05")
+    }
+
+    @Test("the tiles under the week end above the floating buttons, or start below them on a short phone", arguments: [812.0, 874, 956])
+    func tilesClearTheButtons(screen: Double) {
+        let tiles: ClosedRange<CGFloat> = 328...392, buttons = CGFloat(screen) - 77
+        let room = BandRoom(tiles: tiles, buttons: buttons)
+        for words in [180.0, 220, 262] {
+            let band = room.height(words: words)
+            #expect(band >= words + 110)
+            #expect(band + tiles.upperBound <= buttons || (room.isBelow(band: band) && band + tiles.lowerBound + BandRoom.extraGap >= buttons + 51))
+        }
+    }
+
     @Test("with room, two short lists share a row")
     func pairs() {
         let blocks = HomeSection.blocks([.upNext, .recent, .favorites, .tags], pairs: true)

@@ -41,7 +41,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .today: "Next Meal"
+        case .today: "Highlights"
         case .week: "Week"
         case .discoverPage: "Discover"
         case .planPage: "Plan"
@@ -97,10 +97,22 @@ enum HomeSection: String, CaseIterable, Identifiable {
     }
 
     /// Sections the saved order doesn't list keep their usual visibility; a page keeps its old tab's.
-    static func hidden(_ raw: String, order orderRaw: String, tabs: [TabItem] = savedTabs) -> Set<HomeSection> {
+    static func hidden(_ raw: String, order orderRaw: String, tabs: [TabItem] = savedTabs,
+                       recentStartsOff: Bool = UserDefaults.standard.bool(forKey: AppSettings.Key.recentlyViewedStartsOff)) -> Set<HomeSection> {
         let saved = parse(orderRaw)
-        guard !saved.contains(.week) else { return Set(parse(raw)).union(allCases.filter { !saved.contains($0) && !$0.isOnByDefault }) }
-        return BeforeWeek.hidden(parse(raw), order: saved, tabs: tabs)
+        let hidden = saved.contains(.week) ? Set(parse(raw)).union(allCases.filter { !saved.contains($0) && !$0.isOnByDefault })
+            : BeforeWeek.hidden(parse(raw), order: saved, tabs: tabs)
+        return recentStartsOff && !saved.contains(.recent) ? hidden.union([.recent]) : hidden
+    }
+
+    /// What's off at the top. Only sections someone hid count, not ones that start off.
+    static func highlightsOff(_ saved: String?, hidden raw: String) -> Set<Highlights.Kind> {
+        Highlights.off(saved: saved, hiddenSections: Set(parse(raw).map(\.rawValue)))
+    }
+
+    /// What to save for the top before the hidden sections are first rewritten, as they'd then list ones that start off too.
+    static func keptHighlights(_ saved: String?, hidden raw: String) -> String {
+        saved ?? Highlights.saved(Highlights.off(saved: nil, hiddenSections: Set(parse(raw).filter { $0 != .today }.map(\.rawValue))))
     }
 
     private static func filling(_ saved: [HomeSection], from usual: [HomeSection]) -> [HomeSection] {

@@ -155,8 +155,13 @@ struct KitchenWeek: View {
     private func lineLabel(_ title: String, _ detail: String, _ symbol: String) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).appFont(.body, weight: .semibold).lineLimit(2)
-                Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                // One line each, so choosing another day never moves what's under it.
+                Text(title).appFont(.body, weight: .semibold).lineLimit(1).minimumScaleFactor(0.75)
+                ViewThatFits(in: .horizontal) {
+                    Text(detail)
+                    Text(detail.prefix { $0 != "." } + ".")
+                }
+                .appFont(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)

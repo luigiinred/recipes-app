@@ -16,7 +16,7 @@ final class TabAddUITests: XCTestCase {
         app.launchEnvironment["RECIPES_DIR"] = library.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Kitchen"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.navigationBars["Kitchen"].firstMatch.waitForExistence(timeout: 15))
     }
 
     override func tearDown() {
@@ -55,9 +55,9 @@ final class TabAddUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars.buttons["Add"].exists)
     }
 
-    /// Home links to each page with a tile whose label starts with the page name.
+    /// The Kitchen links to each page with a tile whose label starts with the page name, or from a section's heading.
     private func openPage(_ name: String) {
-        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        let tile = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@ OR label == %@", name, name + ",", "Open " + name)).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "Home has a \(name) tile")
         tile.tap()
     }

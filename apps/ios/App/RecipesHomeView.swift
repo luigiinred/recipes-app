@@ -193,6 +193,10 @@ final class HomeBrowsing {
     var chosenSort: RecipeSort?
     var shuffleSeed = Int.random(in: .min ... .max)
 
+    /// The pages on top. Chosen once and kept while someone looks, so nothing moves under them.
+    var highlights: Highlights?
+    var kitchenPage: Highlights.Kind?
+    @ObservationIgnored var leftAt: Date?
     /// Where the Kitchen was left. Searching takes its place, so it can't keep these itself.
     @ObservationIgnored var kitchenOffset: CGFloat = 0
     /// Which of today's meals is on top, when someone chose one.
@@ -319,7 +323,7 @@ struct RecipesHomeView: View {
     }
 
     private var recentPicks: [HeroPick] {
-        RecentlyViewed.ids(recentlyViewedRaw).compactMap(library.recipe(id:)).map { HeroPick(recipe: $0, kicker: "Recently Viewed") }
+        RecentlyOpened(rawValue: recentlyViewedRaw).ids.compactMap(library.recipe(id:)).map { HeroPick(recipe: $0, kicker: "Recently Viewed") }
     }
 
     /// A pick with no recipe behind it is a note in Up Next or a meal typed into the plan.

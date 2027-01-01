@@ -28,6 +28,7 @@ struct NextMealView: View {
     /// Bars and the sides the page keeps clear of.
     var insets = EdgeInsets()
     var margin: CGFloat = 20
+    var room: BandRoom?
 
     private var motion: Animation { reduceMotion ? Motion.reduced : Motion.settle }
     private var isLarge: Bool { typeSize.isAccessibilitySize }
@@ -38,14 +39,13 @@ struct NextMealView: View {
         }
         .foregroundStyle(look.label)
         .animation(motion, value: dish.id)
-        .onChange(of: dish.ideaID, initial: true) { _, id in browsing.kitchenIdea = id }
-        .sensoryFeedback(.selection, trigger: browsing.kitchenMeal)
-        .sensoryFeedback(.selection, trigger: browsing.kitchenIdea) { $0 != nil && $1 != nil }
-        .sensoryFeedback(.impact(weight: .medium), trigger: dish.plannedID) { $1 != nil && $0 != $1 }
+        .sensoryFeedback(.selection, trigger: dish.meal) { (old: Meal?, new: Meal?) in old != nil && new != nil }
+        .sensoryFeedback(.selection, trigger: dish.ideaID) { (old: UUID?, new: UUID?) in old != nil && new != nil }
+        .sensoryFeedback(.impact(weight: .medium), trigger: dish.plannedID) { (_: String?, new: String?) in new != nil }
     }
 
     private var band: some View {
-        KitchenBand(style: style, look: look, insets: insets, margin: margin) { words } photo: {
+        KitchenBand(style: style, look: look, insets: insets, margin: margin, room: room) { words } photo: {
             if let recipe = dish.recipe { RecipeImageView(recipe: recipe).recipeZoomSource(recipe.id, in: "next", cornerRadius: 0) }
         } open: { open() }
     }
@@ -171,6 +171,7 @@ struct NextMealView: View {
 }
 
 extension NextMealView.Style {
+    var isSide: Bool { if case .side = self { true } else { false } }
     var isWide: Bool { if case .wide = self { true } else { false } }
     var isShort: Bool { if case .side(let height) = self { height < 500 } else { false } }
 }

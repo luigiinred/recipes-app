@@ -54,6 +54,14 @@ struct KitchenPlanner {
         }
     }
 
+    /// Days among the next seven with nothing for `meal`, leaving out today once it's past.
+    static func openDays(for meal: Meal, plan: [MealPlanEntry], mealtimes: Mealtimes, now: Date, calendar: Calendar = .current) -> [Date] {
+        let taken = Set(plan.filter { $0.meal == meal }.map(\.day)), today = calendar.startOfDay(for: now)
+        let passed = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now) > mealtimes[meal]
+        return ((passed ? 1 : 0)..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+            .filter { !taken.contains(DayKey.string(from: $0, calendar: calendar)) }
+    }
+
     private func run(_ message: String, symbol: String, _ change: @escaping () async -> Void) {
         Task {
             let undo = await library.undoable(change)
@@ -66,6 +74,7 @@ struct KitchenPlanner {
 enum KitchenSheet: Identifiable {
     case allRecipes(day: Date, meal: Meal, replacing: MealPlanEntry?)
     case groceries(Recipe)
+    case anotherDay(Recipe)
     case mealtimes
     case settings
 
@@ -73,6 +82,7 @@ enum KitchenSheet: Identifiable {
         switch self {
         case .allRecipes(let day, let meal, _): "recipes-\(DayKey.string(from: day))-\(meal.rawValue)"
         case .groceries(let recipe): "groceries-\(recipe.id)"
+        case .anotherDay(let recipe): "day-\(recipe.id)"
         case .mealtimes: "mealtimes"
         case .settings: "settings"
         }
@@ -92,13 +102,17 @@ extension EnvironmentValues {
 enum PlanTarget {
     case change(NextMeal.Sitting)
     case fill(day: Date, meal: Meal)
+    case day(for: Recipe)
 }
 
-/// The one menu for choosing a dish: to change a planned one, or to fill an empty day.
+/// The one menu for planning: a dish for a day, or a day for a dish.
 struct PlanMenu<Label: View>: View {
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var cook: CookSession
     @Environment(\.kitchenActions) private var actions
+    @Environment(\.referenceDate) private var fixedNow
+    @AppStorage(AppSettings.Key.mealtimes) private var mealtimesRaw = ""
+    @AppStorage(AppSettings.Key.hiddenMeals) private var hiddenMealsRaw = ""
     let target: PlanTarget
     @ViewBuilder let label: Label
 
@@ -108,6 +122,7 @@ struct PlanMenu<Label: View>: View {
         switch target {
         case .change(let sitting): sitting.eatAt
         case .fill(let day, _): day
+        case .day: fixedNow ?? Date()
         }
     }
 
@@ -115,6 +130,7 @@ struct PlanMenu<Label: View>: View {
         switch target {
         case .change(let sitting): sitting.meal
         case .fill(_, let meal): meal
+        case .day: [Meal.dinner, .lunch, .breakfast].first { !AppSettings.hiddenMeals(hiddenMealsRaw).contains($0) } ?? .dinner
         }
     }
 
@@ -129,6 +145,27 @@ struct PlanMenu<Label: View>: View {
     private var title: String { sitting == nil ? "\(meal.title) on \(day.formatted(.dateTime.weekday(.wide)))" : "Change \(meal.title)" }
 
     var body: some View {
+        if case .day(let recipe) = target { days(for: recipe) } else { dishes }
+    }
+
+    private func days(for recipe: Recipe) -> some View {
+        Menu {
+            Section("Plan for \(meal.title)") {
+                ForEach(KitchenPlanner.openDays(for: meal, plan: library.mealPlan, mealtimes: Mealtimes(rawValue: mealtimesRaw), now: day), id: \.self) { open in
+                    Button(name(open)) { planner.plan(recipe, on: open, meal: meal) }
+                }
+            }
+            Button("Another Day…", systemImage: "calendar") { actions.show(.anotherDay(recipe)) }
+        } label: { label }
+        .menuOrder(.fixed)
+    }
+
+    private func name(_ open: Date) -> String {
+        let name = NextMealPage.dayName(open, day)
+        return name == "today" && meal == .dinner ? "Tonight" : name.capitalized
+    }
+
+    private var dishes: some View {
         Menu {
             Section(title) {
                 ForEach(choices) { recipe in

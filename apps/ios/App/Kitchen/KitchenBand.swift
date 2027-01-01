@@ -9,12 +9,13 @@ struct KitchenBand<Words: View, Photo: View>: View {
     /// Bars, and the sides the page keeps clear of.
     var insets = EdgeInsets()
     var margin: CGFloat = 20
+    var room: BandRoom?
     @ViewBuilder let words: Words
     @ViewBuilder let photo: Photo
     var open: () -> Void = {}
 
     /// Under the buttons, with room for a row of page dots.
-    private static var foot: CGFloat { 36 }
+    private static var foot: CGFloat { 39 }
 
     var body: some View {
         switch style {
@@ -30,13 +31,13 @@ struct KitchenBand<Words: View, Photo: View>: View {
             .background(look.band)
         default:
             let side: CGFloat? = if case .side(let height) = style { height } else { nil }
-            TallBand(height: side ?? 434, photoRoom: side != nil ? 84 : typeSize.isAccessibilitySize ? 310 : 190,
-                     top: look.food == nil ? 0 : max(insets.top - 8, 24)) {
+            TallBand(height: side ?? 446, photoRoom: side != nil ? 84 : typeSize.isAccessibilitySize ? 310 : 190,
+                     room: side == nil && !typeSize.isAccessibilitySize ? room : nil, top: look.food == nil ? 0 : max(insets.top - 8, 24)) {
                 picture
                 words
                     .padding(.leading, margin + (side == nil ? 0 : insets.leading))
                     .padding(.trailing, side == nil ? margin : 14 + insets.trailing)
-                    .padding(.bottom, side == nil ? Self.foot : max(insets.bottom, Self.foot))
+                    .padding(.bottom, side == nil ? Self.foot : max(insets.bottom, Self.foot + 4))
             }
             .padding(.bottom, side == nil ? Radius.page : 0)
             .background(look.band)
@@ -106,6 +107,40 @@ struct BandButton: View {
     }
 }
 
+/// Keeps the tiles under the week clear of the buttons floating over the page's foot, by how tall the band is.
+struct BandRoom: Equatable {
+    /// The least photo above the words that still shows a dish.
+    private static let least: CGFloat = 110
+    private static let most: CGFloat = 520
+
+    /// The tallest band that leaves the tiles above the buttons.
+    let above: CGFloat
+    /// The shortest that puts them below, when there isn't room for that.
+    let below: CGFloat
+
+    /// `tiles` is where they are on the page, and `buttons` the top of the buttons on the screen.
+    init(tiles: ClosedRange<CGFloat>, buttons: CGFloat) {
+        above = buttons - 12 - tiles.upperBound
+        below = buttons + Self.buttonGap - Self.extraGap - tiles.lowerBound
+    }
+
+    private static let buttonGap: CGFloat = 55
+    /// What the gap over the tiles grows by when they're below, so the buttons rest in it.
+    static let extraGap: CGFloat = buttonGap - KitchenSpace.section
+
+    func isBelow(band: CGFloat) -> Bool { band > above + 1 }
+
+    func height(words: CGFloat) -> CGFloat {
+        let needed = words + Self.least
+        return needed <= above ? min(above, max(Self.most, needed)) : max(below, needed)
+    }
+}
+
+private extension ProposedViewSize {
+    /// What a taller page beside it asks this one to match.
+    var finiteHeight: CGFloat { height.map { $0.isFinite ? $0 : 0 } ?? 0 }
+}
+
 /// A picture that fades out behind the words at the foot, which the band grows with.
 private struct TallBand: Layout {
     static let fade: CGFloat = 84
@@ -114,12 +149,14 @@ private struct TallBand: Layout {
     let height: CGFloat
     /// What the picture keeps above the words.
     let photoRoom: CGFloat
+    let room: BandRoom?
     /// Where a drawn food may start, clear of the bars. A photo starts at the top edge.
     let top: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 402
-        return CGSize(width: width, height: max(height, words(subviews, width) + photoRoom))
+        let width = proposal.width ?? 402, words = words(subviews, width)
+        let usual = room?.height(words: words) ?? max(height, words + photoRoom)
+        return CGSize(width: width, height: max(usual, proposal.finiteHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -142,7 +179,7 @@ private struct WideBand: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 984
-        return CGSize(width: width, height: max(height, words(subviews, width).height + topClearance))
+        return CGSize(width: width, height: max(height, words(subviews, width).height + topClearance, proposal.finiteHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
