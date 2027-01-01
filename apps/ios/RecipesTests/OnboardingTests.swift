@@ -32,10 +32,11 @@ struct OnboardingTests {
     @Test("showing and hiding a Home section keeps the others as they were")
     func homeSections() {
         UserDefaults.standard.removeObject(forKey: AppSettings.Key.tabOrder)
+        // A fresh install starts with Recently Viewed off, an older one with it on.
         var (order, hidden) = HomeSection.showing(.tags, false, order: "", hidden: "")
-        #expect(HomeSection.hidden(hidden, order: order) == [.tags, .discover])
+        #expect(HomeSection.hidden(hidden, order: order).subtracting([.recent]) == [.tags, .discover])
         (order, hidden) = HomeSection.showing(.discover, true, order: order, hidden: hidden)
-        #expect(HomeSection.hidden(hidden, order: order) == [.tags])
+        #expect(HomeSection.hidden(hidden, order: order).subtracting([.recent]) == [.tags])
         #expect(HomeSection.order(order) == HomeSection.allCases)
     }
 

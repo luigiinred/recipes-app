@@ -17,8 +17,8 @@ struct KitchenTests {
     @Test("a new Kitchen starts with the next meal, every page, and the week")
     func newSetup() {
         #expect(Array(shown("").prefix(7)) == [.today, .groceriesPage, .discoverPage, .planPage, .recipesPage, .drinksPage, .week])
-        #expect(HomeSection.hidden("", order: "") == [.discover])
-        #expect(HomeSection.hidden("", order: "", tabs: [.home, .feeds, .plan, .groceries]) == [.discover])
+        #expect(HomeSection.hidden("", order: "", recentStartsOff: false) == [.discover])
+        #expect(HomeSection.hidden("", order: "", tabs: [.home, .feeds, .plan, .groceries], recentStartsOff: false) == [.discover])
     }
 
     @Test("Today under the pages was the old default, so it moves over them and the week follows")

@@ -127,6 +127,7 @@ func assertPageSnapshots<Page: View>(
     guard isPinnedOSVersion() else { return }
     MascotCast.deterministic = true
     RecipeColorCache.remember(RecipeColor(hue: 25, chroma: 0.12), for: SampleData.videoRecipe, in: SampleData.library())
+    UserDefaults.standard.set(true, forKey: AppSettings.Key.recentlyViewedStartsOff)
     #if os(iOS)
     UIView.setAnimationsEnabled(false)
     #endif
