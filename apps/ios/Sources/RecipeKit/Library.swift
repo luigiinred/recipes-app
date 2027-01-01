@@ -2,19 +2,26 @@ import Foundation
 
 public struct Library: Sendable {
     public let root: URL
+    public let recipes: RecipeStore
+    public let mealPlan: DocumentStore<MealPlanEntry>
+    public let upNextNotes: DocumentStore<UpNextNote>
+    public let images: RecipeImageStore
+    public let stepImages: RecipeImageStore
+    public let feeds: DocumentStore<Feed>
+    public let groceries: DocumentStore<GroceryItem>
+    public let categoryOrder: CategoryOrderStore
 
     public init(root: URL) {
         self.root = root
+        recipes = RecipeStore(directory: root.appendingPathComponent("Recipes"))
+        mealPlan = DocumentStore(directory: root.appendingPathComponent("Calendar"))
+        upNextNotes = DocumentStore(directory: root.appendingPathComponent("UpNext"))
+        images = RecipeImageStore(directory: root.appendingPathComponent("Images"))
+        stepImages = RecipeImageStore(directory: root.appendingPathComponent("StepImages"))
+        feeds = DocumentStore(directory: root.appendingPathComponent("Feeds"))
+        groceries = DocumentStore(directory: root.appendingPathComponent("Groceries"))
+        categoryOrder = CategoryOrderStore(url: root.appendingPathComponent("CategoryOrder.json"))
     }
-
-    public var recipes: RecipeStore { RecipeStore(directory: root.appendingPathComponent("Recipes")) }
-    public var mealPlan: DocumentStore<MealPlanEntry> { DocumentStore(directory: root.appendingPathComponent("Calendar")) }
-    public var upNextNotes: DocumentStore<UpNextNote> { DocumentStore(directory: root.appendingPathComponent("UpNext")) }
-    public var images: RecipeImageStore { RecipeImageStore(directory: root.appendingPathComponent("Images")) }
-    public var stepImages: RecipeImageStore { RecipeImageStore(directory: root.appendingPathComponent("StepImages")) }
-    public var feeds: DocumentStore<Feed> { DocumentStore(directory: root.appendingPathComponent("Feeds")) }
-    public var groceries: DocumentStore<GroceryItem> { DocumentStore(directory: root.appendingPathComponent("Groceries")) }
-    public var categoryOrder: CategoryOrderStore { CategoryOrderStore(url: root.appendingPathComponent("CategoryOrder.json")) }
 
     @discardableResult
     public func add(_ result: ImportResult) throws -> Recipe {

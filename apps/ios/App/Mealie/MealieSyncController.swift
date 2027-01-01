@@ -22,6 +22,7 @@ final class MealieSyncController: ObservableObject {
     private var isPassRunning = false
     private static let interval = 120
     private static let settleSeconds = 5
+    private static let launchDelay = 4
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -160,6 +161,8 @@ final class MealieSyncController: ObservableObject {
         guard !isRunning else { return }
         isRunning = true
         defer { isRunning = false }
+        // The first screen gets the processor to itself before the first pass reads the whole library.
+        try? await Task.sleep(for: .seconds(Self.launchDelay))
         var waited = Self.interval
         while !Task.isCancelled {
             if !isConnected || waited >= Self.interval { refresh() }

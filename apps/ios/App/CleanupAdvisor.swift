@@ -22,13 +22,23 @@ final class CleanupAdvisor {
     /// Recipe ID to the fingerprint last found tidy or dismissed, so a recipe is only offered again after it changes.
     private var reviewed: [String: String] = UserDefaults.standard.dictionary(forKey: reviewedKey) as? [String: String] ?? [:]
 
+    @ObservationIgnored private var fingerprints: [UUID: (recipe: Recipe, value: String)] = [:]
+
+    /// Hashing a recipe is slow next to comparing it, and the whole library is asked about each time it's drawn.
+    private func fingerprint(of recipe: Recipe) -> String {
+        if let known = fingerprints[recipe.id], known.recipe == recipe { return known.value }
+        let value = recipe.cleanupFingerprint
+        fingerprints[recipe.id] = (recipe, value)
+        return value
+    }
+
     static var suggestsOnOpen: Bool {
         UserDefaults.standard.object(forKey: AppSettings.Key.suggestCleanups) as? Bool ?? true
     }
 
     /// The cleanup waiting for a recipe, with only the kinds of change switched on in AI Improvements.
     func suggestion(for recipe: Recipe) -> RecipeCleanup? {
-        guard let found = suggestions[recipe.id], found.fingerprint == recipe.cleanupFingerprint else { return nil }
+        guard let found = suggestions[recipe.id], found.fingerprint == self.fingerprint(of: recipe) else { return nil }
         let filtered = found.cleanup.keeping { CleanupKind($0).isOn }
         return filtered.isEmpty ? nil : filtered
     }
@@ -40,7 +50,7 @@ final class CleanupAdvisor {
 
     func check(_ recipe: Recipe) async {
         guard !recipe.isIdea else { return }
-        let fingerprint = recipe.cleanupFingerprint
+        let fingerprint = self.fingerprint(of: recipe)
         guard reviewed[recipe.id.uuidString] != fingerprint, suggestions[recipe.id]?.fingerprint != fingerprint,
               !checking.contains(recipe.id) else { return }
         checking.insert(recipe.id)
@@ -63,7 +73,7 @@ final class CleanupAdvisor {
     }
 
     func dismiss(_ recipe: Recipe) {
-        markReviewed(recipe.id, recipe.cleanupFingerprint)
+        markReviewed(recipe.id, self.fingerprint(of: recipe))
         withAnimation(.snappy) { suggestions[recipe.id] = nil }
     }
 
@@ -76,11 +86,12 @@ final class CleanupAdvisor {
         }
         let cleaned = cleanup.applying(accepted)
         withAnimation(.snappy) { suggestions[recipe.id] = nil }
-        markReviewed(recipe.id, cleaned.cleanupFingerprint)
+        markReviewed(recipe.id, self.fingerprint(of: cleaned))
         await library.save(cleaned)
         let count = accepted.count
         ToastCenter.shared.show("Made \(count) \(count == 1 ? "change" : "changes") to “\(recipe.title)”", symbol: "sparkles") { [weak self] in
-            self?.markReviewed(recipe.id, recipe.cleanupFingerprint)
+            guard let self else { return }
+            self.markReviewed(recipe.id, self.fingerprint(of: recipe))
             await library.save(recipe)
         }
     }
@@ -89,7 +100,7 @@ final class CleanupAdvisor {
     /// Recipes not yet checked in their current form: new ones, and any changed since they were last checked or dismissed.
     func waiting(in recipes: [Recipe]) -> [Recipe] {
         recipes.filter { recipe in
-            let fingerprint = recipe.cleanupFingerprint
+            let fingerprint = self.fingerprint(of: recipe)
             return !recipe.isIdea && reviewed[recipe.id.uuidString] != fingerprint && suggestions[recipe.id]?.fingerprint != fingerprint
         }
     }
@@ -103,10 +114,10 @@ final class CleanupAdvisor {
             var tried = Set<String>()
             var done = 0
             while !Task.isCancelled, let self {
-                let queue = self.waiting(in: recipes()).filter { !tried.contains($0.id.uuidString + $0.cleanupFingerprint) }
+                let queue = self.waiting(in: recipes()).filter { !tried.contains($0.id.uuidString + self.fingerprint(of: $0)) }
                 guard let next = queue.first else { break }
                 self.scanProgress = (done, done + queue.count)
-                tried.insert(next.id.uuidString + next.cleanupFingerprint)
+                tried.insert(next.id.uuidString + self.fingerprint(of: next))
                 await self.check(next)
                 done += 1
                 try? await Task.sleep(for: .milliseconds(250))
@@ -369,7 +380,7 @@ private struct CleanupScanning: ViewModifier {
         content.task(id: ScanKey(on: suggestsCleanups && scansLibrary && library.isLoaded && scenePhase == .active,
                                  hasWaiting: !CleanupAdvisor.shared.waiting(in: library.recipes).isEmpty)) {
             if suggestsCleanups, scansLibrary, library.isLoaded, scenePhase == .active {
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(15))
                 guard !Task.isCancelled else { return }
                 CleanupAdvisor.shared.scan { [library] in library.recipes }
             } else {
