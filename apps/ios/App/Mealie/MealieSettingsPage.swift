@@ -146,7 +146,7 @@ struct AddMealieServerSheet: View {
                     if let failure {
                         WarningLabel(message: failure)
                     } else {
-                        Text("In Mealie, open your profile, choose API Tokens, and create one. Everything copies both ways, and nothing is deleted without a matching deletion on the other side.")
+                        Text("In Mealie, open your profile, choose API Tokens, and create one. Everything copies both ways. Recipes are never deleted by syncing: one you remove here stays in Mealie, and one removed in Mealie stays here.")
                     }
                 }
             }
