@@ -19,6 +19,26 @@ struct StepImageChanges {
     var removed: [UUID] = []
 }
 
+/// Everything planning and cooking can change, as it was at one moment.
+struct PlanValues {
+    struct Queue: Equatable {
+        var wantToCook: Bool
+        var queuedAt: Date?
+        var timeline: [TimelineEvent]
+    }
+
+    let entries: [UUID: MealPlanEntry]
+    let notes: [UUID: UpNextNote]
+    let recipes: [UUID: Queue]
+
+    @MainActor
+    init(_ library: RecipeLibrary) {
+        entries = Dictionary(library.mealPlan.map { ($0.id, $0) }) { $1 }
+        notes = Dictionary(library.upNextNotes.map { ($0.id, $0) }) { $1 }
+        recipes = Dictionary(library.recipes.map { ($0.id, Queue(wantToCook: $0.wantToCook, queuedAt: $0.queuedAt, timeline: $0.timeline)) }) { $1 }
+    }
+}
+
 /// A tag that was just created and the other recipes that look like they belong under it.
 struct TagScan: Identifiable {
     let tag: String
@@ -43,6 +63,8 @@ final class RecipeLibrary: ObservableObject {
     /// Nothing was saved on this device, so there is only a wait to show until the library folder is read.
     @Published private(set) var isFirstRead = false
     @Published private(set) var loadProgress: LoadProgress?
+    /// Recipes in iCloud that haven't reached this device.
+    @Published private(set) var waitingCount = 0
     @Published private(set) var remindersStatus = RemindersStatus.unavailable
     @Published private(set) var errorMessage: String?
     @Published private(set) var tagScans: [TagScan] = []
@@ -83,7 +105,8 @@ final class RecipeLibrary: ObservableObject {
 
     init(
         recipes: [Recipe], mealPlan: [MealPlanEntry] = [], upNextNotes: [UpNextNote] = [], groceries: [GroceryItem] = [], feeds: [Feed] = [], categoryOrder: [String] = [],
-        images: [UUID: Data] = [:], stepImages: [UUID: Data] = [:], isICloud: Bool = true, remindersStatus: RemindersStatus = .unavailable
+        images: [UUID: Data] = [:], stepImages: [UUID: Data] = [:], isICloud: Bool = true, remindersStatus: RemindersStatus = .unavailable,
+        isLoaded: Bool = true, waitingCount: Int = 0
     ) {
         cache = nil
         self.remindersStatus = remindersStatus
@@ -94,7 +117,8 @@ final class RecipeLibrary: ObservableObject {
         self.feeds = feeds
         self.categoryOrder = categoryOrder
         self.isICloud = isICloud
-        isLoaded = true
+        self.isLoaded = isLoaded
+        self.waitingCount = waitingCount
         for (id, data) in images {
             guard let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: Self.thumbnailSize) else { continue }
             thumbnails[id] = (.distantPast, image)
@@ -385,6 +409,8 @@ final class RecipeLibrary: ObservableObject {
             if order != categoryOrder { categoryOrder = order }
             if stamps != imageStamps { imageStamps = stamps }
             if stepStamps != stepImageStamps { stepImageStamps = stepStamps }
+            let waiting = recipeListing.notLocal.subtracting(recipes.map(\.id)).count
+            if waiting != waitingCount { waitingCount = waiting }
             if !isLoaded { isLoaded = true }
             // Assigning a published value redraws every screen watching the library, even when it's the same value.
             if loadProgress != nil { loadProgress = nil }
@@ -511,6 +537,39 @@ final class RecipeLibrary: ObservableObject {
         changed.queuedAt = value ? Date() : nil
         show(recipes: [changed])
         await save(changed)
+    }
+
+    /// Makes a change to the plan or Up Next, and returns what puts back the exact values it replaced.
+    func undoable(_ change: () async -> Void) async -> () async -> Void {
+        let before = PlanValues(self)
+        await change()
+        let after = PlanValues(self)
+        return { [self] in await restore(before, over: after) }
+    }
+
+    func planValues() -> PlanValues { PlanValues(self) }
+
+    /// Touches only what differs between the two, so anything else that changed in between stays.
+    func restore(_ before: PlanValues, over after: PlanValues) async {
+        let entries = before.entries.values.filter { after.entries[$0.id] != $0 }
+        let added = after.entries.values.filter { before.entries[$0.id] == nil }
+        let notes = before.notes.values.filter { after.notes[$0.id] != $0 }
+        let addedNotes = after.notes.values.filter { before.notes[$0.id] == nil }
+        let recipes = before.recipes.compactMap { id, value -> Recipe? in
+            guard let changed = after.recipes[id], changed != value, var recipe = recipe(id: id) else { return nil }
+            recipe.wantToCook = value.wantToCook
+            recipe.queuedAt = value.queuedAt
+            recipe.timeline = value.timeline
+            return recipe
+        }
+        show(recipes: recipes, entries: entries, removingEntries: Set(added.map(\.id)), notes: notes, removingNotes: Set(addedNotes.map(\.id)))
+        await perform { library in
+            for entry in entries { try library.mealPlan.save(entry) }
+            for entry in added { try library.mealPlan.delete(entry) }
+            for note in notes { try library.upNextNotes.save(note) }
+            for note in addedNotes { try library.upNextNotes.delete(note) }
+            for recipe in recipes { try library.recipes.save(recipe) }
+        }
     }
 
     /// Logs a time the recipe was cooked. Cooking it takes it out of Up Next.

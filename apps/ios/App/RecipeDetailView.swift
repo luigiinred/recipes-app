@@ -251,7 +251,9 @@ struct RecipeDetailView: View {
         .task(id: RecipeColorCache.key(for: recipe, preview: previewImage, in: library)) { await sampleHeroTints() }
         .task(id: recipe.id) {
             guard previewSave == nil else { return }
-            recentlyViewedRaw = RecentlyViewed.adding(recipe.id, to: recentlyViewedRaw)
+            var opened = RecentlyOpened(rawValue: recentlyViewedRaw)
+            opened.open(recipe.id)
+            recentlyViewedRaw = opened.rawValue
             shareThumbnail = await library.loadThumbnail(for: recipe.id)
             mealieURL = await MealieRecipeLink.url(for: recipe)
         }

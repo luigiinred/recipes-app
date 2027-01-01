@@ -15,9 +15,9 @@ final class PreviewFootageUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = library
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-defaultMeal", "dinner", "-reviewPromptDismissed", "YES", "-homeCustomizeTipDismissed", "YES"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-defaultMeal", "dinner", "-reviewPromptDismissed", "YES"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Kitchen"].firstMatch.waitForExistence(timeout: 40))
+        XCTAssertTrue(app.navigationBars["Kitchen"].firstMatch.waitForExistence(timeout: 40))
         pause(2)
         mark("start-\(name)")
     }

@@ -18,4 +18,6 @@ final class AppRouter: ObservableObject {
     @Published var editRecipeID: UUID?
     /// The Mac shows Settings as a section of the main window.
     @Published var showsSettings = false
+    /// The Mac's Edit Kitchen command; the Kitchen opens its list and clears it.
+    @Published var editsKitchen = false
 }

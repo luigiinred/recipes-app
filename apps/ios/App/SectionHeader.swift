@@ -16,6 +16,8 @@ struct SectionHeader: View {
     var subtitle: String?
     var food: Food?
     var accessory: Accessory?
+    /// Keeps the link by the title, where bar buttons cover the trailing edge.
+    var linkBesideTitle = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -29,7 +31,7 @@ struct SectionHeader: View {
                 Text(title).appFont(.title3, weight: .bold).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
                 if let subtitle { Text(subtitle).appFont(.subheadline).foregroundStyle(Color.secondary) }
             }
-            Spacer(minLength: 8)
+            if linkBesideTitle { Color.clear.frame(width: 4, height: 1) } else { Spacer(minLength: 8) }
             if let accessory {
                 Button(action: accessory.action) {
                     HStack(spacing: 4) {
@@ -45,6 +47,7 @@ struct SectionHeader: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel(accessory.accessibilityLabel ?? accessory.title)
             }
+            if linkBesideTitle { Spacer(minLength: 0) }
         }
     }
 }

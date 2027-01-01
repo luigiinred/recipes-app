@@ -88,16 +88,11 @@ final class MealCalendarSync {
         return UUID(uuidString: String(line.dropFirst(marker.count)))
     }
 
-    /// Breakfast at 8, lunch at noon, a snack at 3 and dinner at 6, each an hour long.
-    static func times(for entry: MealPlanEntry, calendar: Calendar = .current) -> (start: Date, end: Date)? {
+    /// An hour at the meal's usual time.
+    static func times(for entry: MealPlanEntry, mealtimes: Mealtimes = AppSettings.mealtimes, calendar: Calendar = .current) -> (start: Date, end: Date)? {
         guard let day = DayKey.date(from: entry.day, calendar: calendar) else { return nil }
-        let hour = switch entry.meal {
-        case .breakfast: 8
-        case .lunch: 12
-        case .snack: 15
-        case .dinner: 18
-        }
-        guard let start = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day),
+        let minutes = mealtimes[entry.meal]
+        guard let start = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
               let end = calendar.date(byAdding: .hour, value: 1, to: start) else { return nil }
         return (start, end)
     }

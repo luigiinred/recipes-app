@@ -114,6 +114,7 @@ struct RootView: View {
             }
             if usesHomeScreen { recipesPath = [Self.route(target)] }
             else if inBar(target) { tab = AppSection(target) }
+            else { tab = librarySection; recipesPath = [Self.route(target)] }
             router.destination = nil
         }
         .onChange(of: router.recipeID, initial: true) { _, id in
@@ -426,6 +427,9 @@ struct RootView: View {
             choose(.settings)
             router.showsSettings = false
         }
+        .onChange(of: router.editsKitchen) { _, edits in
+            if edits, shownSection != .home || !path.isEmpty { choose(.home) }
+        }
         .onChange(of: tabOrderRaw) {
             switch shownSection {
             case .discover, .settings: break
@@ -445,7 +449,13 @@ struct RootView: View {
         .cookModeCover(cook)
         .onChange(of: router.destination, initial: true) { _, destination in
             guard let destination else { return }
-            open(AppSection(destination))
+            let page = AppSection(destination)
+            if tabs.map({ AppSection($0) }).contains(page) {
+                choose(page)
+            } else {
+                choose(librarySection)
+                path = [destination == .plan ? .plan : destination == .groceries ? .groceries : .feeds]
+            }
             router.destination = nil
         }
         .onChange(of: router.recipeID, initial: true) { _, id in
