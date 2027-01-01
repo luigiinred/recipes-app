@@ -114,14 +114,17 @@ final class TimerCenter: ObservableObject {
         self.defaults = defaults
     }
 
-    /// A time that is already counting down comes back as it is, so tapping it again can't set a second alarm.
-    @discardableResult
-    func start(label: String, recipeID: UUID? = nil, seconds: Int) -> CookTimer {
+    func running(label: String, recipeID: UUID?, asked: Int) -> CookTimer? {
         let now = Date()
-        if let running = timers.first(where: {
-            $0.label == label && $0.recipeID == recipeID && ($0.asked ?? $0.duration) == seconds && $0.remaining(at: now) > 0
-        }) { return running }
-        let timer = CookTimer(label: label, recipeID: recipeID, duration: seconds, endsAt: now.addingTimeInterval(Double(seconds)), asked: seconds)
+        return timers.first { $0.label == label && $0.recipeID == recipeID && ($0.asked ?? $0.duration) == asked && $0.remaining(at: now) > 0 }
+    }
+
+    /// A time that is already counting down comes back as it is, so starting it again can't set a second alarm.
+    /// `asked` is the step's own time, when the timer was turned to another before it started.
+    @discardableResult
+    func start(label: String, recipeID: UUID? = nil, seconds: Int, asked: Int? = nil) -> CookTimer {
+        if let running = running(label: label, recipeID: recipeID, asked: asked ?? seconds) { return running }
+        let timer = CookTimer(label: label, recipeID: recipeID, duration: seconds, endsAt: Date().addingTimeInterval(Double(seconds)), asked: asked ?? seconds)
         timers.append(timer)
         save()
         syncRinging()

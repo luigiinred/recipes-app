@@ -236,6 +236,15 @@ struct TimerCenterTests {
         #expect(system.live.count == 3)
     }
 
+    @Test("a timer turned before it starts is still the step's timer")
+    func startedAtAnotherTime() {
+        let center = TimerCenter(seed: []), recipe = UUID()
+        let timer = center.start(label: "Burrata · step 2", recipeID: recipe, seconds: 1500, asked: 1200)
+        #expect(timer.duration == 1500)
+        #expect(center.running(label: "Burrata · step 2", recipeID: recipe, asked: 1200) == timer)
+        #expect(center.running(label: "Burrata · step 2", recipeID: recipe, asked: 1500) == nil)
+    }
+
     @Test("a finished time can be started again")
     func finishedTimeAgain() {
         let center = TimerCenter(seed: [CookTimer(label: "Tea", duration: 60, endsAt: .now.addingTimeInterval(-1))])
