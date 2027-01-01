@@ -44,7 +44,7 @@ struct UpNextRows<RecipeMenu: View>: View {
             .recipeSwipeActions(for: recipe)
             .draggable(RecipeDragItem(id: recipe.id))
             .contextMenu {
-                Button("Made It", systemImage: "checkmark.circle") { Task { await library.logMade(recipe) } }
+                Button("Made It", systemImage: "checkmark.circle") { KitchenPlanner(library: library, cook: cook).madeIt(recipe) }
                 Button("Cook", systemImage: "frying.pan") { cook.start(recipe) }.disabled(recipe.steps.isEmpty)
                 Divider()
                 recipeMenu(recipe)
