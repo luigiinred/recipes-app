@@ -1,6 +1,6 @@
 import Foundation
 
-public struct DocumentStore<Item: Codable & Identifiable & Sendable>: Sendable where Item.ID == UUID {
+public struct DocumentStore<Item: LibraryDocument>: Sendable {
     public let directory: URL
     private let cache = DocumentCache<Item>()
 
@@ -50,7 +50,10 @@ public struct DocumentStore<Item: Codable & Identifiable & Sendable>: Sendable w
 
     public func save(_ item: Item) throws {
         try ensureDirectory()
-        try FileIO.write(try RecipeCoding.makeEncoder().encode(item), to: fileURL(for: item.id))
+        let url = fileURL(for: item.id)
+        var data = try RecipeCoding.makeEncoder().encode(item)
+        if let earlier = FileIO.readIfLocal(url) { data = UnknownFields.filling(data, from: earlier, known: Item.knownFields) }
+        try FileIO.write(data, to: url)
     }
 
     public func delete(_ item: Item) throws {

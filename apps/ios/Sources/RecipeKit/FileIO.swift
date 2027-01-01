@@ -11,6 +11,11 @@ enum FileIO {
         return try result.get()
     }
 
+    /// Nil instead of waiting for iCloud when the file isn't on this device.
+    static func readIfLocal(_ url: URL) -> Data? {
+        isNotDownloaded(url) ? nil : try? Data(contentsOf: url)
+    }
+
     static func write(_ data: Data, to url: URL) throws {
         var coordinationError: NSError?
         var result: Result<Void, Error> = .success(())
@@ -57,9 +62,12 @@ enum FileIO {
 
     /// A Mac keeps an undownloaded iCloud file under its own name, and reading it waits for the download.
     static func startDownloadIfNotLocal(_ url: URL) -> Bool {
-        guard (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus == .notDownloaded
-        else { return false }
+        guard isNotDownloaded(url) else { return false }
         try? FileManager.default.startDownloadingUbiquitousItem(at: url)
         return true
+    }
+
+    private static func isNotDownloaded(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?.ubiquitousItemDownloadingStatus == .notDownloaded
     }
 }

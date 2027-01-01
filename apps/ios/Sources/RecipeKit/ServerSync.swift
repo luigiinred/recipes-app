@@ -44,6 +44,16 @@ public struct ServerSync: Sendable {
         ("Images", "jpg"), ("StepImages", "jpg"),
     ]
 
+    private static func knownFields(_ path: String) -> (any CodingKey.Type)? {
+        switch path.split(separator: "/").first {
+        case "Recipes": Recipe.knownFields
+        case "Calendar": MealPlanEntry.knownFields
+        case "Groceries": GroceryItem.knownFields
+        case "Feeds": Feed.knownFields
+        default: nil
+        }
+    }
+
     static let stateFileName = ".sync-state.json"
     private static let maxConcurrentTransfers = 6
 
@@ -254,8 +264,15 @@ public struct ServerSync: Sendable {
         } else {
             keepLocal = Date(timeIntervalSince1970: local.mtime) > Date(timeIntervalSince1970: remote.mtimeMs / 1000)
         }
-        if keepLocal { return try await upload(path, ifMatch: remote.etag, kind: .conflictKeptLocal) }
         let url = fileURL(path)
+        if keepLocal {
+            if let known = Self.knownFields(path) {
+                let current = try FileIO.read(url)
+                let filled = UnknownFields.filling(current, from: remoteData, known: known)
+                if filled != current { try FileIO.write(filled, to: url) }
+            }
+            return try await upload(path, ifMatch: remote.etag, kind: .conflictKeptLocal)
+        }
         try FileIO.write(remoteData, to: url)
         return Outcome(
             path: path,

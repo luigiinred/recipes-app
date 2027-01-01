@@ -147,9 +147,8 @@ public struct RecipeCleanup: Sendable {
             recipe.ingredients = grouped.ingredients
             recipe.ingredientSections = grouped.sections
         } else {
-            let moved = original.ingredientSections.map {
-                IngredientSection(title: $0.title, start: landing.indices.contains($0.start) ? landing[$0.start] : lines.count)
-            }
+            var moved = original.ingredientSections
+            for index in moved.indices { moved[index].start = landing.indices.contains(moved[index].start) ? landing[moved[index].start] : lines.count }
             recipe.ingredients = lines
             recipe.ingredientSections = RecipeStandards.standardSections(moved + headings, ingredientCount: lines.count)
         }

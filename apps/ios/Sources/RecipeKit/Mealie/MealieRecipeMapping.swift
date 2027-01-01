@@ -33,10 +33,15 @@ enum MealieRecipeMapping {
 
         var ingredients: [String] = []
         var sections: [IngredientSection] = []
+        let oldSections = existing?.ingredientSections ?? []
         for item in remote.objects("recipeIngredient") {
             let text = ingredientText(item)
             guard !text.isEmpty else { continue }
-            if let title = item.string("title")?.trimmed.nonEmpty { sections.append(IngredientSection(title: title, start: ingredients.count)) }
+            if let title = item.string("title")?.trimmed.nonEmpty {
+                var section = oldSections.first { $0.title == title } ?? IngredientSection(title: title, start: 0)
+                section.start = ingredients.count
+                sections.append(section)
+            }
             ingredients.append(text)
         }
         recipe.ingredients = ingredients

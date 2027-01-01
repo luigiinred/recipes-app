@@ -4,10 +4,27 @@ import Foundation
 public struct IngredientSection: Codable, Hashable, Sendable {
     public var title: String
     public var start: Int
+    var unknownFields = UnknownFields()
 
     public init(title: String, start: Int) {
         self.title = title
         self.start = start
+    }
+
+    private enum CodingKeys: CodingKey { case title, start }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decode(String.self, forKey: .title)
+        start = try c.decode(Int.self, forKey: .start)
+        unknownFields = try UnknownFields(from: decoder, configuration: CodingKeys.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(title, forKey: .title)
+        try c.encode(start, forKey: .start)
+        try unknownFields.encode(to: encoder)
     }
 }
 
@@ -16,15 +33,34 @@ public struct TimelineEvent: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var date: Date
     public var note: String
+    var unknownFields = UnknownFields()
 
     public init(id: UUID = UUID(), date: Date = Date(), note: String = "") {
         self.id = id
         self.date = date
         self.note = note
     }
+
+    private enum CodingKeys: CodingKey { case id, date, note }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        note = try c.decode(String.self, forKey: .note)
+        unknownFields = try UnknownFields(from: decoder, configuration: CodingKeys.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(date, forKey: .date)
+        try c.encode(note, forKey: .note)
+        try unknownFields.encode(to: encoder)
+    }
 }
 
-public struct Recipe: Codable, Identifiable, Hashable, Sendable {
+public struct Recipe: LibraryDocument, Hashable {
     public var id: UUID
     public var title: String
     public var summary: String
@@ -54,6 +90,7 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
     public var timeline: [TimelineEvent]
     public var createdAt: Date
     public var updatedAt: Date
+    var unknownFields = UnknownFields()
 
     public init(
         id: UUID = UUID(),
@@ -103,6 +140,13 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
         self.updatedAt = updatedAt
     }
 
+    private enum CodingKeys: CodingKey {
+        case id, title, summary, servings, prepMinutes, cookMinutes, ingredients, ingredientSections, steps, stepTimestamps, stepImages
+        case tags, sourceURL, imageURL, notes, isFavorite, rating, wantToCook, queuedAt, timeline, createdAt, updatedAt
+    }
+
+    public static var knownFields: any CodingKey.Type { CodingKeys.self }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let now = Date()
@@ -128,6 +172,34 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
         timeline = try c.decodeIfPresent([TimelineEvent].self, forKey: .timeline) ?? []
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? now
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? now
+        unknownFields = try UnknownFields(from: decoder, configuration: CodingKeys.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(title, forKey: .title)
+        try c.encode(summary, forKey: .summary)
+        try c.encodeIfPresent(servings, forKey: .servings)
+        try c.encodeIfPresent(prepMinutes, forKey: .prepMinutes)
+        try c.encodeIfPresent(cookMinutes, forKey: .cookMinutes)
+        try c.encode(ingredients, forKey: .ingredients)
+        try c.encode(ingredientSections, forKey: .ingredientSections)
+        try c.encode(steps, forKey: .steps)
+        try c.encode(stepTimestamps, forKey: .stepTimestamps)
+        try c.encode(stepImages, forKey: .stepImages)
+        try c.encode(tags, forKey: .tags)
+        try c.encodeIfPresent(sourceURL, forKey: .sourceURL)
+        try c.encodeIfPresent(imageURL, forKey: .imageURL)
+        try c.encode(notes, forKey: .notes)
+        try c.encode(isFavorite, forKey: .isFavorite)
+        try c.encodeIfPresent(rating, forKey: .rating)
+        try c.encode(wantToCook, forKey: .wantToCook)
+        try c.encodeIfPresent(queuedAt, forKey: .queuedAt)
+        try c.encode(timeline, forKey: .timeline)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(updatedAt, forKey: .updatedAt)
+        try unknownFields.encode(to: encoder)
     }
 
     /// The most recent time the recipe was cooked.

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct GroceryItem: Codable, Identifiable, Hashable, Sendable {
+public struct GroceryItem: LibraryDocument, Hashable {
     public var id: UUID
     public var name: String
     public var quantity: String
@@ -10,6 +10,9 @@ public struct GroceryItem: Codable, Identifiable, Hashable, Sendable {
     public var reminderID: String?
     public var createdAt: Date
     public var updatedAt: Date
+
+    private enum CodingKeys: CodingKey { case id, name, quantity, isChecked, recipeID, reminderID, createdAt, updatedAt }
+    public static var knownFields: any CodingKey.Type { CodingKeys.self }
 
     public init(
         id: UUID = UUID(),
