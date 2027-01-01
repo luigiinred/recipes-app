@@ -113,21 +113,26 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual(try recipes().first?.summary, "from mealie")
     }
 
-    func testDeletionsTravelBothWays() async throws {
+    func testRemovingARecipeOnOneSideLeavesTheOtherSideAlone() async throws {
         let toss = try save(Recipe(title: "Toss me"))
         try save(Recipe(title: "Keep me"))
+        let photo = try XCTUnwrap(Self.jpeg(width: 16))
         mealie.add(name: "Remote only")
-        let sync = makeSync()
-        try await sync.sync()
-        XCTAssertEqual(mealie.recipeNames, ["Keep me", "Remote only", "Toss me"])
+        try await makeSync().sync()
+        let remoteOnly = try XCTUnwrap(recipes().first { $0.title == "Remote only" })
+        try library.images.save(photo, for: remoteOnly.id)
+        try await makeSync().sync()
 
         try library.deleteRecipe(toss)
         mealie.remove("Remote only")
-        let report = try await sync.sync()
-        XCTAssertEqual(report.recipes.deletedInMealie, 1)
-        XCTAssertEqual(report.recipes.deletedHere, 1)
-        XCTAssertEqual(mealie.recipeNames, ["Keep me"])
-        XCTAssertEqual(try recipes().map(\.title), ["Keep me"])
+        for _ in 0..<3 {
+            let report = try await makeSync().sync()
+            XCTAssertFalse(report.changedAnything, "\(report)")
+            XCTAssertEqual(report.problems, [])
+        }
+        XCTAssertEqual(mealie.recipeNames, ["Keep me", "Toss me"])
+        XCTAssertEqual(try recipes().map(\.title).sorted(), ["Keep me", "Remote only"])
+        XCTAssertEqual(library.images.data(for: remoteOnly.id), photo)
     }
 
     func testAnEditBeatsADeletionOnTheOtherSide() async throws {
@@ -142,31 +147,20 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual(mealie.recipeNames, ["Pasta"])
     }
 
-    func testRefusesToDeleteMostOfTheLibrary() async throws {
+    func testAnEmptiedLibraryDeletesNothingInMealie() async throws {
         for index in 0..<30 { try save(Recipe(title: "Recipe \(index)")) }
-        let sync = makeSync()
-        try await sync.sync()
+        try await makeSync().sync()
         for recipe in try recipes() { try library.deleteRecipe(recipe) }
-        do {
-            try await sync.sync()
-            XCTFail("Expected the safeguard to stop the pass")
-        } catch MealieError.tooManyDeletions(let count) {
-            XCTAssertEqual(count, 30)
-        }
-        XCTAssertEqual(mealie.recipeNames.count, 30)
         try await makeSync(options: .init(allowMassDeletion: true)).sync()
-        XCTAssertEqual(mealie.recipeNames.count, 0)
+        XCTAssertEqual(mealie.recipeNames.count, 30)
     }
 
-    func testAnEmptiedLibraryIsNotSentToMealieAsDeletions() async throws {
-        for title in ["Pasta", "Stew"] { try save(Recipe(title: title)) }
+    func testAnEmptiedMealieDeletesNothingHere() async throws {
+        for index in 0..<30 { try save(Recipe(title: "Recipe \(index)")) }
         try await makeSync().sync()
-        try library.eraseAll()
-        do {
-            try await makeSync().sync()
-            XCTFail("Expected the safeguard to stop the pass")
-        } catch MealieError.tooManyDeletions {}
-        XCTAssertEqual(mealie.recipeNames, ["Pasta", "Stew"])
+        for name in mealie.recipeNames { mealie.remove(name) }
+        try await makeSync(options: .init(allowMassDeletion: true)).sync()
+        XCTAssertEqual(try recipes().count, 30)
     }
 
     func testLosingTheSyncStateAdoptsRecipesInsteadOfDuplicatingThem() async throws {
@@ -208,7 +202,7 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertFalse(quiet.changedAnything, "\(quiet)")
     }
 
-    func testPhotosGoBothWaysAndDeletionsFollow() async throws {
+    func testPhotosGoBothWaysAndAreNeverDeleted() async throws {
         let recipe = try save(Recipe(title: "Pasta"))
         let jpeg = try XCTUnwrap(Self.jpeg())
         try library.images.save(jpeg, for: recipe.id)
@@ -227,8 +221,9 @@ final class MealieSyncTests: XCTestCase {
 
         try library.images.delete(for: recipe.id)
         report = try await sync.sync()
-        XCTAssertEqual(report.photos.deletedInMealie, 1)
-        XCTAssertNil(mealie.remote(named: "Pasta")?.string("image"))
+        XCTAssertFalse(report.changedAnything, "\(report)")
+        XCTAssertNotNil(mealie.remote(named: "Pasta")?.string("image"))
+        XCTAssertNil(library.images.data(for: recipe.id))
     }
 
     func testOneRecipeMealieRefusesDoesNotStopTheRest() async throws {
@@ -308,13 +303,13 @@ final class MealieSyncTests: XCTestCase {
         return (linked, stranded)
     }
 
-    func testAnEmptyCopyLeftInMealieIsRemovedAndNotMadeAgain() async throws {
+    func testAnEmptyCopyLeftInMealieIsNotMadeAgain() async throws {
         _ = try await leaveDuplicate()
         for _ in 0..<3 {
             let report = try await makeSync().sync()
             XCTAssertEqual(report.problems.count, 1)
         }
-        XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls", "Eggrolls (1)"])
         XCTAssertEqual(try recipes().count, 2)
     }
 
@@ -325,7 +320,7 @@ final class MealieSyncTests: XCTestCase {
             let copies = try await leaveDuplicate()
             try library.deleteRecipe(removesLinked ? copies.linked : copies.stranded)
             for _ in 0..<2 { try await makeSync().sync() }
-            XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+            XCTAssertEqual(mealie.recipeNames, ["Eggrolls", "Eggrolls (1)"])
             XCTAssertEqual(try recipes().count, 1)
         }
     }
@@ -477,23 +472,24 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual(try recipes().first?.timeline.count, 1)
     }
 
-    func testDeletingAnEventOnOneSideDeletesItOnTheOther() async throws {
+    func testRemovingAnEventOnOneSideLeavesTheOtherSideAlone() async throws {
         var recipe = Recipe(title: "Pasta", steps: ["Boil."])
         recipe.timeline = [TimelineEvent(date: earlier, note: "One"), TimelineEvent(date: earlier.addingTimeInterval(86_400), note: "Two")]
-        let saved = try save(recipe)
-        let sync = makeSync()
-        try await sync.sync()
+        try save(recipe)
+        try await makeSync().sync()
 
         var trimmed = try XCTUnwrap(try recipes().first)
         trimmed.timeline.removeAll { $0.note == "One" }
         try save(trimmed)
-        var report = try await sync.sync()
-        XCTAssertEqual(report.timeline.deletedInMealie, 1)
-        XCTAssertEqual(mealie.timelineMessages(of: "Pasta"), ["Two"])
+        for _ in 0..<2 { try await makeSync().sync() }
+        XCTAssertEqual(mealie.timelineMessages(of: "Pasta").sorted(), ["One", "Two"])
+        XCTAssertEqual(try recipes().first?.timeline.map(\.note), ["Two"])
 
         mealie.removeTimelineEvents(of: "Pasta")
-        report = try await sync.sync()
-        XCTAssertEqual(report.timeline.deletedHere, 1)
-        XCTAssertEqual(try recipes().first { $0.id == saved.id }?.timeline, [])
+        for _ in 0..<2 {
+            let report = try await makeSync().sync()
+            XCTAssertEqual(report.timeline.sent, 0)
+        }
+        XCTAssertEqual(try recipes().first?.timeline.map(\.note), ["Two"])
     }
 }

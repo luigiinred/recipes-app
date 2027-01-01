@@ -3,7 +3,8 @@ import Foundation
 /// Keeps a library folder in step with a Mealie server: recipes with their photos, the meal plan and one shopping list.
 ///
 /// Each pass compares three things per item: the library now, Mealie now, and what both had after the last pass.
-/// Whoever changed since then wins, and when both did, the later recipe edit wins. Mealie has no change feed, so
+/// Whoever changed since then wins, and when both did, the later recipe edit wins. Recipes, their photos and timelines
+/// are never deleted on either side: one removed here stays in Mealie, and one removed there stays here. Mealie has no change feed, so
 /// that last-pass snapshot lives in a per-device state file kept outside the library folder.
 public struct MealieSync: Sendable {
     public struct Options: Sendable, Equatable {
@@ -131,8 +132,8 @@ public struct MealieSync: Sendable {
         state.userID = user.id
         var report = Report()
         do {
-            try await syncRecipes(&state, user: user, report: &report)
-            try await syncTimeline(&state, user: user, report: &report)
+            let remoteRecipes = try await syncRecipes(&state, user: user, report: &report)
+            try await syncTimeline(&state, user: user, remoteRecipes: remoteRecipes, report: &report)
             if options.syncMealPlan { try await syncMealPlan(&state, report: &report) }
             if options.syncGroceries { try await syncGroceries(&state, report: &report) }
         } catch {
@@ -154,12 +155,10 @@ public struct MealieSync: Sendable {
         case create(LocalRecipe)
         case push(LocalRecipe, remote: MealieRecipeSummary)
         case pull(MealieRecipeSummary, localID: UUID, detail: MealieObject?, expectedHash: String?)
-        case deleteRemote(UUID, remote: MealieRecipeSummary)
-        case deleteLocal(LocalRecipe)
-        case deletePlaceholder(MealieRecipeSummary)
     }
 
-    private func syncRecipes(_ state: inout State, user: MealieUser, report: inout Report) async throws {
+    /// Returns the ids of the recipes Mealie has.
+    private func syncRecipes(_ state: inout State, user: MealieUser, report: inout Report) async throws -> Set<String> {
         let summaries = try await api.recipeList()
         report.serverRecipes = summaries.count
         let ratings = try await api.ratings()
@@ -173,10 +172,10 @@ public struct MealieSync: Sendable {
         for (key, link) in state.recipes where link.localHash.isEmpty {
             guard let id = UUID(uuidString: key), !scan.placeholders.contains(id), let theirs = remoteByID[link.remoteID],
                   MealieRecipeMapping.isUntouchedPlaceholder(try await api.recipe(slug: theirs.slug)) else { continue }
-            if local[id] == nil { steps.append(.deletePlaceholder(theirs)) } else { unfilled[id] = theirs }
+            if local[id] != nil { unfilled[id] = theirs }
             state.recipes[key] = nil
         }
-        let unfilledRemotes = Set(unfilled.values.map(\.id)).union(steps.compactMap { if case .deletePlaceholder(let remote) = $0 { remote.id } else { nil } })
+        let unfilledRemotes = Set(unfilled.values.map(\.id))
         let unlinkedKeys = Set(local.values.filter { state.recipes[$0.recipe.id.uuidString] == nil }.map { RecipeDuplicates.contentKey($0.recipe) })
 
         for (key, link) in state.recipes.sorted(by: { $0.key < $1.key }) {
@@ -191,11 +190,11 @@ public struct MealieSync: Sendable {
                 } else if !unlinkedKeys.isEmpty, unlinkedKeys.contains(Self.contentKey(of: try await api.recipe(slug: theirs.slug))) {
                     // A copy of it is still here, so a duplicate was removed, not the recipe. The copy takes over below.
                     state.recipes[key] = nil
-                } else {
-                    steps.append(.deleteRemote(id, remote: theirs))
                 }
+                // Otherwise the link stays, which keeps the recipe in Mealie and out of this library.
             case (let mine?, nil):
-                if mine.hash != link.localHash { state.recipes[key] = nil } else { steps.append(.deleteLocal(mine)) }
+                // Unedited, it stays on this device only. An edit sends it to Mealie again.
+                if mine.hash != link.localHash { state.recipes[key] = nil }
             case (let mine?, let theirs?):
                 let localChanged = mine.hash != link.localHash
                 if localChanged, remoteChanged {
@@ -235,7 +234,6 @@ public struct MealieSync: Sendable {
                     continue
                 }
                 unlinkedLocal[id] = nil
-                if let empty = unfilled[id] { steps.append(.deletePlaceholder(empty)) }
                 adopt(remote, detail: detail, for: mine, rating: ratings[remote.id], state: &state, steps: &steps, report: &report)
             }
             unmatched = rest
@@ -247,7 +245,6 @@ public struct MealieSync: Sendable {
             let id = mine.recipe.id
             guard linkedKeys.insert(RecipeDuplicates.contentKey(mine.recipe)).inserted else {
                 held += 1
-                if let empty = unfilled[id] { steps.append(.deletePlaceholder(empty)) }
                 continue
             }
             let title = RecipeDuplicates.baseTitle(mine.recipe.title)
@@ -271,9 +268,6 @@ public struct MealieSync: Sendable {
             steps.append(.pull(remote, localID: id, detail: detail, expectedHash: nil))
         }
 
-        let deletions = steps.filter { if case .deleteRemote = $0 { true } else if case .deleteLocal = $0 { true } else { false } }.count
-        if !options.allowMassDeletion, deletions > max(10, state.recipes.count / 2) || (local.isEmpty && deletions > 1) { throw MealieError.tooManyDeletions(deletions) }
-
         let labels = LabelCache(api: api)
         var tokens = Dictionary(summaries.map { ($0.id, $0.imageToken) }, uniquingKeysWith: { $1 })
         for step in steps {
@@ -286,13 +280,14 @@ public struct MealieSync: Sendable {
 
         let current = try readLocalRecipes().recipes
         for (key, link) in state.recipes.sorted(by: { $0.key < $1.key }) {
-            guard let id = UUID(uuidString: key), current[id] != nil else { continue }
+            guard let id = UUID(uuidString: key), current[id] != nil, let token = tokens[link.remoteID] else { continue }
             do {
-                try await syncPhoto(id: id, link: link, remoteToken: tokens[link.remoteID] ?? nil, state: &state, report: &report)
+                try await syncPhoto(id: id, link: link, remoteToken: token, state: &state, report: &report)
             } catch MealieError.server(_, let message) {
                 report.problems.append("Photo for \(current[id]?.recipe.title ?? key): \(message)")
             }
         }
+        return Set(tokens.keys)
     }
 
     private func adopt(
@@ -313,8 +308,8 @@ public struct MealieSync: Sendable {
 
     private func title(of step: RecipeStep) -> String {
         switch step {
-        case .create(let mine), .push(let mine, _), .deleteLocal(let mine): mine.recipe.title
-        case .pull(let remote, _, _, _), .deleteRemote(_, let remote), .deletePlaceholder(let remote): remote.slug
+        case .create(let mine), .push(let mine, _): mine.recipe.title
+        case .pull(let remote, _, _, _): remote.slug
         }
     }
 
@@ -323,13 +318,10 @@ public struct MealieSync: Sendable {
         labels: LabelCache, tokens: inout [String: String?], report: inout Report
     ) async throws {
         switch step {
-        case .deletePlaceholder(let remote):
-            try await api.deleteRecipe(slug: remote.slug)
         case .create(let mine):
             var slug = try await api.createRecipe(name: mine.recipe.title)
             var detail = try await api.recipe(slug: slug)
             if let existing = try await recipeCreatedElsewhere(for: mine.recipe, created: detail, slug: slug) {
-                try await api.deleteRecipe(slug: slug)
                 detail = existing
                 slug = existing.string("slug") ?? slug
             }
@@ -362,15 +354,6 @@ public struct MealieSync: Sendable {
                 imageMtime: old?.imageMtime, imageSize: old?.imageSize
             )
             report.recipes.received += 1
-        case .deleteRemote(let id, let remote):
-            try await api.deleteRecipe(slug: remote.slug)
-            state.recipes[id.uuidString] = nil
-            report.recipes.deletedInMealie += 1
-        case .deleteLocal(let mine):
-            guard readLocalRecipe(mine.recipe.id)?.hash == mine.hash else { return }
-            try library.deleteRecipe(mine.recipe)
-            state.recipes[mine.recipe.id.uuidString] = nil
-            report.recipes.deletedHere += 1
         }
     }
 
@@ -437,24 +420,19 @@ public struct MealieSync: Sendable {
         let remoteChanged = remoteToken != link.imageToken
         guard localChanged || remoteChanged else { return }
 
-        if localChanged {
+        if localChanged, let local {
             let before = try await api.recipe(slug: link.slug)
             let unchanged = Self.stamp(of: before) == link.remoteStamp
-            if let local {
-                try await api.setRecipeImage(slug: link.slug, data: local.data)
-                report.photos.sent += 1
-            } else {
-                try await api.deleteRecipeImage(slug: link.slug)
-                report.photos.deletedInMealie += 1
-            }
+            try await api.setRecipeImage(slug: link.slug, data: local.data)
+            report.photos.sent += 1
             if remoteChanged { report.photos.conflicts += 1 }
             let after = try await api.recipe(slug: link.slug)
             link.imageToken = after.string("image")
             if unchanged { link.remoteStamp = Self.stamp(of: after) }
-            link.imageHash = local?.hash
-            link.imageMtime = local?.mtime
-            link.imageSize = local?.data.count
-        } else if let remoteToken {
+            link.imageHash = local.hash
+            link.imageMtime = local.mtime
+            link.imageSize = local.data.count
+        } else if remoteChanged, let remoteToken {
             guard let original = try await api.recipeImage(id: link.remoteID), let jpeg = RecipeImageProcessing.jpegData(from: original) else { return }
             try library.images.save(jpeg, for: id)
             link.imageToken = remoteToken
@@ -463,12 +441,11 @@ public struct MealieSync: Sendable {
             link.imageSize = jpeg.count
             report.photos.received += 1
         } else {
-            try library.images.delete(for: id)
-            link.imageToken = nil
-            link.imageHash = nil
-            link.imageMtime = nil
-            link.imageSize = nil
-            report.photos.deletedHere += 1
+            // Removed on one side: remember that, and leave the other side's photo alone.
+            link.imageToken = remoteToken
+            link.imageHash = local?.hash
+            link.imageMtime = local?.mtime
+            link.imageSize = local?.data.count
         }
         state.recipes[id.uuidString] = link
     }
