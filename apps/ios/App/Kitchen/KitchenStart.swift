@@ -10,16 +10,20 @@ struct KitchenStart: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.appearance) private var appearance
     @State private var isOffline = false
+    /// The page links someone shows, where there's no sidebar.
+    let pages: [HomeSection]
     let margin: CGFloat
+    let refresh: () async -> Void
 
     var body: some View {
         if !library.isLoaded, library.errorMessage != nil {
             EmptyLibraryView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !library.isLoaded || library.waitingCount > 0 {
-            KitchenLoading(message: waitingLine, margin: margin)
+            KitchenLoading(message: waitingLine, pages: pages, margin: margin)
+                .refreshable { await refresh() }
                 .task { for await path in NWPathMonitor() { isOffline = path.status == .unsatisfied } }
         } else {
-            GeometryReader { space in first(space) }
+            GeometryReader { space in first(space) }.refreshable { await refresh() }
         }
     }
 
@@ -90,8 +94,8 @@ struct KitchenStart: View {
 
     private var rest: some View {
         VStack(alignment: .leading, spacing: KitchenSpace.section) {
+            if !pages.isEmpty { KitchenPages(pages: pages, margin: margin) }
             SampleRecipes(margin: margin)
-            KitchenPages(pages: [.discoverPage, .planPage, .groceriesPage], margin: margin, explains: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -102,6 +106,7 @@ private struct KitchenLoading: View {
     @Environment(\.referenceDate) private var referenceDate
     @Environment(\.dynamicTypeSize) private var typeSize
     let message: String?
+    let pages: [HomeSection]
     let margin: CGFloat
 
     private var days: [Date] {
@@ -127,7 +132,6 @@ private struct KitchenLoading: View {
                         rest
                     }
                 }
-                .scrollDisabled(!typeSize.isAccessibilitySize)
                 .ignoresSafeArea(edges: .top)
             }
         }
@@ -136,11 +140,9 @@ private struct KitchenLoading: View {
 
     private var rest: some View {
         VStack(alignment: .leading, spacing: KitchenSpace.section) {
+            // These work before the recipes are here, and iCloud can take minutes.
+            if !pages.isEmpty { KitchenPages(pages: pages, margin: margin) }
             week
-            HStack(spacing: 10) { ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(.well).frame(height: 64) } }
-                .padding(.horizontal, margin)
-                .loadingPlaceholder()
-                .accessibilityHidden(true)
         }
     }
 

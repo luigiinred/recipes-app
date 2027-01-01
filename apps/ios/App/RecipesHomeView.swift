@@ -196,6 +196,7 @@ final class HomeBrowsing {
     /// The pages on top. Chosen once and kept while someone looks, so nothing moves under them.
     var highlights: Highlights?
     var kitchenPage: Highlights.Kind?
+    @ObservationIgnored var chosenAt: Date?
     @ObservationIgnored var leftAt: Date?
     /// Where the Kitchen was left. Searching takes its place, so it can't keep these itself.
     @ObservationIgnored var kitchenOffset: CGFloat = 0

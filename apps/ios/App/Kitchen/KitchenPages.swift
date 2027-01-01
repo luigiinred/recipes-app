@@ -61,7 +61,7 @@ private struct PageLink: View {
     }
 }
 
-/// The app's other pages in a row, each with what's waiting there. At the largest sizes, and before there's anything in them, they're rows of their own.
+/// The app's other pages in a row, each with what's waiting there. At the largest sizes they're rows of their own.
 struct KitchenPages: View {
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var feeds: FeedLoader
@@ -70,15 +70,13 @@ struct KitchenPages: View {
     @Environment(\.referenceDate) private var referenceDate
     let pages: [HomeSection]
     let margin: CGFloat
-    /// Each says what it's for.
-    var explains = false
 
     var body: some View {
         Group {
-            if explains || typeSize.isAccessibilitySize {
+            if typeSize.isAccessibilitySize {
                 VStack(spacing: 10) {
                     ForEach(pages) { page in
-                        link(page) { WellRow(title: page.title, detail: detail(page), food: food(page).food, paper: food(page).paper, showsChevron: explains) }
+                        link(page) { WellRow(title: page.title, detail: detail(page), food: food(page).food, paper: food(page).paper) }
                     }
                 }
                 .padding(.horizontal, margin)
@@ -135,13 +133,10 @@ struct KitchenPages: View {
     private func detail(_ page: HomeSection) -> String {
         switch page {
         case .groceriesPage:
-            if explains { return "A shopping list, sorted by aisle" }
             return groceriesLeft == 0 ? "No items" : "\(groceriesLeft) to buy"
         case .discoverPage:
-            if explains { return "Follow recipe sites and save from them" }
             return newPosts == 0 ? "Recipe sites" : newPostsText
         case .planPage:
-            if explains { return "Give each dinner a day" }
             let today = DayKey.string(from: referenceDate ?? Date())
             let planned = library.mealPlan.count { $0.day >= today }
             return planned == 0 ? "No meals" : "\(planned) planned"

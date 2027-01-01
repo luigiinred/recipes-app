@@ -66,12 +66,13 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         let chosen = Highlights.resolve(input(dishes, now: fixedNow ?? Date()))
         browsing.kitchenIdea = nil
         browsing.highlights = chosen
+        browsing.chosenAt = fixedNow ?? Date()
         if !keepingPlace || browsing.kitchenPage.map({ chosen[$0] == nil }) ?? true { browsing.kitchenPage = chosen.pages.first?.id }
     }
 
     var body: some View {
         if library.recipes.isEmpty, library.mealPlan.isEmpty || !library.isLoaded || library.waitingCount > 0 {
-            KitchenStart(margin: margin)
+            KitchenStart(pages: sections.filter(\.isPage), margin: margin, refresh: refresh)
         } else {
             let dishes = dishes, input = input(dishes, now: now)
             let highlights = (browsing.highlights ?? .resolve(input)).updated(input)
@@ -79,10 +80,13 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
             let _ = colorsLoaded
             let shown = Shown(pages: pages(highlights), week: week, showing: browsing.kitchenPage)
             let next: NextMeal? = if case .now(let next)? = highlights[.now]?.reason { next } else { nil }
-            let change = next.map { min($0.nextChange, $0.nextClockChange ?? .distantFuture) } ?? .distantFuture
+            let change = next.map { min($0.nextChange, $0.nextClockChange ?? .distantFuture) } ?? tomorrow
             GeometryReader { space in page(shown, space) }
                 .task(id: change) { await wake(at: change) }
-                .onAppear { if browsing.highlights == nil, library.isLoaded { choosePages(keepingPlace: true) } }
+                .onAppear {
+                    guard library.isLoaded else { return }
+                    if browsing.highlights == nil { choosePages(keepingPlace: true) } else { choosePagesForNewDay() }
+                }
                 .onChange(of: library.isLoaded) { if $1 { choosePages(keepingPlace: true) } }
                 .onChange(of: highlightsOff) { choosePages(keepingPlace: true) }
                 .onChange(of: input.cooking?.recipeID) { if $1 != nil { choosePages() } }
@@ -114,11 +118,17 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     }
 
     private func scenePhaseChanged() {
-        if scenePhase == .background { browsing.leftAt = Date() }
-        guard scenePhase == .active else { return }
+        // A Mac window in the background is only inactive.
+        guard scenePhase == .active else { browsing.leftAt = browsing.leftAt ?? Date(); return }
         clock = Date()
-        if let left = browsing.leftAt, Date().timeIntervalSince(left) >= Highlights.keptFor { choosePages() }
+        if let left = browsing.leftAt, Date().timeIntervalSince(left) >= Highlights.keptFor { choosePages() } else { choosePagesForNewDay() }
         browsing.leftAt = nil
+    }
+
+    private var tomorrow: Date { Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? .distantFuture }
+
+    private func choosePagesForNewDay() {
+        if let chosen = browsing.chosenAt, !Calendar.current.isDate(chosen, inSameDayAs: fixedNow ?? Date()) { choosePages() }
     }
 
     private func wake(at date: Date) async {
@@ -127,6 +137,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
             guard (try? await Task.sleep(for: .seconds(max(date.timeIntervalSinceNow, 0.5)))) != nil else { return }
         }
         clock = Date()
+        choosePagesForNewDay()
     }
 
     /// Working out a color publishes nothing, so it needs its own nudge.
@@ -288,9 +299,15 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     // MARK: Sections
 
+    /// Only the measured block gets a modifier, as it would give an empty section a gap of its own.
+    @ViewBuilder
     private func block(_ block: HomeBlock, _ shown: Shown, _ arrangement: Arrangement, linkBesideTitle: Bool = false) -> some View {
-        content(block, shown, arrangement, linkBesideTitle: linkBesideTitle)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("kitchen.page")).maxY.rounded() } action: { if block.id == lastOfFirst { firstEnd = $0 } }
+        if block.id == lastOfFirst {
+            content(block, shown, arrangement, linkBesideTitle: linkBesideTitle)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("kitchen.page")).maxY.rounded() } action: { firstEnd = $0 }
+        } else {
+            content(block, shown, arrangement, linkBesideTitle: linkBesideTitle)
+        }
     }
 
     @ViewBuilder
