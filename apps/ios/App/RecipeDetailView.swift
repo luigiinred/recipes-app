@@ -55,6 +55,7 @@ struct RecipeDetailView: View {
     /// Until a rising card is in place, the page is see-through so what's under it shows around the card.
     @State private var risen = false
     @State private var sideInsets = EdgeInsets()
+    @Environment(\.sidebarVisibility) private var sidebar
     @State private var sidePaneScrolled = false
     @State private var recipeColor: RecipeColor?
     private var palette = RecipePalette()
@@ -301,7 +302,7 @@ struct RecipeDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if hasArtwork {
-                    PhotoBanner(height: oneColumnBannerHeight + topInset) { artwork }
+                    PhotoBanner(height: oneColumnBannerHeight + topInset) { artwork.padding(.leading, underSidebar) }
                         .overlay {
                             if heroPhoto {
                                 photoFade(height: oneColumnBannerHeight + topInset)
@@ -410,6 +411,9 @@ struct RecipeDetailView: View {
     static let heroBannerHeight: CGFloat = 340
     static let heroOverlap: CGFloat = 72
     static let cardRadius = Radius.page
+
+    /// The page runs beneath the sidebar, which would hide part of the photo.
+    private var underSidebar: CGFloat { sidebar == nil ? 0 : sideInsets.leading }
 
     private var oneColumnBannerHeight: CGFloat { heroPhoto ? Self.heroBannerHeight : Self.bannerHeight }
 
@@ -535,10 +539,11 @@ struct RecipeDetailView: View {
                     ZStack(alignment: .leading) {
                         tint(.trailing)
                         artwork
-                            .frame(width: photoWidth)
+                            .frame(width: photoWidth - underSidebar)
                             .frame(maxHeight: .infinity)
                             .clipped()
                             .mask(LinearGradient(stops: [.init(color: .black, location: 0.74), .init(color: .black.opacity(0.75), location: 0.84), .init(color: .black.opacity(0.25), location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+                            .padding(.leading, underSidebar)
                     }
                 }
         } else if recipe.video != nil {
@@ -724,7 +729,7 @@ struct RecipeDetailView: View {
     }
 
     private func foodInsets(isBoxed: Bool) -> EdgeInsets {
-        EdgeInsets(top: 0, leading: isBoxed ? 0 : sideInsets.leading, bottom: needsPhoto ? 52 : 0, trailing: isBoxed ? 0 : sideInsets.trailing)
+        EdgeInsets(top: 0, leading: isBoxed ? 0 : sideInsets.leading - underSidebar, bottom: needsPhoto ? 52 : 0, trailing: isBoxed ? 0 : sideInsets.trailing)
     }
 
     /// In dark mode the bar's white marks would vanish against a light paper.

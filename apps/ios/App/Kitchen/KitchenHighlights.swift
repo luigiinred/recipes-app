@@ -44,7 +44,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
 
     private var index: Int { pages.firstIndex { $0.id == showing } ?? 0 }
     /// Beside a photo the dots go under the words, as they'd vanish over a pale plate.
-    private var shift: CGFloat { style.isWide ? width * 0.24 : 0 }
+    private var shift: CGFloat { (style.isWide ? width * 0.24 : 0) - (style.isSide ? 0 : insets.trailing / 2) }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -56,6 +56,9 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         .sensoryFeedback(.selection, trigger: showing)
     }
 
+    /// Keeps a page to its own width, but lets a pulled photo grow past the top.
+    private var column: some Shape { Rectangle().size(width: width, height: 4000).offset(y: -2000) }
+
     private var scroller: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 0) {
@@ -63,6 +66,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
                     NextMealView(dish: page.dish, look: page.look, style: style, now: now, insets: insets, margin: margin, room: room)
                         .frame(width: width)
                         .frame(maxHeight: .infinity)
+                        .clipShape(column)
                         .modifier(PageMenu(recipe: page.dish.recipe, isCooking: page.dish.showsTimer, menu: recipeMenu))
                         .accessibilityHidden(page.id != showing)
                 }
@@ -83,7 +87,9 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { travel.offset = $1 }
         .scrollIndicators(.hidden)
         .scrollDisabled(pages.count < 2)
+        .scrollClipDisabled()
         .frame(width: width)
+        .clipShape(column)
         .opacity(isSwapping ? 0 : 1)
         .background(pages[index].look.band)
     }

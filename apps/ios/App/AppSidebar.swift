@@ -31,6 +31,7 @@ struct AppSidebar: View {
     @EnvironmentObject private var discover: DiscoverController
     @EnvironmentObject private var feeds: FeedLoader
     @Environment(\.appAccent) private var accent
+    @Environment(\.appearance) private var appearance
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
     @Binding var section: AppSection?
 
@@ -54,6 +55,9 @@ struct AppSidebar: View {
         .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
         #else
         .navigationSplitViewColumnWidth(210)
+        // Solid, because pages run their photo and color beneath it.
+        .scrollContentBackground(.hidden)
+        .background { Rectangle().fill(.well).background(appearance.canvas ?? Color(.systemBackground)).ignoresSafeArea() }
         #endif
     }
 
