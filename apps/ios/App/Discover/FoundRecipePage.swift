@@ -39,7 +39,7 @@ struct FoundSaveButton: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: slot.state) { _, new in new == .saving }
             .accessibilityIdentifier("found.save")
             if slot.isOffline {
-                Label("You're offline. Open it again when you're back to read and save it.", systemImage: "wifi.slash").appFont(.subheadline)
+                Label("You're offline. The recipe loads here when you're back.", systemImage: "wifi.slash").appFont(.subheadline)
             }
         }
     }
@@ -103,7 +103,13 @@ struct FoundRecipePage: View {
         .recipeZoomDestination(found.zoomID)
         .animation(Motion.settle, value: read != nil)
         .animation(Motion.turn, value: mine?.id)
+        .calmsMotion()
         .task(id: attempt) { await open() }
+        .onChange(of: Connection.shared.isOffline) { _, isOffline in
+            guard !isOffline, failure == .offline else { return }
+            failure = nil
+            attempt += 1
+        }
         .onAppear {
             guard case .post(let entry) = found.origin else { return }
             loader.opened(entry)
@@ -217,7 +223,7 @@ struct FoundRecipePage: View {
         guard photo == nil else { return }
         if case .cookbook(let source, let id) = found.origin {
             photo = await discover.catalog(for: source)?.photo(for: id)
-        } else if let url = found.imageURL {
+        } else if let url = found.imageURL, url.isWeb {
             if let saved = await Task.detached(operation: { FeedCache.standard.photo(for: url) }).value { photo = saved; return }
             guard let (data, response) = try? await URLSession.shared.data(from: url),
                   (response as? HTTPURLResponse).map({ $0.statusCode < 400 }) ?? true else { return }
