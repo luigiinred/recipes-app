@@ -53,7 +53,7 @@ export const dishes = {
     sheet(C.white, cut('0,40! 60,10 120,50 90,130! 40,110')), sheet(C.coral, strip('-190,120 -130,160 -60,200', 50, { seed: 3, taper: .5 })), sheet(C.coral, strip('-60,-190 20,-210 90,-190', 50, { seed: 5, taper: .5 })),
   ] },
   stirFry: { paper: 'carrot', pieces: () => at([
-    sheet(C.ink, strip('250,-10 420,-70 600,-110', 58, { seed: 2, vary: .05, step: 200 })),
+    sheet(C.ink, strip('250,-10 410,-66 570,-104', 58, { seed: 2, vary: .05, step: 200 })),
     sheet(C.lime, at(cut('-30,70! -60,140! 40,140! 20,70!'), -200, -170, -20)), sheet(C.leaf, scallop(round(-190, -190, 118, { ry: 100, seed: 4 }), 9, 40, { seed: 3 })), sheet(C.tomato, strip('-60,-250 20,-320 130,-310', 60, { seed: 2 })), sheet(C.lemon, strip('90,-120 190,-180 210,-280', 56, { seed: 4 })), sheet(C.white, cut('-60,-160 20,-220 70,-170 40,-90 -40,-80')), sheet(C.butter, round(-10, -60, 84, { seed: 5 })), sheet(C.leaf, strip('-250,-30 -150,-90 -60,-20', 56, { seed: 6 })), sheet(C.tomato, strip('90,-20 170,-100 250,-60', 56, { seed: 8 })),
     sheet(C.ink, cut('-370,-60! -150,-20 90,-16 310,-66! 290,80 180,200 20,250! -110,250! -260,190 -350,70')),
   ], 0, 60, 0) },
