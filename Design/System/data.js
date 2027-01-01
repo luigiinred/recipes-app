@@ -8,18 +8,8 @@ window.DESIGN_SYSTEM = {
    "title": "Hero card (Today, Up Next, Favorites)",
    "width": 370,
    "images": {
-    "classic-light": "components/card-hero.classic-light.png",
-    "classic-dark": "components/card-hero.classic-dark.png",
-    "paper-light": "components/card-hero.paper-light.png",
-    "paper-dark": "components/card-hero.paper-dark.png",
-    "tomato-light": "components/card-hero.tomato-light.png",
-    "tomato-dark": "components/card-hero.tomato-dark.png",
-    "pear-light": "components/card-hero.pear-light.png",
-    "pear-dark": "components/card-hero.pear-dark.png",
-    "blueberry-light": "components/card-hero.blueberry-light.png",
-    "blueberry-dark": "components/card-hero.blueberry-dark.png",
-    "plum-light": "components/card-hero.plum-light.png",
-    "plum-dark": "components/card-hero.plum-dark.png"
+    "light": "components/card-hero.light.png",
+    "dark": "components/card-hero.dark.png"
    },
    "size": [
     370,
@@ -34,18 +24,8 @@ window.DESIGN_SYSTEM = {
    "title": "Recipe card (grids)",
    "width": 260,
    "images": {
-    "classic-light": "components/card-recipe.classic-light.png",
-    "classic-dark": "components/card-recipe.classic-dark.png",
-    "paper-light": "components/card-recipe.paper-light.png",
-    "paper-dark": "components/card-recipe.paper-dark.png",
-    "tomato-light": "components/card-recipe.tomato-light.png",
-    "tomato-dark": "components/card-recipe.tomato-dark.png",
-    "pear-light": "components/card-recipe.pear-light.png",
-    "pear-dark": "components/card-recipe.pear-dark.png",
-    "blueberry-light": "components/card-recipe.blueberry-light.png",
-    "blueberry-dark": "components/card-recipe.blueberry-dark.png",
-    "plum-light": "components/card-recipe.plum-light.png",
-    "plum-dark": "components/card-recipe.plum-dark.png"
+    "light": "components/card-recipe.light.png",
+    "dark": "components/card-recipe.dark.png"
    },
    "size": [
     260,
@@ -60,18 +40,8 @@ window.DESIGN_SYSTEM = {
    "title": "Drink card in a shelf",
    "width": 260,
    "images": {
-    "classic-light": "components/card-drink-shelf.classic-light.png",
-    "classic-dark": "components/card-drink-shelf.classic-dark.png",
-    "paper-light": "components/card-drink-shelf.paper-light.png",
-    "paper-dark": "components/card-drink-shelf.paper-dark.png",
-    "tomato-light": "components/card-drink-shelf.tomato-light.png",
-    "tomato-dark": "components/card-drink-shelf.tomato-dark.png",
-    "pear-light": "components/card-drink-shelf.pear-light.png",
-    "pear-dark": "components/card-drink-shelf.pear-dark.png",
-    "blueberry-light": "components/card-drink-shelf.blueberry-light.png",
-    "blueberry-dark": "components/card-drink-shelf.blueberry-dark.png",
-    "plum-light": "components/card-drink-shelf.plum-light.png",
-    "plum-dark": "components/card-drink-shelf.plum-dark.png"
+    "light": "components/card-drink-shelf.light.png",
+    "dark": "components/card-drink-shelf.dark.png"
    },
    "size": [
     260,
@@ -86,18 +56,8 @@ window.DESIGN_SYSTEM = {
    "title": "Drink card in a grid",
    "width": 179,
    "images": {
-    "classic-light": "components/card-drink-grid.classic-light.png",
-    "classic-dark": "components/card-drink-grid.classic-dark.png",
-    "paper-light": "components/card-drink-grid.paper-light.png",
-    "paper-dark": "components/card-drink-grid.paper-dark.png",
-    "tomato-light": "components/card-drink-grid.tomato-light.png",
-    "tomato-dark": "components/card-drink-grid.tomato-dark.png",
-    "pear-light": "components/card-drink-grid.pear-light.png",
-    "pear-dark": "components/card-drink-grid.pear-dark.png",
-    "blueberry-light": "components/card-drink-grid.blueberry-light.png",
-    "blueberry-dark": "components/card-drink-grid.blueberry-dark.png",
-    "plum-light": "components/card-drink-grid.plum-light.png",
-    "plum-dark": "components/card-drink-grid.plum-dark.png"
+    "light": "components/card-drink-grid.light.png",
+    "dark": "components/card-drink-grid.dark.png"
    },
    "size": [
     179,
@@ -112,18 +72,8 @@ window.DESIGN_SYSTEM = {
    "title": "Feed post card",
    "width": 260,
    "images": {
-    "classic-light": "components/card-feed.classic-light.png",
-    "classic-dark": "components/card-feed.classic-dark.png",
-    "paper-light": "components/card-feed.paper-light.png",
-    "paper-dark": "components/card-feed.paper-dark.png",
-    "tomato-light": "components/card-feed.tomato-light.png",
-    "tomato-dark": "components/card-feed.tomato-dark.png",
-    "pear-light": "components/card-feed.pear-light.png",
-    "pear-dark": "components/card-feed.pear-dark.png",
-    "blueberry-light": "components/card-feed.blueberry-light.png",
-    "blueberry-dark": "components/card-feed.blueberry-dark.png",
-    "plum-light": "components/card-feed.plum-light.png",
-    "plum-dark": "components/card-feed.plum-dark.png"
+    "light": "components/card-feed.light.png",
+    "dark": "components/card-feed.dark.png"
    },
    "size": [
     260,
@@ -138,18 +88,8 @@ window.DESIGN_SYSTEM = {
    "title": "Home page tile",
    "width": 370,
    "images": {
-    "classic-light": "components/tile-page.classic-light.png",
-    "classic-dark": "components/tile-page.classic-dark.png",
-    "paper-light": "components/tile-page.paper-light.png",
-    "paper-dark": "components/tile-page.paper-dark.png",
-    "tomato-light": "components/tile-page.tomato-light.png",
-    "tomato-dark": "components/tile-page.tomato-dark.png",
-    "pear-light": "components/tile-page.pear-light.png",
-    "pear-dark": "components/tile-page.pear-dark.png",
-    "blueberry-light": "components/tile-page.blueberry-light.png",
-    "blueberry-dark": "components/tile-page.blueberry-dark.png",
-    "plum-light": "components/tile-page.plum-light.png",
-    "plum-dark": "components/tile-page.plum-dark.png"
+    "light": "components/tile-page.light.png",
+    "dark": "components/tile-page.dark.png"
    },
    "size": [
     370,
@@ -164,18 +104,8 @@ window.DESIGN_SYSTEM = {
    "title": "Tag tile",
    "width": 84,
    "images": {
-    "classic-light": "components/tile-tag.classic-light.png",
-    "classic-dark": "components/tile-tag.classic-dark.png",
-    "paper-light": "components/tile-tag.paper-light.png",
-    "paper-dark": "components/tile-tag.paper-dark.png",
-    "tomato-light": "components/tile-tag.tomato-light.png",
-    "tomato-dark": "components/tile-tag.tomato-dark.png",
-    "pear-light": "components/tile-tag.pear-light.png",
-    "pear-dark": "components/tile-tag.pear-dark.png",
-    "blueberry-light": "components/tile-tag.blueberry-light.png",
-    "blueberry-dark": "components/tile-tag.blueberry-dark.png",
-    "plum-light": "components/tile-tag.plum-light.png",
-    "plum-dark": "components/tile-tag.plum-dark.png"
+    "light": "components/tile-tag.light.png",
+    "dark": "components/tile-tag.dark.png"
    },
    "size": [
     84,
@@ -190,18 +120,8 @@ window.DESIGN_SYSTEM = {
    "title": "Folder tile",
    "width": 370,
    "images": {
-    "classic-light": "components/tile-folder.classic-light.png",
-    "classic-dark": "components/tile-folder.classic-dark.png",
-    "paper-light": "components/tile-folder.paper-light.png",
-    "paper-dark": "components/tile-folder.paper-dark.png",
-    "tomato-light": "components/tile-folder.tomato-light.png",
-    "tomato-dark": "components/tile-folder.tomato-dark.png",
-    "pear-light": "components/tile-folder.pear-light.png",
-    "pear-dark": "components/tile-folder.pear-dark.png",
-    "blueberry-light": "components/tile-folder.blueberry-light.png",
-    "blueberry-dark": "components/tile-folder.blueberry-dark.png",
-    "plum-light": "components/tile-folder.plum-light.png",
-    "plum-dark": "components/tile-folder.plum-dark.png"
+    "light": "components/tile-folder.light.png",
+    "dark": "components/tile-folder.dark.png"
    },
    "size": [
     370,
@@ -216,18 +136,8 @@ window.DESIGN_SYSTEM = {
    "title": "Mealie server tile",
    "width": 260,
    "images": {
-    "classic-light": "components/tile-mealie.classic-light.png",
-    "classic-dark": "components/tile-mealie.classic-dark.png",
-    "paper-light": "components/tile-mealie.paper-light.png",
-    "paper-dark": "components/tile-mealie.paper-dark.png",
-    "tomato-light": "components/tile-mealie.tomato-light.png",
-    "tomato-dark": "components/tile-mealie.tomato-dark.png",
-    "pear-light": "components/tile-mealie.pear-light.png",
-    "pear-dark": "components/tile-mealie.pear-dark.png",
-    "blueberry-light": "components/tile-mealie.blueberry-light.png",
-    "blueberry-dark": "components/tile-mealie.blueberry-dark.png",
-    "plum-light": "components/tile-mealie.plum-light.png",
-    "plum-dark": "components/tile-mealie.plum-dark.png"
+    "light": "components/tile-mealie.light.png",
+    "dark": "components/tile-mealie.dark.png"
    },
    "size": [
     260,
@@ -242,18 +152,8 @@ window.DESIGN_SYSTEM = {
    "title": "Recipe row",
    "width": 370,
    "images": {
-    "classic-light": "components/row-recipe.classic-light.png",
-    "classic-dark": "components/row-recipe.classic-dark.png",
-    "paper-light": "components/row-recipe.paper-light.png",
-    "paper-dark": "components/row-recipe.paper-dark.png",
-    "tomato-light": "components/row-recipe.tomato-light.png",
-    "tomato-dark": "components/row-recipe.tomato-dark.png",
-    "pear-light": "components/row-recipe.pear-light.png",
-    "pear-dark": "components/row-recipe.pear-dark.png",
-    "blueberry-light": "components/row-recipe.blueberry-light.png",
-    "blueberry-dark": "components/row-recipe.blueberry-dark.png",
-    "plum-light": "components/row-recipe.plum-light.png",
-    "plum-dark": "components/row-recipe.plum-dark.png"
+    "light": "components/row-recipe.light.png",
+    "dark": "components/row-recipe.dark.png"
    },
    "size": [
     370,
@@ -268,18 +168,8 @@ window.DESIGN_SYSTEM = {
    "title": "Feed post row",
    "width": 370,
    "images": {
-    "classic-light": "components/row-feed.classic-light.png",
-    "classic-dark": "components/row-feed.classic-dark.png",
-    "paper-light": "components/row-feed.paper-light.png",
-    "paper-dark": "components/row-feed.paper-dark.png",
-    "tomato-light": "components/row-feed.tomato-light.png",
-    "tomato-dark": "components/row-feed.tomato-dark.png",
-    "pear-light": "components/row-feed.pear-light.png",
-    "pear-dark": "components/row-feed.pear-dark.png",
-    "blueberry-light": "components/row-feed.blueberry-light.png",
-    "blueberry-dark": "components/row-feed.blueberry-dark.png",
-    "plum-light": "components/row-feed.plum-light.png",
-    "plum-dark": "components/row-feed.plum-dark.png"
+    "light": "components/row-feed.light.png",
+    "dark": "components/row-feed.dark.png"
    },
    "size": [
     370,
@@ -294,18 +184,8 @@ window.DESIGN_SYSTEM = {
    "title": "Mealie server row",
    "width": 370,
    "images": {
-    "classic-light": "components/row-server.classic-light.png",
-    "classic-dark": "components/row-server.classic-dark.png",
-    "paper-light": "components/row-server.paper-light.png",
-    "paper-dark": "components/row-server.paper-dark.png",
-    "tomato-light": "components/row-server.tomato-light.png",
-    "tomato-dark": "components/row-server.tomato-dark.png",
-    "pear-light": "components/row-server.pear-light.png",
-    "pear-dark": "components/row-server.pear-dark.png",
-    "blueberry-light": "components/row-server.blueberry-light.png",
-    "blueberry-dark": "components/row-server.blueberry-dark.png",
-    "plum-light": "components/row-server.plum-light.png",
-    "plum-dark": "components/row-server.plum-dark.png"
+    "light": "components/row-server.light.png",
+    "dark": "components/row-server.dark.png"
    },
    "size": [
     370,
@@ -320,18 +200,8 @@ window.DESIGN_SYSTEM = {
    "title": "Tag chip",
    "width": 140,
    "images": {
-    "classic-light": "components/chip-tag.classic-light.png",
-    "classic-dark": "components/chip-tag.classic-dark.png",
-    "paper-light": "components/chip-tag.paper-light.png",
-    "paper-dark": "components/chip-tag.paper-dark.png",
-    "tomato-light": "components/chip-tag.tomato-light.png",
-    "tomato-dark": "components/chip-tag.tomato-dark.png",
-    "pear-light": "components/chip-tag.pear-light.png",
-    "pear-dark": "components/chip-tag.pear-dark.png",
-    "blueberry-light": "components/chip-tag.blueberry-light.png",
-    "blueberry-dark": "components/chip-tag.blueberry-dark.png",
-    "plum-light": "components/chip-tag.plum-light.png",
-    "plum-dark": "components/chip-tag.plum-dark.png"
+    "light": "components/chip-tag.light.png",
+    "dark": "components/chip-tag.dark.png"
    },
    "size": [
     140,
@@ -346,18 +216,8 @@ window.DESIGN_SYSTEM = {
    "title": "Filter chip, off",
    "width": 140,
    "images": {
-    "classic-light": "components/chip-filter.classic-light.png",
-    "classic-dark": "components/chip-filter.classic-dark.png",
-    "paper-light": "components/chip-filter.paper-light.png",
-    "paper-dark": "components/chip-filter.paper-dark.png",
-    "tomato-light": "components/chip-filter.tomato-light.png",
-    "tomato-dark": "components/chip-filter.tomato-dark.png",
-    "pear-light": "components/chip-filter.pear-light.png",
-    "pear-dark": "components/chip-filter.pear-dark.png",
-    "blueberry-light": "components/chip-filter.blueberry-light.png",
-    "blueberry-dark": "components/chip-filter.blueberry-dark.png",
-    "plum-light": "components/chip-filter.plum-light.png",
-    "plum-dark": "components/chip-filter.plum-dark.png"
+    "light": "components/chip-filter.light.png",
+    "dark": "components/chip-filter.dark.png"
    },
    "size": [
     140,
@@ -372,18 +232,8 @@ window.DESIGN_SYSTEM = {
    "title": "Filter chip, on",
    "width": 140,
    "images": {
-    "classic-light": "components/chip-filter-on.classic-light.png",
-    "classic-dark": "components/chip-filter-on.classic-dark.png",
-    "paper-light": "components/chip-filter-on.paper-light.png",
-    "paper-dark": "components/chip-filter-on.paper-dark.png",
-    "tomato-light": "components/chip-filter-on.tomato-light.png",
-    "tomato-dark": "components/chip-filter-on.tomato-dark.png",
-    "pear-light": "components/chip-filter-on.pear-light.png",
-    "pear-dark": "components/chip-filter-on.pear-dark.png",
-    "blueberry-light": "components/chip-filter-on.blueberry-light.png",
-    "blueberry-dark": "components/chip-filter-on.blueberry-dark.png",
-    "plum-light": "components/chip-filter-on.plum-light.png",
-    "plum-dark": "components/chip-filter-on.plum-dark.png"
+    "light": "components/chip-filter-on.light.png",
+    "dark": "components/chip-filter-on.dark.png"
    },
    "size": [
     140,
@@ -398,18 +248,8 @@ window.DESIGN_SYSTEM = {
    "title": "Section header (the one standard heading)",
    "width": 370,
    "images": {
-    "classic-light": "components/header-section.classic-light.png",
-    "classic-dark": "components/header-section.classic-dark.png",
-    "paper-light": "components/header-section.paper-light.png",
-    "paper-dark": "components/header-section.paper-dark.png",
-    "tomato-light": "components/header-section.tomato-light.png",
-    "tomato-dark": "components/header-section.tomato-dark.png",
-    "pear-light": "components/header-section.pear-light.png",
-    "pear-dark": "components/header-section.pear-dark.png",
-    "blueberry-light": "components/header-section.blueberry-light.png",
-    "blueberry-dark": "components/header-section.blueberry-dark.png",
-    "plum-light": "components/header-section.plum-light.png",
-    "plum-dark": "components/header-section.plum-dark.png"
+    "light": "components/header-section.light.png",
+    "dark": "components/header-section.dark.png"
    },
    "size": [
     370,
@@ -424,18 +264,8 @@ window.DESIGN_SYSTEM = {
    "title": "Recipe rows skeleton",
    "width": 370,
    "images": {
-    "classic-light": "components/loading-rows.classic-light.png",
-    "classic-dark": "components/loading-rows.classic-dark.png",
-    "paper-light": "components/loading-rows.paper-light.png",
-    "paper-dark": "components/loading-rows.paper-dark.png",
-    "tomato-light": "components/loading-rows.tomato-light.png",
-    "tomato-dark": "components/loading-rows.tomato-dark.png",
-    "pear-light": "components/loading-rows.pear-light.png",
-    "pear-dark": "components/loading-rows.pear-dark.png",
-    "blueberry-light": "components/loading-rows.blueberry-light.png",
-    "blueberry-dark": "components/loading-rows.blueberry-dark.png",
-    "plum-light": "components/loading-rows.plum-light.png",
-    "plum-dark": "components/loading-rows.plum-dark.png"
+    "light": "components/loading-rows.light.png",
+    "dark": "components/loading-rows.dark.png"
    },
    "size": [
     370,
@@ -450,49 +280,13 @@ window.DESIGN_SYSTEM = {
    "title": "Drink grid skeleton",
    "width": 370,
    "images": {
-    "classic-light": "components/loading-drinks.classic-light.png",
-    "classic-dark": "components/loading-drinks.classic-dark.png",
-    "paper-light": "components/loading-drinks.paper-light.png",
-    "paper-dark": "components/loading-drinks.paper-dark.png",
-    "tomato-light": "components/loading-drinks.tomato-light.png",
-    "tomato-dark": "components/loading-drinks.tomato-dark.png",
-    "pear-light": "components/loading-drinks.pear-light.png",
-    "pear-dark": "components/loading-drinks.pear-dark.png",
-    "blueberry-light": "components/loading-drinks.blueberry-light.png",
-    "blueberry-dark": "components/loading-drinks.blueberry-dark.png",
-    "plum-light": "components/loading-drinks.plum-light.png",
-    "plum-dark": "components/loading-drinks.plum-dark.png"
+    "light": "components/loading-drinks.light.png",
+    "dark": "components/loading-drinks.dark.png"
    },
    "size": [
     370,
     260
    ]
-  }
- ],
- "themes": [
-  {
-   "id": "classic",
-   "title": "Coconut"
-  },
-  {
-   "id": "paper",
-   "title": "Oat"
-  },
-  {
-   "id": "tomato",
-   "title": "Tomato"
-  },
-  {
-   "id": "pear",
-   "title": "Pear"
-  },
-  {
-   "id": "blueberry",
-   "title": "Blueberry"
-  },
-  {
-   "id": "plum",
-   "title": "Plum"
   }
  ],
  "audit": {
