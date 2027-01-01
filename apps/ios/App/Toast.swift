@@ -15,7 +15,19 @@ final class ToastCenter {
         let action: (() async -> Void)?
     }
 
-    private(set) var current: Toast?
+    private(set) var current: Toast? {
+        get {
+            _ = changes
+            return stored
+        }
+        set {
+            stored = newValue
+            changes += 1
+        }
+    }
+    private var stored: Toast?
+    // A page redrawing while `stored` is being set misses it, so this changes once it's in place.
+    private var changes = 0
     private var dismissal: Task<Void, Never>?
     /// Pages on screen that show toasts themselves; with none, the window does.
     fileprivate var pages: [UUID] = []
