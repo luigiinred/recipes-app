@@ -107,6 +107,8 @@ struct KitchenHighlights<RecipeMenu: View>: View {
             }
         }
         .background(pages[index].look.label.opacity(isFocused ? 0.18 : 0), in: Capsule())
+        // The tint behind the dots is as wide as every page.
+        .contentShape(.accessibility, Rectangle())
         .accessibilityElement()
         .accessibilityLabel("Highlights")
         .accessibilityValue("Page \(index + 1) of \(pages.count), \(pages[index].id.title)")
@@ -162,6 +164,7 @@ private struct PagerTint: ViewModifier {
             }
             .fixedSize(horizontal: true, vertical: false)
             .offset(x: CGFloat(colors.count - 1) * width / 2 - shift - travel.offset)
+            .allowsHitTesting(false)
         }
         .mask { content }
     }

@@ -59,6 +59,15 @@ final class KitchenUITests: XCTestCase {
         waitForPage("Page 1 of 3")
     }
 
+    func testTappingBesideTheDotsTurnsThePage() {
+        XCTAssertTrue(dots.waitForExistence(timeout: 20))
+        XCTAssertLessThan(dots.frame.width, 150)
+        dots.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        waitForPage("Page 2 of 3")
+        dots.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        waitForPage("Page 1 of 3")
+    }
+
     func testALookAtCookModeLeavesTheNextMealOnTop() {
         XCTAssertTrue(dots.waitForExistence(timeout: 20))
         app.buttons["Cook"].firstMatch.tap()
