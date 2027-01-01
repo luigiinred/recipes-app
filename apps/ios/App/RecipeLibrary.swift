@@ -227,7 +227,9 @@ final class RecipeLibrary: ObservableObject {
         let watcher = Task { for await _ in reminders.changes { self.remindersChanged = true } }
         defer { watcher.cancel() }
         remindersStatus = remindersEnabled ? .needsAccess : .off
+        let inbox = await Task.detached { ShareInbox.shared }.value
         while !Task.isCancelled {
+            if let inbox, let library { await Task.detached { inbox.empty(into: library) }.value }
             await reload()
             await syncReminders()
             await publishWidgets()

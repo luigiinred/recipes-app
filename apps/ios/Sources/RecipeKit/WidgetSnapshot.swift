@@ -129,17 +129,19 @@ public struct WidgetStore: Sendable {
 
     public init(directory: URL) { self.directory = directory }
 
-    /// `RECIPES_APP_GROUP`, else the `RecipesAppGroup` Info.plist key the app and widget targets set from `.env`.
+    /// `RECIPES_APP_GROUP`, else the `RecipesAppGroup` Info.plist key the targets set from `.env`.
     public static var groupIdentifier: String? {
         if let id = ProcessInfo.processInfo.environment["RECIPES_APP_GROUP"], !id.isEmpty { return id }
         let id = Bundle.main.object(forInfoDictionaryKey: "RecipesAppGroup") as? String
         return id?.hasPrefix("$(") == false && id?.isEmpty == false ? id : nil
     }
 
+    static var groupContainer: URL? {
+        groupIdentifier.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
+    }
+
     public static var shared: WidgetStore? {
-        groupIdentifier
-            .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
-            .map { WidgetStore(directory: $0.appendingPathComponent("Widgets", isDirectory: true)) }
+        groupContainer.map { WidgetStore(directory: $0.appendingPathComponent("Widgets", isDirectory: true)) }
     }
 
     private var snapshotURL: URL { directory.appendingPathComponent("snapshot.json") }

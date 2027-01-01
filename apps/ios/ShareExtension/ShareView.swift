@@ -19,7 +19,8 @@ final class ShareModel: ObservableObject {
 
     private(set) var result: ImportResult?
     private(set) var recipeLibrary = RecipeLibrary(recipes: [])
-    private var library: Library?
+    private var destination: ShareDestination?
+    var savesToInbox: Bool { destination?.isInbox == true }
 
     func load(url: URL?) async {
         guard let url else {
@@ -27,8 +28,15 @@ final class ShareModel: ObservableObject {
             return
         }
         host = url.host?.replacingOccurrences(of: "www.", with: "")
-        let library = await Task.detached { RecipeLocation.resolveForApp().library }.value
-        self.library = library
+        destination = await Task.detached {
+            let inbox = ShareInbox.shared
+            inbox?.adopt(Library(root: RecipeLocation.localRoot))
+            return ShareDestination(RecipeLocation.resolveForApp(), inbox: inbox)
+        }.value
+        guard destination != nil else {
+            state = .failed("Recipes can't save from here while iCloud is off. Turn on iCloud Drive for Recipes, or copy the link and add it in the app.")
+            return
+        }
         if let feed = await FeedService.followable(url) {
             state = .follow(url: feed.url, title: feed.title, following: await isFollowing(feed.url))
             return
@@ -41,23 +49,23 @@ final class ShareModel: ObservableObject {
     }
 
     private func isFollowing(_ url: URL) async -> Bool {
-        guard let library else { return false }
-        let feeds = await Task.detached { (try? library.feeds.list()) ?? [] }.value
+        guard let destination else { return false }
+        let feeds = await Task.detached { destination.feeds() }.value
         return feeds.contains { $0.url == url.absoluteString }
     }
 
     func followSource() async {
-        guard let library, let source, !source.following else { return }
+        guard let destination, let source, !source.following else { return }
         let feed = Feed(url: source.url.absoluteString, title: source.title)
-        if case .success = await Task.detached(operation: { Result { try library.feeds.save(feed) } }).value {
+        if case .success = await Task.detached(operation: { Result { try destination.write { try $0.feeds.save(feed) } } }).value {
             self.source?.following = true
         }
     }
 
     func follow(_ url: URL, title: String) async {
-        guard let library else { return }
+        guard let destination else { return }
         let feed = Feed(url: url.absoluteString, title: title)
-        let outcome = await Task.detached { Result { try library.feeds.save(feed) } }.value
+        let outcome = await Task.detached { Result { try destination.write { try $0.feeds.save(feed) } } }.value
         switch outcome {
         case .success: state = .followed(title)
         case .failure(let error): state = .failed(error.localizedDescription)
@@ -67,8 +75,8 @@ final class ShareModel: ObservableObject {
     private func importRecipe(from url: URL) async {
         do {
             let result = try await RecipeImporter.importResult(from: url, progress: progress.report)
-            guard let library else { return }
-            let recipes = await Task.detached { (try? library.recipes.list()) ?? [] }.value
+            guard let destination else { return }
+            let recipes = await Task.detached { destination.recipes() }.value
             self.result = result
             recipeLibrary = RecipeLibrary(recipes: recipes)
             if let existing = recipes.first(where: { $0.sourceURL != nil && $0.sourceURL == result.recipe.sourceURL }) {
@@ -83,9 +91,9 @@ final class ShareModel: ObservableObject {
 
     /// A complete recipe goes straight in; the app's recipe page offers a cleanup if it needs one.
     private func saveDirectly(_ result: ImportResult) async {
-        guard let library else { return }
+        guard let destination else { return }
         state = .saving
-        switch await Task.detached(operation: { Result { try library.add(result) } }).value {
+        switch await Task.detached(operation: { Result { try destination.write { try $0.add(result) } } }).value {
         case .success(let saved): state = .saved(saved, note: nil)
         case .failure(let error): state = .failed(error.localizedDescription)
         }
@@ -110,8 +118,8 @@ final class ShareModel: ObservableObject {
 
     /// Saves a change made from the confirmation, staying on it.
     private func update(_ recipe: Recipe) async {
-        guard let library, case .saved(_, let note) = state else { return }
-        switch await Task.detached(operation: { Result { try library.recipes.save(recipe) } }).value {
+        guard let destination, case .saved(_, let note) = state else { return }
+        switch await Task.detached(operation: { Result { try destination.write { try $0.recipes.save(recipe) } } }).value {
         case .success(let saved): state = .saved(saved, note: note)
         case .failure(let error): state = .failed(error.localizedDescription)
         }
@@ -123,19 +131,21 @@ final class ShareModel: ObservableObject {
     }
 
     func save(_ recipe: Recipe, image: ImageChange, steps: StepImageChanges) async {
-        guard let library else { return }
+        guard let destination else { return }
         state = .saving
         let outcome = await Task.detached {
-            Result { () -> Recipe in
-                for (id, data) in steps.added { try library.stepImages.save(data, for: id) }
-                let saved = try library.recipes.save(recipe)
-                switch image {
-                case .unchanged: break
-                case .set(let data): try library.images.save(data, for: saved.id)
-                case .remove: try library.images.delete(for: saved.id)
+            Result {
+                try destination.write { library in
+                    for (id, data) in steps.added { try library.stepImages.save(data, for: id) }
+                    let saved = try library.recipes.save(recipe)
+                    switch image {
+                    case .unchanged: break
+                    case .set(let data): try library.images.save(data, for: saved.id)
+                    case .remove: try library.images.delete(for: saved.id)
+                    }
+                    for id in steps.removed { try library.stepImages.delete(for: id) }
+                    return saved
                 }
-                for id in steps.removed { try library.stepImages.delete(for: id) }
-                return saved
             }
         }.value
         switch outcome {
@@ -230,7 +240,7 @@ struct ShareView: View {
                     Text("Recipe added!").appFont(.title, weight: .bold)
                     Text("\(recipe.title) has been added to your cookbook.")
                         .appFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Text(note ?? "It will sync to your other devices through iCloud.")
+                    Text(note ?? (model.savesToInbox ? "You'll see it next time you open Recipes." : "It will sync to your other devices through iCloud."))
                         .appFont(.caption).foregroundStyle(note == nil ? Color.secondary : Color.orange).multilineTextAlignment(.center)
                     VStack(spacing: 10) {
                         Button { Task { await model.setQueued(recipe, !recipe.wantToCook) } } label: {

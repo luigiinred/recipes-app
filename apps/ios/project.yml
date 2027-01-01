@@ -123,6 +123,7 @@ targets:
       properties:
         CFBundleDisplayName: Save to Recipes
         RecipesICloudContainer: "$(RECIPES_ICLOUD_CONTAINER)"
+        RecipesAppGroup: "$(RECIPES_APP_GROUP)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
