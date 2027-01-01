@@ -519,7 +519,8 @@ struct RecipesHomeView: View {
         Group {
             if library.recipes.isEmpty, !(isHome && library.isLoaded) {
                 EmptyLibraryView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if isRegular {
+            } else if isRegular || isHome || !query.isEmpty {
+                // Not a List: it would lift a whole shelf when one of its cards is pressed and held.
                 grid
             } else {
                 list
@@ -556,40 +557,35 @@ struct RecipesHomeView: View {
         }
     }
 
+    /// One tag's recipes, or all of them, without shelves among them.
     private var list: some View {
-        let all = items
-        let items = isHome ? Array(all.prefix(Self.homeRecipeLimit)) : all
+        let items = items
         return List(selection: $selection) {
             Section {
-                // While searching the shelves carry their own titles, My Recipes among them.
-                if query.isEmpty {
-                    header(count: all.count)
-                        .listRowInsets(EdgeInsets(top: 8, leading: margin, bottom: 12, trailing: margin))
+                header(count: items.count)
+                    .listRowInsets(EdgeInsets(top: 8, leading: margin, bottom: 12, trailing: margin))
+                    .listRowSeparator(.hidden)
+                    .themedRow()
+                if showsTags {
+                    tagsRow
+                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: Self.sectionGap, trailing: 0))
                         .listRowSeparator(.hidden)
                         .themedRow()
                 }
-                if isHome, !homeTipDismissed {
-                    customizeTip
-                        .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: Self.sectionGap, trailing: margin))
-                        .listRowSeparator(.hidden)
+                ForEach(items) { recipe in
+                    RecipeCard(recipe: recipe)
+                        .tag(recipe.id)
                         .themedRow()
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 12, leading: margin, bottom: 20, trailing: margin))
+                        .recipeSwipeActions(for: recipe)
+                        .draggable(RecipeDragItem(id: recipe.id))
+                        .contextMenu { recipeMenu(recipe) }
                 }
-                ForEach(HomeSection.blocks(sections)) { block in
-                    switch block {
-                    case .pages(let pages):
-                        HomePages(pages: pages)
-                            .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: Self.sectionGap, trailing: margin))
-                            .listRowSeparator(.hidden)
-                            .themedRow()
-                    case .section(let section):
-                        listSection(section, items: items, total: all.count)
-                    }
-                }
+                if items.isEmpty, showsNoMatches { noMatches.listRowSeparator(.hidden).themedRow() }
             }
             .listSectionSeparator(.hidden)
         }
-        // List keeps rows in their old places when whole sections reorder, so rebuild it.
-        .id(sections)
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
@@ -598,130 +594,40 @@ struct RecipesHomeView: View {
         .animation(.snappy, value: items.map(\.id))
     }
 
-    @ViewBuilder
-    private func listSection(_ section: HomeSection, items: [Recipe], total: Int) -> some View {
-        switch section {
-        case .today, .upNext, .favorites:
-            let picks = picks(for: section)
-            if !picks.isEmpty {
-                heroSection(section, picks: picks)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: Self.sectionGap, trailing: 0))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            } else if let empty = emptyCard(section) {
-                empty
-                    .listRowInsets(EdgeInsets(top: 4, leading: margin, bottom: Self.sectionGap, trailing: margin))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            }
-        case .tags:
-            if showsTags {
-                tagsRow
-                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: Self.sectionGap, trailing: 0))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            }
-        case .discover:
-            if !discover.sources.isEmpty {
-                discoverSection
-                    .listRowInsets(EdgeInsets(top: 4, leading: margin, bottom: Self.sectionGap, trailing: margin))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            }
-        case .feeds:
-            if showsFeedShelf {
-                feedsRow
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: Self.sectionGap, trailing: 0))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            } else if let empty = emptyCard(section) {
-                empty
-                    .listRowInsets(EdgeInsets(top: 4, leading: margin, bottom: Self.sectionGap, trailing: margin))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            }
-        case .drinks:
-            if showsDrinks {
-                drinksRow
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: Self.sectionGap, trailing: 0))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            }
-        case .recipes:
-            if let empty = emptyCard(section) {
-                empty
-                    .listRowInsets(EdgeInsets(top: 4, leading: margin, bottom: Self.sectionGap, trailing: margin))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            } else {
-            if isHome {
-                recipesHeader(count: total)
-                    .listRowInsets(EdgeInsets(top: 4, leading: margin, bottom: 8, trailing: margin))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            }
-                if !query.isEmpty, !items.isEmpty {
-                    // Searching, results come in App Store–style shelves: yours first, then each place online.
-                    RowShelf(title: "My Recipes", margin: margin, items: items) { recipe in
-                        Button { selection = recipe.id } label: { RecipeRow(recipe: recipe) }
-                            .buttonStyle(.plain)
-                            .draggable(RecipeDragItem(id: recipe.id))
-                            .contextMenu { recipeMenu(recipe) }
-                    }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 16, trailing: 0))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-                } else {
-                    ForEach(items) { recipe in
-                        RecipeCard(recipe: recipe)
-                        .tag(recipe.id)
-                        .themedRow()
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 12, leading: margin, bottom: 20, trailing: margin))
-                        .recipeSwipeActions(for: recipe)
-                        .draggable(RecipeDragItem(id: recipe.id))
-                        .contextMenu { recipeMenu(recipe) }
-                    }
-                }
-                if !drinkMatches.isEmpty {
-                    DrinkSearchShelf(query: onlineQuery, drinks: drinkMatches, controller: drinkLookup, margin: margin)
-                        .listRowInsets(EdgeInsets(top: 16, leading: 0, bottom: 16, trailing: 0))
-                        .listRowSeparator(.hidden)
-                        .themedRow()
-                }
-                if items.isEmpty, showsNoMatches { noMatches.listRowSeparator(.hidden).themedRow() }
-                if !query.isEmpty, !discover.sources.isEmpty {
-                    DiscoverSearchMatches(query: query)
-                        .listRowInsets(EdgeInsets(top: 12, leading: margin, bottom: 12, trailing: margin))
-                        .listRowSeparator(.hidden)
-                        .themedRow()
-                }
-                if !onlineQuery.isEmpty { onlineRows }
-            }
-        case .discoverPage, .planPage, .groceriesPage, .recipesPage, .drinksPage:
-            EmptyView()
-        }
-    }
-
     private var grid: some View {
         let all = items
         let items = isHome ? Array(all.prefix(Self.homeRecipeLimit)) : all
         return ScrollView {
             VStack(alignment: .leading, spacing: Self.sectionGap) {
-                header(count: all.count).padding(.horizontal, margin)
+                // While searching on iPhone the shelves carry their own titles, My Recipes among them.
+                if isRegular || query.isEmpty { header(count: all.count).padding(.horizontal, margin) }
                 if isHome, !homeTipDismissed { customizeTip.padding(.horizontal, margin) }
-                ForEach(sections.filter { !$0.isPage }) { section in
-                    gridSection(section, items: items, total: all.count)
+                ForEach(HomeSection.blocks(sections)) { block in
+                    switch block {
+                    case .pages(let pages): if !isRegular { HomePages(pages: pages).padding(.horizontal, margin) }
+                    case .section(let section): gridSection(section, items: items, total: all.count)
+                    }
                 }
             }
-            .padding(.vertical, 16)
+            .padding(.vertical, isRegular ? 16 : 8)
         }
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
         .refreshable { await refresh() }
         .refreshNote(refreshNote)
         .animation(.snappy, value: items.map(\.id))
+        .swipeActionsOutsideLists()
         .reviewPromptInset()
+    }
+
+    /// Searching on iPhone, results come in App Store–style shelves: yours first, then each place online.
+    private func searchShelf(_ items: [Recipe]) -> some View {
+        RowShelf(title: "My Recipes", margin: margin, items: items) { recipe in
+            Button { selection = recipe.id } label: { RecipeRow(recipe: recipe) }
+                .buttonStyle(.plain)
+                .draggable(RecipeDragItem(id: recipe.id))
+                .contextMenu { recipeMenu(recipe) }
+        }
     }
 
     @ViewBuilder
@@ -742,15 +648,20 @@ struct RecipesHomeView: View {
         case .recipes:
             if let empty = emptyCard(section) { empty.padding(.horizontal, margin) } else {
             if isHome { recipesHeader(count: total).padding(.horizontal, margin) }
-            GridSection(title: nil, minimum: 260, spacing: 24) {
-                ForEach(items) { recipe in
-                    Button { selection = recipe.id } label: { RecipeCard(recipe: recipe) }
-                        .buttonStyle(.plain)
-                        .draggable(RecipeDragItem(id: recipe.id))
-                        .contextMenu { recipeMenu(recipe) }
+            if !isRegular, !query.isEmpty {
+                if !items.isEmpty { searchShelf(items) }
+            } else {
+                GridSection(title: nil, minimum: 260, spacing: isRegular ? 24 : 32) {
+                    ForEach(items) { recipe in
+                        Button { selection = recipe.id } label: { RecipeCard(recipe: recipe) }
+                            .buttonStyle(.plain)
+                            .recipeSwipeActions(for: recipe)
+                            .draggable(RecipeDragItem(id: recipe.id))
+                            .contextMenu { recipeMenu(recipe) }
+                    }
                 }
+                .padding(.horizontal, margin)
             }
-            .padding(.horizontal, margin)
             if !drinkMatches.isEmpty { DrinkSearchShelf(query: onlineQuery, drinks: drinkMatches, controller: drinkLookup, margin: margin) }
             if items.isEmpty, showsNoMatches { noMatches }
             if !query.isEmpty, !discover.sources.isEmpty { DiscoverSearchMatches(query: query).padding(.horizontal, margin) }
@@ -1140,31 +1051,6 @@ struct RecipesHomeView: View {
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
         await online.run(text, feeds: library.feeds)
-    }
-
-    @ViewBuilder
-    private var onlineRows: some View {
-        ForEach(OnlineRecipeSearch.Group.allCases) { group in
-            let results = online.results(in: group)
-            if !results.isEmpty {
-                RowShelf(title: group.rawValue, margin: margin, items: results) { OnlineResultLink(result: $0, inShelf: true) }
-                    .listRowInsets(EdgeInsets(top: 16, leading: 0, bottom: 16, trailing: 0))
-                    .listRowSeparator(.hidden)
-                    .themedRow()
-            }
-        }
-        if online.isSearching {
-            OnlineSearchProgress()
-                .listRowInsets(EdgeInsets(top: 16, leading: margin, bottom: 8, trailing: margin))
-                .listRowSeparator(.hidden)
-                .themedRow()
-        }
-        if !nothingFound {
-            SearchTheWebLink(query: onlineQuery)
-                .listRowInsets(EdgeInsets(top: 16, leading: margin, bottom: 24, trailing: margin))
-                .listRowSeparator(.hidden)
-                .themedRow()
-        }
     }
 
     @ViewBuilder
