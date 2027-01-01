@@ -3,7 +3,7 @@ import Foundation
 
 /// Mealie in memory, with the behaviors the sync depends on: a new recipe starts with placeholder content, renaming changes
 /// the slug, and ratings and photos bump `updatedAt` like every other edit.
-final class FakeMealie: MealieAPI, @unchecked Sendable {
+final class FakeMealie: MealieRecipeDeleting, @unchecked Sendable {
     private let lock = NSLock()
     private var clock = Date(timeIntervalSince1970: 1_700_000_000)
     private var recipes: [String: MealieObject] = [:]
@@ -199,15 +199,6 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
         }
     }
 
-    func deleteRecipeImage(slug: String) async throws {
-        lock.withLock {
-            guard let key = recipes.first(where: { $0.value.string("slug") == slug })?.key else { return }
-            images[key] = nil
-            recipes[key]?["image"] = nil
-            recipes[key]?["updatedAt"] = now()
-        }
-    }
-
     func tags() async throws -> [MealieObject] { lock.withLock { tagObjects } }
 
     func createTag(name: String) async throws -> MealieObject {
@@ -242,7 +233,6 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
         }
     }
 
-    func deleteTimelineEvent(id: String) async throws { _ = lock.withLock { timelineEvents.removeValue(forKey: id) } }
 
     func setLastMade(slug: String, date: Date) async throws {
         lock.withLock {

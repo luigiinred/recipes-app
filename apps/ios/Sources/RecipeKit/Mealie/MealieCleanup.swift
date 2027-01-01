@@ -25,10 +25,10 @@ public struct MealieCleanup: Sendable {
         var raw: Data
     }
 
-    let api: any MealieAPI
+    let api: any MealieRecipeDeleting
     private static let parallelism = 8
 
-    public init(api: any MealieAPI) {
+    public init(api: any MealieRecipeDeleting) {
         self.api = api
     }
 
