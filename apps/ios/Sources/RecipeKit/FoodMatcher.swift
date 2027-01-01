@@ -117,7 +117,7 @@ public enum FoodMatcher {
     ]
 
     private static let courses: [String: Food] = [
-        "dessert": .cake, "desserts": .cake, "baking": .cake, "sweets": .cake,
+        "dessert": .cake, "desserts": .cake, "baking": .loaf, "sweets": .cake,
         "drink": .glass, "drinks": .glass, "beverage": .glass, "beverages": .glass, "cocktail": .cocktail, "cocktails": .cocktail,
         "breakfast": .egg, "breakfasts": .egg,
     ]
