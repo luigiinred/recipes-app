@@ -159,12 +159,14 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     @ViewBuilder
     private func page(_ shown: Shown, _ space: GeometryProxy) -> some View {
         let arrangement = arrangement(space), leads = leads(shown)
+        // A folded Duo keeps its clock and bar buttons down this side, over the page.
+        let bar = leads ? space.safeAreaInsets.trailing : 0
         if case .beside(let side, let fold) = arrangement {
             beside(shown, space, side: side, fold: fold)
         } else {
             scroll {
                 if leads {
-                    top(shown, style: style(arrangement, space), width: space.size.width, insets: space.safeAreaInsets, room: room(space))
+                    top(shown, style: style(arrangement, space), width: space.size.width + bar, insets: space.safeAreaInsets, room: room(space))
                         .overlay(alignment: .top) { statusShade(shown.page?.look) }
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).maxY < space.safeAreaInsets.top + Radius.page } action: { isPastTop = $0 }
                 }
@@ -177,6 +179,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                 }
                 .padding(.top, leads ? KitchenSpace.top : 8)
                 .padding(.bottom, KitchenSpace.section)
+                .padding(.trailing, bar)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .coordinateSpace(.named("kitchen.page"))
                 .background(canvas, in: UnevenRoundedRectangle(topLeadingRadius: leads ? Radius.page : 0, topTrailingRadius: leads ? Radius.page : 0, style: .continuous))
@@ -186,7 +189,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                 // Behind a pull down at the top; the page covers the rest.
                 if leads { VStack(spacing: 0) { shown.page?.look.band; Color.clear }.ignoresSafeArea() }
             }
-            .ignoresSafeArea(edges: leads ? .top : [])
+            .ignoresSafeArea(edges: leads ? [.top, .trailing] : [])
             .scrollEdgeEffectHidden(leads && !isPastTop, for: .top)
             .modifier(BarColor(scheme: leads && !isPastTop && !browsing.editsBeside ? (shown.page?.look.isDark == false ? .light : .dark) : nil))
         }

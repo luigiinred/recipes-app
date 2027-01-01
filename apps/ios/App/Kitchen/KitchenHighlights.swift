@@ -44,7 +44,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
 
     private var index: Int { pages.firstIndex { $0.id == showing } ?? 0 }
     /// Beside a photo the dots go under the words, as they'd vanish over a pale plate.
-    private var shift: CGFloat { style.isWide ? width * 0.24 : 0 }
+    private var shift: CGFloat { (style.isWide ? width * 0.24 : 0) - (style.isSide ? 0 : insets.trailing / 2) }
 
     var body: some View {
         ZStack(alignment: .bottom) {

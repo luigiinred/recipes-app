@@ -24,7 +24,7 @@ struct KitchenBand<Words: View, Photo: View>: View {
                 picture
                 words
                     .padding(.leading, 28)
-                    .padding(.trailing, margin)
+                    .padding(.trailing, margin + insets.trailing)
                     .padding(.bottom, Self.foot)
             }
             .padding(.bottom, Radius.page)
@@ -36,7 +36,7 @@ struct KitchenBand<Words: View, Photo: View>: View {
                 picture
                 words
                     .padding(.leading, margin + (side == nil ? 0 : insets.leading))
-                    .padding(.trailing, side == nil ? margin : 14 + insets.trailing)
+                    .padding(.trailing, (side == nil ? margin : 14) + insets.trailing)
                     .padding(.bottom, side == nil ? Self.foot : max(insets.bottom, Self.foot + 4))
             }
             .padding(.bottom, side == nil ? Radius.page : 0)

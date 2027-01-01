@@ -60,11 +60,12 @@ struct KitchenStart: View {
                         rest
                             .padding(.top, KitchenSpace.top)
                             .padding(.bottom, KitchenSpace.section)
+                            .padding(.trailing, space.safeAreaInsets.trailing)
                             .background(canvas, in: UnevenRoundedRectangle(topLeadingRadius: Radius.page, topTrailingRadius: Radius.page, style: .continuous))
                             .padding(.top, -Radius.page)
                     }
                 }
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea(edges: [.top, .trailing])
             }
         }
         .scrollEdgeEffectHidden(true, for: .top)
@@ -74,7 +75,7 @@ struct KitchenStart: View {
     }
 
     private func band(_ look: DishLook, _ style: NextMealView.Style, _ space: GeometryProxy) -> some View {
-        let insets = EdgeInsets(top: space.safeAreaInsets.top, leading: space.safeAreaInsets.leading, bottom: space.safeAreaInsets.bottom, trailing: 0)
+        let insets = EdgeInsets(top: space.safeAreaInsets.top, leading: space.safeAreaInsets.leading, bottom: space.safeAreaInsets.bottom, trailing: style.isSide ? 0 : space.safeAreaInsets.trailing)
         return KitchenBand(style: style, look: look, insets: insets, margin: margin) {
             VStack(alignment: .leading, spacing: 6) {
                 DishTitle("Add your first recipe", isCompact: style.isShort).accessibilityAddTraits(.isHeader)
@@ -128,11 +129,11 @@ private struct KitchenLoading: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: KitchenSpace.top) {
-                        top(height: 434)
-                        rest
+                        top(height: 434, trailing: space.safeAreaInsets.trailing)
+                        rest.padding(.trailing, space.safeAreaInsets.trailing)
                     }
                 }
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea(edges: [.top, .trailing])
             }
         }
         .scrollEdgeEffectHidden(true, for: .top)
@@ -146,7 +147,7 @@ private struct KitchenLoading: View {
         }
     }
 
-    private func top(height: CGFloat, leading: CGFloat = 0) -> some View {
+    private func top(height: CGFloat, leading: CGFloat = 0, trailing: CGFloat = 0) -> some View {
         ZStack(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: 12) {
                 Spacer()
@@ -157,12 +158,13 @@ private struct KitchenLoading: View {
             }
             .padding(margin)
             .padding(.leading, leading)
+            .padding(.trailing, trailing)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(.well)
             .loadingPlaceholder()
             .accessibilityHidden(message != nil)
             if let message {
-                Text(message).appFont(.headline).monospacedDigit().contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true).padding(margin).padding(.leading, leading)
+                Text(message).appFont(.headline).monospacedDigit().contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true).padding(margin).padding(.leading, leading).padding(.trailing, trailing)
             }
         }
         .frame(minHeight: height)
