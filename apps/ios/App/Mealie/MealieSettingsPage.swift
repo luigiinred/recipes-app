@@ -9,7 +9,7 @@ struct MealieSettingsPage: View {
     @State private var addingShared = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 if mealie.isConnected {
                     NavigationLink { MealieServerPage() } label: {
@@ -114,7 +114,7 @@ struct AddMealieServerSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     field("URL") {
                         TextField("URL", text: $address, prompt: Text(verbatim: "https://mealie.example.com"))
@@ -212,7 +212,7 @@ struct MealieServerPage: View {
     @State private var isConfirmingSignOut = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             identity
             server
             statsSection
@@ -360,7 +360,7 @@ struct AddDiscoverSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     TextField("Server address", text: $address, prompt: Text(verbatim: "https://mealie.example.com"))
                         .autocorrectionDisabled()

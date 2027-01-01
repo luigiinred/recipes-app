@@ -14,16 +14,21 @@ struct StoredLookTests {
 
     private final class Seen {
         var accent: Color?
+        var page: Color?
+        var card: Color?
         var scheme: ColorScheme?
     }
 
     private struct Probe: View {
         @Environment(\.appAccent) private var accent
         @Environment(\.colorScheme) private var scheme
+        @Environment(\.appearance) private var appearance
         let seen: Seen
 
         var body: some View {
             seen.accent = accent
+            seen.page = appearance.canvas
+            seen.card = appearance.surface
             seen.scheme = scheme
             return ThemedForm {
                 Text("Sunday Sauce").appFont(.title, weight: .bold).themedRow(raised: true)
@@ -43,9 +48,9 @@ struct StoredLookTests {
         try body(defaults)
     }
 
-    private func draw(_ values: [String: String]) throws -> (pixels: Data, seen: Seen) {
+    private func draw(_ values: [String: String]) throws -> (pixels: Data, page: [UInt8], seen: Seen) {
         let seen = Seen()
-        var pixels: Data?
+        var image: UIImage?
         try withDefaults(values) { defaults in
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)
@@ -55,11 +60,22 @@ struct StoredLookTests {
             defer { window.isHidden = true }
             window.layoutIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-            pixels = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }.pngData()
+            }
         }
-        return (try #require(pixels), seen)
+        let drawn = try #require(image)
+        return (try #require(drawn.pngData()), try corner(of: drawn), seen)
+    }
+
+    /// The page's color beside the cards.
+    private func corner(of image: UIImage) throws -> [UInt8] {
+        let pixel = try #require(image.cgImage?.cropping(to: CGRect(x: 6, y: 600, width: 1, height: 1)))
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Array(bytes.prefix(3))
     }
 
     @Test("an old theme, accent and font draw as the standard look, in the chosen mode", arguments: Appearance.allCases)
@@ -67,14 +83,47 @@ struct StoredLookTests {
         let chosen = [AppSettings.Key.appearance: mode.rawValue]
         let old = try draw(Self.oldLook.merging(chosen) { $1 }), fresh = try draw(chosen)
         #expect(old.pixels == fresh.pixels)
-        #expect(old.seen.accent == Theme.defaultAccent)
+        #expect(old.seen.accent == mode.shade(in: old.seen.scheme ?? .light).accent)
         if let scheme = mode.colorScheme { #expect(old.seen.scheme == scheme) }
     }
 
-    @Test("light and dark really draw differently")
-    func modesDiffer() throws {
-        let light = try draw([AppSettings.Key.appearance: "light"]), dark = try draw([AppSettings.Key.appearance: "dark"])
-        #expect(light.pixels != dark.pixels)
+    @Test("each choice draws its own page and cards", arguments: [
+        ("light", ColorScheme.light, Shade.white, [255, 255, 255]), ("dark", .dark, .gray, [25, 25, 25]),
+        ("sepia", .light, .sepia, [248, 241, 227]), ("black", .dark, .black, [0, 0, 0]),
+    ] as [(String, ColorScheme, Shade, [UInt8])])
+    func pages(saved: String, scheme: ColorScheme, shade: Shade, page: [UInt8]) throws {
+        let drawn = try draw([AppSettings.Key.appearance: saved])
+        #expect(drawn.seen.scheme == scheme)
+        #expect(drawn.seen.accent == shade.accent)
+        if shade == .white || shade == .black {
+            #expect(drawn.seen.page == nil, "the system's own")
+            #expect(drawn.seen.card == nil)
+            #expect(drawn.seen.accent == Theme.defaultAccent)
+        } else {
+            #expect(drawn.page == page)
+            #expect(drawn.seen.card == shade.card)
+        }
+    }
+
+    @Test("System is white by day and gray in dark, and what a new install gets")
+    func system() {
+        #expect(Appearance.system.colorScheme == nil)
+        #expect(Appearance.system.shade(in: .light) == .white)
+        #expect(Appearance.system.shade(in: .dark) == .gray)
+        withDefaults([:]) { defaults in
+            Appearance.migrateLegacy(in: defaults)
+            #expect(defaults.string(forKey: AppSettings.Key.appearance) == nil)
+        }
+    }
+
+    @Test("a part of the screen forced the other way keeps the system's colors", arguments: [Shade.sepia, .gray])
+    func forcedScheme(shade: Shade) {
+        var values = EnvironmentValues()
+        values.appearance = ThemePalette(shade: shade)
+        values.colorScheme = shade.scheme
+        #expect(values.appearance.canvas == shade.page)
+        values.colorScheme = shade.scheme == .dark ? .light : .dark
+        #expect(values.appearance.canvas == nil)
     }
 
     @Test("opening the app leaves the mode and the icon as they were", arguments: Appearance.allCases)
@@ -87,8 +136,8 @@ struct StoredLookTests {
         }
     }
 
-    @Test("themes that once set the mode keep it", arguments: [
-        ("black", Appearance.dark), ("sepia", .light), ("rose", .system), ("custom", .system), ("dark", .dark),
+    @Test("what older versions saved opens as its closest choice", arguments: [
+        ("system", Appearance.system), ("light", .white), ("dark", .gray), ("black", .black), ("sepia", .sepia), ("rose", .system), ("custom", .system),
     ])
     func legacyModes(saved: String, mode: Appearance) {
         withDefaults([AppSettings.Key.appearance: saved]) { defaults in
@@ -102,7 +151,7 @@ struct StoredLookTests {
         withDefaults([AppSettings.Key.appearance: "custom"]) { defaults in
             defaults.set(true, forKey: "customThemeDark")
             Appearance.migrateLegacy(in: defaults)
-            #expect(defaults.string(forKey: AppSettings.Key.appearance) == Appearance.dark.rawValue)
+            #expect(defaults.string(forKey: AppSettings.Key.appearance) == Appearance.gray.rawValue)
         }
     }
 }

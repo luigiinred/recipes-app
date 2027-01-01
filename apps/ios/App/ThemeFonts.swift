@@ -6,10 +6,12 @@ import UIKit
 /// Only the window takes the accent: every view inherits it, while bar buttons keep the text color.
 @MainActor
 enum ThemeTint {
-    static func apply(_ color: Color) {
-        let tint = UIColor(color)
+    static func apply(_ shade: Shade) {
+        let tint = UIColor(shade.accent)
         for window in UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows }).flatMap({ $0 }) {
             window.tintColor = tint
+            // Backgrounds UIKit draws itself come in a raised gray as well as black.
+            window.traitOverrides.userInterfaceLevel = shade == .gray ? .elevated : .base
         }
     }
 }

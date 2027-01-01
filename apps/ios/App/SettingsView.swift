@@ -65,7 +65,7 @@ struct SettingsView: View {
                 #endif
         } detail: {
             NavigationStack {
-                if let page { destination(page) } else { EmptyStateView(symbol: "gearshape", title: "Settings") }
+                if let page { destination(page) } else { EmptyStateView(symbol: "gearshape", title: "Settings").themedCanvas() }
             }
         }
     }
@@ -301,7 +301,7 @@ private struct QuickFiltersSettingsPage: View {
     private var chips: [QuickChip] { QuickChip.parse(raw) }
 
     var body: some View {
-        List {
+        ThemedList {
             Section {
                 ForEach(chips, id: \.self) { chip in
                     Label(chip.title(style), systemImage: chip.symbol(style))

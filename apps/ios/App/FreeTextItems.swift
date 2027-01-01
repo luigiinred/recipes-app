@@ -35,7 +35,7 @@ struct FreeTextSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.title).appFont(.title2, weight: .bold)

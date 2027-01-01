@@ -36,6 +36,7 @@ struct FeedEntryPreview: View {
                 .zIndex(1)
             }
         }
+        .themedCanvas()
         .recipeZoomDestination(entry.zoomID)
         .animation(.recipeArrives, value: loader.results[entry.id] != nil)
         .onChange(of: loader.results[entry.id] != nil, initial: true) { _, found in

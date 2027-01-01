@@ -75,10 +75,12 @@ struct AppIconImage: View {
 struct AppIconPicker: View {
     @State private var selected = AppIconChoice.current
     @State private var failed = false
+    @ScaledMetric(relativeTo: .caption) private var nameWidth = 60.0
+    @Environment(\.appearance) private var palette
     @Environment(\.appAccent) private var accent
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 12)], spacing: 16) {
+        FittingGrid(columns: [5, 3, 2, 1], minimumWidth: max(nameWidth + 8, 88), spacing: 8, rowSpacing: 16) {
             ForEach(AppIconChoice.allCases) { choice in
                 Button { choose(choice) } label: { cell(choice) }
                     .buttonStyle(.plain)
@@ -86,8 +88,8 @@ struct AppIconPicker: View {
                     .accessibilityAddTraits(selected == choice ? .isSelected : [])
             }
         }
-        .padding(16)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+        .padding(.vertical, 16)
+        .background(palette.surface.map(AnyShapeStyle.init) ?? AnyShapeStyle(.background.secondary), in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         .alert("Couldn't Change the Icon", isPresented: $failed) {} message: { Text("Try again in a moment.") }
     }
 
@@ -104,6 +106,7 @@ struct AppIconPicker: View {
                 .appFont(.caption, weight: isSelected ? .bold : .regular)
                 .foregroundStyle(isSelected ? .primary : .secondary)
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, 4)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())

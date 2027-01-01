@@ -188,7 +188,7 @@ struct CleanupReviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     Text(cleanup.summary).foregroundStyle(.secondary)
                     Button(accepted.count == cleanup.changes.count ? "Deselect All" : "Select All") {
@@ -332,7 +332,7 @@ struct RecipesToTidyView: View {
 
     var body: some View {
         let recipes = advisor.recipesToTidy(in: library.recipes)
-        List {
+        ThemedList {
             ForEach(recipes) { recipe in
                 if let cleanup = advisor.suggestion(for: recipe) {
                     HStack(spacing: 12) {
@@ -515,8 +515,9 @@ private struct WaitingRecipesView: View {
     var body: some View {
         let waiting = CleanupAdvisor.shared.waiting(in: library.recipes)
         List(waiting) { recipe in
-            Text(recipe.title)
+            Text(recipe.title).themedRow(raised: true)
         }
+        .themedCanvas()
         .overlay {
             if waiting.isEmpty {
                 EmptyStateView(symbol: "checkmark.circle", title: "All checked", message: "Every recipe has been checked. New and changed recipes show up here until they are.")
