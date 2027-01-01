@@ -576,7 +576,7 @@ struct CookStepIngredients: View {
         let used = IngredientMatcher.indices(in: recipe.steps[step], ingredients: recipe.ingredients)
         if !used.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("For This Step").eyebrow().foregroundStyle(.secondary)
+                Text("For This Step").eyebrow().foregroundStyle(.quietInk)
                 ForEach(used, id: \.self) { index in
                     AlignedIngredientLine(text: recipe.ingredients[index])
                         .conversionMenu(for: recipe.ingredients[index])
