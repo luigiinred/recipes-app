@@ -72,8 +72,15 @@ final class RecipesBrowseUITests: XCTestCase {
         app.launchEnvironment["RECIPES_DIR"] = library.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
-        XCTAssertTrue(tile(app, "All Recipes").waitForExistence(timeout: 15))
-        tile(app, "All Recipes").tap()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let viewAll = app.buttons["View All Recipes"]
+            XCTAssertTrue(app.staticTexts["Kitchen"].waitForExistence(timeout: 15))
+            for _ in 0..<8 where !viewAll.exists || !viewAll.isHittable { app.swipeUp() }
+            viewAll.tap()
+        } else {
+            XCTAssertTrue(tile(app, "All Recipes").waitForExistence(timeout: 15))
+            tile(app, "All Recipes").tap()
+        }
         XCTAssertTrue(app.buttons["browse.meal"].waitForExistence(timeout: 10), "All Recipes opens on the sentence")
         return app
     }

@@ -284,6 +284,12 @@ struct RecipesRouteDestination: View {
     let push: (RecipesRoute) -> Void
 
     var body: some View {
+        // Pages pushed inside an iPad's split view don't inherit this from around the stack.
+        page.environment(\.openRecipesRoute, push)
+    }
+
+    @ViewBuilder
+    private var page: some View {
         switch route {
         case .collection(let collection):
             RecipeListView(collection: .constant(collection), selection: $selection)
