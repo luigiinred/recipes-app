@@ -190,7 +190,7 @@ private struct WideBand: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         // The page's rounded corner lies over the end of the picture.
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width * 0.48, height: bounds.height + Radius.page))
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width * 0.48, height: bounds.height + Radius.page + 8))
         let size = words(subviews, bounds.width)
         // Centered in what's left under the bars, so a one-line dish doesn't sink to the page.
         let y = topClearance + max((bounds.height - topClearance - size.height) / 2, 0)
