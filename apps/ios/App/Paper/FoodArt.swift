@@ -80,6 +80,7 @@ struct FoodCanvas: View {
     var angle: Angle = .zero
 
     var body: some View {
+        let silhouette = food.silhouette
         Canvas { context, canvas in
             let size = min(canvas.width, canvas.height) / Self.bleed
             let plain = contrast == .increased
@@ -87,7 +88,7 @@ struct FoodCanvas: View {
                 .scaledBy(x: size / Food.boxSize, y: size / Food.boxSize)
                 .rotated(by: plain ? 0 : angle.radians)
             if size > 32, !plain {
-                let shadow = food.silhouette.applying(place).offsetBy(dx: size * 0.015, dy: size * 0.019)
+                let shadow = silhouette.applying(place).offsetBy(dx: size * 0.015, dy: size * 0.019)
                 context.fill(shadow, with: .color(Color(red: 25 / 255, green: 10 / 255, blue: 5 / 255).opacity(colorScheme == .dark ? 0.35 : 0.22)))
             }
             context.concatenate(place)

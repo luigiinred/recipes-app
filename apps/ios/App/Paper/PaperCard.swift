@@ -16,7 +16,7 @@ struct PaperCard<Detail: View>: View {
     var body: some View {
         let paper = paper ?? food.paper
         let isLoading = redaction.contains(.placeholder)
-        PaperCardLayout(food: food, angle: angle, aspectRatio: aspectRatio, stacks: typeSize.isAccessibilitySize) {
+        PaperCardLayout(art: food.bounds(turned: angle), aspectRatio: aspectRatio, stacks: typeSize.isAccessibilitySize) {
             FoodCanvas(food: food, angle: angle).opacity(isLoading ? 0 : 1)
             VStack(alignment: .leading, spacing: 4) {
                 if let kicker, !kicker.isEmpty { Text(kicker).appFont(.caption, weight: .bold).textCase(.uppercase).lineLimit(1) }
@@ -38,8 +38,8 @@ struct PaperCard<Detail: View>: View {
 /// Places the food at the top right and the caption at the foot, lifting the food off the top edge before it can meet the title.
 /// On an upright card the food is centered above the caption.
 private struct PaperCardLayout: Layout {
-    let food: Food
-    let angle: Angle
+    /// Where the food lies in its box. SwiftUI may run a layout off the main thread, so this is measured before.
+    let art: CGRect
     let aspectRatio: CGFloat
     /// Largest text: the card grows so the food keeps its size above the title.
     let stacks: Bool
@@ -58,7 +58,6 @@ private struct PaperCardLayout: Layout {
 
         let height = bounds.width / aspectRatio
         let tight = bounds.height - caption < height * 0.58
-        let art = MainActor.assumeIsolated { food.bounds(turned: angle) }
         let room = bounds.height - caption - 6
         // A tall food shrinks rather than losing more than its tip past the top edge.
         let box: CGRect

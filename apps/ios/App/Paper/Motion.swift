@@ -29,7 +29,7 @@ private struct Landing: ViewModifier {
     init(order: Int, name: String?) {
         self.order = order
         self.name = name
-        _landed = State(initialValue: name.map { MainActor.assumeIsolated { Self.done }.contains($0) } ?? false)
+        _landed = State(initialValue: name.map { Self.done.contains($0) } ?? false)
     }
 
     private var animates: Bool {
