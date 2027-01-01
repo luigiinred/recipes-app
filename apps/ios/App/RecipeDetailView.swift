@@ -226,10 +226,11 @@ struct RecipeDetailView: View {
         .panel(isPresented: $addingToGroceries) { AddToGroceriesSheet(recipe: scaled) }
         .panel(isPresented: $addingToCalendar) { AddToCalendarSheet(recipe: recipe) }
         .overlay(alignment: .bottom) {
-            if previewSave == nil, let cleanup = CleanupAdvisor.shared.suggestion(for: recipe) {
+            if previewSave == nil, ToastCenter.shared.current == nil, let cleanup = CleanupAdvisor.shared.suggestion(for: recipe) {
                 CleanupSuggestionCard(recipe: recipe, cleanup: cleanup)
             }
         }
+        .pageToastHost()
         .task(id: heroPhotoStamp) { await sampleHeroTints() }
         .task(id: recipe.id) {
             guard previewSave == nil else { return }
