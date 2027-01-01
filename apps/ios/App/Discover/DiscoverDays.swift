@@ -1,7 +1,7 @@
 import Foundation
 import RecipeKit
 
-/// One day's new recipes, newest first.
+/// A heading's worth of new recipes, newest first: a day while they're fresh, then a week and months.
 struct FoundDay: Identifiable, Equatable {
     let id: String
     let title: String
@@ -13,26 +13,35 @@ struct FoundDay: Identifiable, Equatable {
     static func days(_ finds: [FoundRecipe], now: Date = Date(), calendar: Calendar = .current) -> [FoundDay] {
         var days: [FoundDay] = []
         for found in finds {
-            let id = found.published.map { DayKey.string(from: $0, calendar: calendar) } ?? "undated"
-            if let index = days.firstIndex(where: { $0.id == id }) {
+            let title = title(found.published, now: now, calendar: calendar)
+            if let index = days.firstIndex(where: { $0.id == title }) {
                 days[index].finds.append(found)
             } else {
-                days.append(FoundDay(id: id, title: title(found.published, now: now, calendar: calendar), finds: [found]))
+                days.append(FoundDay(id: title, title: title, finds: [found]))
             }
         }
         return days
     }
 
+    /// Joins the next days to the first until it has `count`, so the space beside the lead isn't left empty.
+    static func filling(_ days: [FoundDay], to count: Int) -> [FoundDay] {
+        var days = days
+        while days.count > 1, days[0].finds.count < count {
+            let next = days.remove(at: 1)
+            days[0] = FoundDay(id: "newest", title: "Newest", finds: days[0].finds + next.finds)
+        }
+        return days
+    }
+
+    /// Most sites post every few days, so a heading for each older day would stand over one recipe.
     private static func title(_ date: Date?, now: Date, calendar: Calendar) -> String {
         guard let date else { return "Earlier" }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
         switch days {
         case ...0: return "Today"
         case 1: return "Yesterday"
-        case 2...6: return date.formatted(.dateTime.weekday(.wide))
-        default:
-            let isThisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
-            return date.formatted(isThisYear ? .dateTime.month(.wide).day() : .dateTime.month(.wide).day().year())
+        case 2...6: return "Past Week"
+        default: return date.formatted(days < 330 ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
         }
     }
 

@@ -20,6 +20,7 @@ struct DiscoverPage: View {
     @State private var order: [DiscoverName]?
     @State private var category = RecipeCollection.all
     @State private var titleInBar = false
+    @State private var isShort = false
     @State private var findingSites = false
     #if os(iOS)
     @State private var query: String
@@ -39,11 +40,10 @@ struct DiscoverPage: View {
     private var followsNobody: Bool { library.feeds.isEmpty && discover.sources.isEmpty }
 
     var body: some View {
-        if followsNobody, library.isLoaded {
-            FindSitesPage(isStart: true)
-        } else {
-            searchable
+        Group {
+            if followsNobody, library.isLoaded { FindSitesPage(isStart: true) } else { searchable }
         }
+        .calmsMotion()
     }
 
     // MARK: Search
@@ -111,7 +111,7 @@ struct DiscoverPage: View {
             }
         }
         .themedCanvas()
-        .navigationTitle(titleInBar || layout == .swipe ? "Discover" : "")
+        .navigationTitle(titleInBar || isShort || layout == .swipe ? "Discover" : "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -135,9 +135,9 @@ struct DiscoverPage: View {
 
     @ViewBuilder
     private func arranged(_ space: GeometryProxy) -> some View {
-        let days = shownDays
-        let hasLead = selected == .all && (days.first?.lead != nil || isLoading(days))
-        let shape = Shape(size: space.size, fold: space.verticalFold, isLargeText: typeSize.isAccessibilitySize, hasLead: hasLead)
+        let all = shownDays
+        let shape = Shape(size: space.size, fold: space.verticalFold, isLargeText: typeSize.isAccessibilitySize)
+        let days = shape == .wide || shape == .short ? FoundDay.filling(all, to: 4) : all
         if case .split(let left, let gap) = shape {
             HStack(alignment: .top, spacing: 0) {
                 ScrollView {
@@ -155,7 +155,7 @@ struct DiscoverPage: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         names(margin: 20).padding(.bottom, 8)
-                        rest(days, shape: shape, width: space.size.width - left - gap, leadElsewhere: true)
+                        rest(days, shape: shape, size: CGSize(width: space.size.width - left - gap, height: space.size.height), leadElsewhere: true)
                     }
                     .padding(.bottom, 24)
                 }
@@ -164,30 +164,35 @@ struct DiscoverPage: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    title.padding(.horizontal, shape.margin)
-                    names(margin: shape.margin).padding(.top, 4).padding(.bottom, selected == .all ? KitchenSpace.top - 4 : 16)
-                    rest(days, shape: shape, width: space.size.width, leadElsewhere: false)
+                    if shape != .short { title.padding(.horizontal, shape.margin) }
+                    names(margin: shape.margin).padding(.top, shape == .short ? 0 : 4)
+                        .padding(.bottom, selected == .all ? (shape == .short ? 12 : KitchenSpace.top - 4) : 16)
+                    rest(days, shape: shape, size: space.size, leadElsewhere: false)
                 }
-                .padding(.top, 8)
+                .padding(.top, shape == .short ? 0 : 8)
                 .padding(.bottom, 24)
             }
+            .onChange(of: shape == .short, initial: true) { isShort = $1 }
         }
     }
 
     /// How the page is laid out at this width.
     private enum Shape: Equatable {
         case single, medium, wide
-        /// The lead stays on the left while the rest scrolls on the right; on an unfolded Duo nothing crosses the fold.
+        /// A phone on its side: the title is in the bar, and the lead has rows beside it.
+        case short
+        /// An unfolded Duo: the lead on the left page and the rest on the right, so nothing crosses the fold.
         case split(left: CGFloat, gap: CGFloat)
 
-        init(size: CGSize, fold: CGRect?, isLargeText: Bool, hasLead: Bool) {
+        init(size: CGSize, fold: CGRect?, isLargeText: Bool) {
             if isLargeText { self = .single }
             else if let fold { self = .split(left: fold.minX, gap: fold.width) }
-            else if hasLead, size.height < 500, size.width >= 600 { self = .split(left: size.width * 0.46, gap: 0) }
+            else if size.height < 500, size.width >= 600 { self = .short }
             else if size.width >= 900 { self = .wide }
             else { self = size.width >= 600 ? .medium : .single }
         }
 
+        var isSplit: Bool { if case .split = self { true } else { false } }
         var margin: CGFloat { self == .wide || self == .medium ? 28 : 20 }
     }
 
@@ -208,7 +213,7 @@ struct DiscoverPage: View {
     }
 
     @ViewBuilder
-    private func rest(_ days: [FoundDay], shape: Shape, width: CGFloat, leadElsewhere: Bool) -> some View {
+    private func rest(_ days: [FoundDay], shape: Shape, size: CGSize, leadElsewhere: Bool) -> some View {
         switch selected {
         case .cookbook(let id):
             if let catalog = discover.catalog(for: id) {
@@ -217,29 +222,32 @@ struct DiscoverPage: View {
         case .site(let url):
             SiteRecipes(url: url, hidden: hiddenPosts, unfollow: { unfollow(.site(url)) }).padding(.horizontal, shape.margin).id(url)
         case .all:
-            everything(days, shape: shape, width: width, leadElsewhere: leadElsewhere)
+            everything(days, shape: shape, size: size, leadElsewhere: leadElsewhere)
         }
     }
 
     // MARK: Everything new
 
     @ViewBuilder
-    private func everything(_ days: [FoundDay], shape: Shape, width: CGFloat, leadElsewhere: Bool) -> some View {
+    private func everything(_ days: [FoundDay], shape: Shape, size: CGSize, leadElsewhere: Bool) -> some View {
         if let newest = days.first {
             let lead = newest.lead
             let rows = newest.finds.filter { $0.id != lead?.id }
-            if !leadElsewhere || lead == nil { dayTitle(newest.title, margin: shape.margin) }
-            if shape == .wide, let lead {
-                let beside = Array(rows.prefix(4)), below = Array(rows.dropFirst(4))
+            if lead == nil || !(leadElsewhere || shape == .short) { dayTitle(newest.title, margin: shape.margin) }
+            if shape == .wide || shape == .short, let lead {
+                let count = shape == .short ? 3 : 4
+                let beside = Array(rows.prefix(count)), below = Array(rows.dropFirst(count))
                 HStack(alignment: .top, spacing: 28) {
-                    FoundLead(found: lead).frame(width: min(540, (width - 56) * 0.58))
+                    FoundLead(found: lead, ratio: shape == .short ? 1.9 : 3 / 2).frame(width: shape == .short ? (size.width - 68) * 0.48 : min(540, (size.width - 56) * 0.58))
                     VStack(spacing: 0) { divided(beside) }
                 }
                 .padding(.horizontal, shape.margin)
                 FoundGrid(finds: below, columns: 2).padding(.horizontal, shape.margin)
             } else {
-                if let lead, !leadElsewhere { FoundLead(found: lead).padding(.horizontal, shape.margin).padding(.bottom, 8) }
-                FoundGrid(finds: rows, columns: shape == .medium && width >= 760 ? 2 : 1).padding(.horizontal, shape.margin)
+                // On a wide but low page, such as a Duo beside its sidebar, the photo leaves room for its title.
+                let ratio = shape == .medium ? max(3 / 2, (size.width - 56) / max(size.height * 0.5, 1)) : 3 / 2
+                if let lead, !leadElsewhere { FoundLead(found: lead, ratio: ratio).padding(.horizontal, shape.margin).padding(.bottom, 8) }
+                FoundGrid(finds: rows, columns: shape == .medium && size.width >= 760 || shape == .short ? 2 : 1).padding(.horizontal, shape.margin)
             }
             ForEach(days.dropFirst()) { day in
                 dayTitle(day.title, margin: shape.margin).padding(.top, KitchenSpace.section)
@@ -251,12 +259,12 @@ struct DiscoverPage: View {
                 .padding(.horizontal, shape.margin)
             }
         }
-        ending(days, margin: shape.margin, leadElsewhere: leadElsewhere)
+        ending(days, shape: shape, leadElsewhere: leadElsewhere)
     }
 
     private func cellColumns(_ shape: Shape) -> Int {
         if typeSize.isAccessibilitySize { return 1 }
-        return shape == .wide || shape == .medium ? 3 : 2
+        return shape == .single || shape.isSplit ? 2 : 3
     }
 
     private func dayTitle(_ text: String, margin: CGFloat) -> some View {
@@ -272,12 +280,13 @@ struct DiscoverPage: View {
     }
 
     @ViewBuilder
-    private func ending(_ days: [FoundDay], margin: CGFloat, leadElsewhere: Bool) -> some View {
+    private func ending(_ days: [FoundDay], shape: Shape, leadElsewhere: Bool) -> some View {
         let feeds = library.feeds
         let posts = loader.items(for: feeds)
         Group {
             if isLoading(days) {
-                VStack(alignment: .leading, spacing: 12) {
+                let layout = shape == .short ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                layout {
                     if !leadElsewhere { LeadSkeleton() }
                     FoundRowsSkeleton()
                 }
@@ -301,7 +310,7 @@ struct DiscoverPage: View {
                 }
             }
         }
-        .padding(.horizontal, margin)
+        .padding(.horizontal, shape.margin)
         .padding(.top, days.isEmpty ? 0 : KitchenSpace.section)
     }
 

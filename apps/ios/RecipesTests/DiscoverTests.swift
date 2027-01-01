@@ -21,11 +21,20 @@ struct DiscoverTests {
 
     @Test("posts fall into days, newest first, undated ones last")
     func days() {
-        let days = FoundDay.days([post("a", days: 0), post("b", days: 0.1), post("c", days: 1), post("d", days: 9), post("e", days: nil)], now: now, calendar: calendar)
-        #expect(days.map { $0.finds.map(\.title) } == [["a", "b"], ["c"], ["d"], ["e"]])
+        let days = FoundDay.days([post("a", days: 0), post("b", days: 0.1), post("c", days: 1), post("d", days: 3), post("e", days: 5),
+                                  post("f", days: 20), post("g", days: 25), post("h", days: 400), post("i", days: nil)], now: now, calendar: calendar)
+        #expect(days.map { $0.finds.map(\.title) } == [["a", "b"], ["c"], ["d", "e"], ["f", "g"], ["h"], ["i"]])
+        #expect(Set(days.map(\.id)).count == days.count)
         #expect(days.first?.title == "Today")
         #expect(days[1].title == "Yesterday")
         #expect(days.last?.title == "Earlier")
+    }
+
+    @Test("a first day with little in it takes the next ones beside it")
+    func filling() {
+        let days = FoundDay.days([post("a", days: 0), post("b", days: 1), post("c", days: 3), post("d", days: 4), post("e", days: 40)], now: now, calendar: calendar)
+        #expect(FoundDay.filling(days, to: 4).map { $0.finds.map(\.title) } == [["a", "b", "c", "d"], ["e"]])
+        #expect(FoundDay.filling(days, to: 1) == days)
     }
 
     @Test("the lead is the newest post with a photo large enough to show large")
