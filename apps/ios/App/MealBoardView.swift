@@ -350,7 +350,10 @@ struct MealBoardView: View {
                         return lands
                     },
                     target: { target($0, $1) }, fill: { self.look(of: $0).paper.fill }, measured: { dateHeight = $0 }
-                ) { piece in gridPiece(piece, look: look, runs: runs, isChosen: piece.entry.day == chosen) }
+                ) { piece in
+                    let isJoined = runs[piece.entry]?.previous.map { previous in metrics.pieces.contains { $0.id == previous } } ?? false
+                    gridPiece(piece, look: look, runs: runs, isJoined: isJoined, isChosen: piece.entry.day == chosen)
+                }
             } else {
                 WeekGridPlaceholder(look: look, metrics: metrics)
             }
@@ -358,11 +361,12 @@ struct MealBoardView: View {
         .animation(reduceMotion ? Motion.reduced : Motion.place, value: library.mealPlan)
     }
 
-    private func gridPiece(_ piece: LaneMetrics.Piece, look: WeekGridLook, runs: PlanRuns, isChosen: Bool) -> some View {
+    private func gridPiece(_ piece: LaneMetrics.Piece, look: WeekGridLook, runs: PlanRuns, isJoined: Bool, isChosen: Bool) -> some View {
         let entry = piece.entry, meal = self.look(of: entry)
-        let isSecondCard = piece.isLeftover && piece.column > 0
+        // Beside the meal it's left from, a card needn't name it again.
+        let isLeftovers = isJoined && (meal.minutes ?? .max) >= PlanRuns.quickMinutes
         let capsule = MealCapsule(look: meal, width: look.pieceWidth, height: piece.height,
-                                  caption: look.isCards ? (isSecondCard ? runs.note(for: entry, minutes: meal.minutes, calendar: calendar).map { $0 == "Again" ? $0 : "Leftovers" } : nil) ?? entry.title : nil,
+                                  caption: look.isCards ? (isLeftovers ? "Leftovers" : entry.title) : nil,
                                   captionStyle: look.pieceWidth > 96 ? .footnote : .caption)
         let preview = capsule.frame(width: look.pieceWidth, height: piece.height).scaleEffect(1.06).environment(\.appAccent, accent)
         return mealButton(entry, collapses: false, preview: AnyView(preview), tap: {
