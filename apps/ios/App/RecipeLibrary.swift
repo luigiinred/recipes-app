@@ -28,12 +28,14 @@ struct TagScan: Identifiable {
 
 @MainActor
 final class RecipeLibrary: ObservableObject {
-    @Published private(set) var recipes: [Recipe] = []
+    @Published private(set) var recipes: [Recipe] = [] {
+        didSet { (recipesByID, builtTree, builtUpNext) = (nil, nil, nil) }
+    }
     @Published private(set) var mealPlan: [MealPlanEntry] = []
-    @Published private(set) var upNextNotes: [UpNextNote] = []
+    @Published private(set) var upNextNotes: [UpNextNote] = [] { didSet { builtUpNext = nil } }
     @Published private(set) var groceries: [GroceryItem] = []
     @Published private(set) var feeds: [Feed] = []
-    @Published private(set) var categoryOrder: [String] = []
+    @Published private(set) var categoryOrder: [String] = [] { didSet { builtTree = nil } }
     @Published private(set) var imageStamps: [UUID: Date] = [:]
     @Published private(set) var stepImageStamps: [UUID: Date] = [:]
     @Published private(set) var isICloud = false
@@ -45,6 +47,10 @@ final class RecipeLibrary: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var tagScans: [TagScan] = []
 
+    /// Worked out once per change; the Kitchen asks for these many times each time it draws.
+    private var recipesByID: [UUID: Recipe]?
+    private var builtTree: [CategoryNode]?
+    private var builtUpNext: [UpNextItem]?
     private var library: Library?
     private var isOpening = false
     private var waitingForLibrary: [CheckedContinuation<Library, Never>] = []
@@ -121,7 +127,12 @@ final class RecipeLibrary: ObservableObject {
 
     static let thumbnailSize = 1200
 
-    var categoryTree: [CategoryNode] { CategoryTree.build(from: recipes.flatMap(\.tags), order: categoryOrder) }
+    var categoryTree: [CategoryNode] {
+        if let builtTree { return builtTree }
+        let tree = CategoryTree.build(from: recipes.flatMap(\.tags), order: categoryOrder)
+        builtTree = tree
+        return tree
+    }
 
     var tags: [String] {
         Array(Set(recipes.flatMap(\.tags))).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
@@ -140,7 +151,10 @@ final class RecipeLibrary: ObservableObject {
 
     func recipe(id: UUID?) -> Recipe? {
         guard let id else { return nil }
-        return recipes.first { $0.id == id }
+        if let recipesByID { return recipesByID[id] }
+        let index = Dictionary(recipes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        recipesByID = index
+        return index[id]
     }
 
     func hasImage(_ id: UUID) -> Bool { imageStamps[id] != nil }
@@ -604,7 +618,12 @@ final class RecipeLibrary: ObservableObject {
         }
     }
 
-    var upNext: [UpNextItem] { UpNextItem.queue(recipes: recipes, notes: upNextNotes) }
+    var upNext: [UpNextItem] {
+        if let builtUpNext { return builtUpNext }
+        let queue = UpNextItem.queue(recipes: recipes, notes: upNextNotes)
+        builtUpNext = queue
+        return queue
+    }
 
     /// Reorders Up Next after a drag by renumbering the queue times of the recipes and notes that moved.
     func moveQueued(from source: IndexSet, to destination: Int) async {
