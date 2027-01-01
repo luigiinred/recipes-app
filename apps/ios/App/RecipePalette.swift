@@ -17,16 +17,18 @@ enum RecipeColorCache {
         let key = key(for: recipe, preview: preview, in: library)
         if let known = colors[key] { return known }
         guard recipe.video == nil else { return nil }
-        let image = if let preview { RecipeImageProcessing.thumbnail(from: preview, maxPixelSize: 200) } else { library.cachedThumbnail(for: recipe.id) }
+        let image = if let preview { RecipeImageProcessing.thumbnail(from: preview, maxPixelSize: 200) } else { library.cachedThumbnail(for: recipe.id, size: .large) }
         guard let image else { return nil }
         let color = HeroTint.recipeColor(from: image)
         colors[key] = color
         return color
     }
 
+    static func isKnown(_ recipe: Recipe, in library: RecipeLibrary) -> Bool { colors[key(for: recipe, in: library)] != nil }
+
     static func load(for recipe: Recipe, preview: Data? = nil, in library: RecipeLibrary) async -> RecipeColor? {
         let key = key(for: recipe, preview: preview, in: library)
-        if let known = color(for: recipe, preview: preview, in: library) { return known }
+        if let known = preview == nil ? colors[key] : color(for: recipe, preview: preview, in: library) { return known }
         let image: CGImage? = if let video = recipe.video {
             await thumbnail(of: video, recipe: recipe)
         } else {

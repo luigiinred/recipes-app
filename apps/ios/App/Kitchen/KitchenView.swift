@@ -142,7 +142,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     /// Working out a color publishes nothing, so it needs its own nudge.
     private func warm(_ recipe: Recipe?) async {
-        guard let recipe, RecipeColorCache.color(for: recipe, in: library) == nil, await RecipeColorCache.load(for: recipe, in: library) != nil else { return }
+        guard let recipe, !RecipeColorCache.isKnown(recipe, in: library), await RecipeColorCache.load(for: recipe, in: library) != nil else { return }
         withAnimation(reduceMotion ? Motion.reduced : Motion.settle) { colorsLoaded += 1 }
     }
 

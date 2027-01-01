@@ -90,17 +90,18 @@ final class RecipeLibrary: ObservableObject {
     private let widgets = WidgetSync()
     #endif
     private static let remindersKey = "syncGroceriesWithReminders"
-    private var thumbnails: [UUID: (stamp: Date, image: CGImage)] = [:]
-    private var stepThumbnails: [UUID: (stamp: Date, image: CGImage)] = [:]
+    private let photos: RecipePhotos
 
     init() {
         cache = RecipeLocation.cacheForApp
+        photos = RecipePhotos(cache: cache)
     }
 
     /// A library on disk without the app's iCloud lookup or Reminders, for tests.
     init(opening library: Library, cache: LocalLibraryCache? = nil) {
         self.library = library
         self.cache = cache
+        photos = RecipePhotos(cache: cache)
     }
 
     init(
@@ -109,6 +110,7 @@ final class RecipeLibrary: ObservableObject {
         isLoaded: Bool = true, waitingCount: Int = 0
     ) {
         cache = nil
+        photos = RecipePhotos(cache: nil, keepsAll: true)
         self.remindersStatus = remindersStatus
         self.recipes = recipes
         self.mealPlan = mealPlan
@@ -121,12 +123,12 @@ final class RecipeLibrary: ObservableObject {
         self.waitingCount = waitingCount
         for (id, data) in images {
             guard let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: Self.thumbnailSize) else { continue }
-            thumbnails[id] = (.distantPast, image)
+            photos.add(image, for: id, stamp: .distantPast)
             imageStamps[id] = .distantPast
         }
         for (id, data) in stepImages {
             guard let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: Self.thumbnailSize) else { continue }
-            stepThumbnails[id] = (.distantPast, image)
+            photos.add(image, for: id, stamp: .distantPast)
             stepImageStamps[id] = .distantPast
         }
     }
@@ -134,6 +136,7 @@ final class RecipeLibrary: ObservableObject {
     /// Someone else's recipes, held in memory with no library behind them, so every change is a no-op. Photos are fetched as they're shown.
     init(browsing remoteImage: @escaping @Sendable (UUID) async -> Data?) {
         cache = nil
+        photos = RecipePhotos(cache: nil)
         self.remoteImage = remoteImage
     }
 
@@ -149,7 +152,7 @@ final class RecipeLibrary: ObservableObject {
         recipes[index] = recipe
     }
 
-    static let thumbnailSize = 1200
+    static let thumbnailSize = PhotoSize.large.maxPixelSize
 
     var categoryTree: [CategoryNode] {
         if let builtTree { return builtTree }
@@ -183,55 +186,26 @@ final class RecipeLibrary: ObservableObject {
 
     func hasImage(_ id: UUID) -> Bool { imageStamps[id] != nil }
 
-    func cachedThumbnail(for id: UUID) -> CGImage? {
-        guard let cached = thumbnails[id], cached.stamp == imageStamps[id] else { return nil }
-        return cached.image
+    /// A copy already in memory: of `size`, or the largest there is.
+    func cachedThumbnail(for id: UUID, size: PhotoSize? = nil) -> CGImage? {
+        imageStamps[id].flatMap { photos.cached(id, stamp: $0, size: size) }
     }
 
-    func loadThumbnail(for id: UUID) async -> CGImage? {
-        if let cached = cachedThumbnail(for: id) { return cached }
+    func loadThumbnail(for id: UUID, size: PhotoSize = .large) async -> CGImage? {
         guard let stamp = imageStamps[id] else { return nil }
-        let image: CGImage?
-        if let cache, let saved = await Task.detached(operation: { cache.thumbnail(for: id, stamp: stamp) }).value {
-            image = saved
-        } else if let library = await openedLibrary() {
-            image = await Self.thumbnail(of: id, in: library.images, stamp: stamp, cache: cache)
-        } else if let remoteImage, let data = await remoteImage(id) {
-            image = await Task.detached { RecipeImageProcessing.thumbnail(from: data, maxPixelSize: Self.thumbnailSize) }.value
-        } else {
-            return nil
+        return await photos.load(id, stamp: stamp, size: size) {
+            if let library = await openedLibrary() { return .stored(library.images) }
+            return await remoteImage?(id).map(PhotoSource.downloaded)
         }
-        if let image { thumbnails[id] = (stamp, image) }
-        return image
     }
 
     func cachedStepImage(for id: UUID) -> CGImage? {
-        guard let cached = stepThumbnails[id], cached.stamp == stepImageStamps[id] else { return nil }
-        return cached.image
+        stepImageStamps[id].flatMap { photos.cached(id, stamp: $0) }
     }
 
     func loadStepImage(for id: UUID) async -> CGImage? {
-        if let cached = cachedStepImage(for: id) { return cached }
         guard let stamp = stepImageStamps[id] else { return nil }
-        let image: CGImage?
-        if let cache, let saved = await Task.detached(operation: { cache.thumbnail(for: id, stamp: stamp) }).value {
-            image = saved
-        } else if let library = await openedLibrary() {
-            image = await Self.thumbnail(of: id, in: library.stepImages, stamp: stamp, cache: cache)
-        } else {
-            return nil
-        }
-        if let image { stepThumbnails[id] = (stamp, image) }
-        return image
-    }
-
-    private static func thumbnail(of id: UUID, in store: RecipeImageStore, stamp: Date, cache: LocalLibraryCache?) async -> CGImage? {
-        await Task.detached {
-            guard let image = store.data(for: id).flatMap({ RecipeImageProcessing.thumbnail(from: $0, maxPixelSize: thumbnailSize) })
-            else { return nil }
-            cache?.saveThumbnail(image, for: id, stamp: stamp)
-            return image
-        }.value
+        return await photos.load(id, stamp: stamp, size: .large) { await openedLibrary().map { .stored($0.stepImages) } }
     }
 
     func run() async {
@@ -299,8 +273,14 @@ final class RecipeLibrary: ObservableObject {
         isLoaded = true
     }
 
+    /// What Kitchen opens on comes before the rest.
+    private var photosInOrder: [UUID] {
+        mealPlan.compactMap(\.recipeID) + recipes.filter { $0.wantToCook || $0.isFavorite }.map(\.id) + recipes.map(\.id)
+    }
+
     private func saveSnapshot(of library: Library) {
         guard let cache else { return }
+        photos.prepare(photosInOrder, stamps: imageStamps, in: library.images)
         let snapshot = LibrarySnapshot(
             root: library.root, isICloud: isICloud, recipes: recipes, mealPlan: mealPlan, upNextNotes: upNextNotes, groceries: groceries,
             feeds: feeds, categoryOrder: categoryOrder, imageStamps: imageStamps, stepImageStamps: stepImageStamps
