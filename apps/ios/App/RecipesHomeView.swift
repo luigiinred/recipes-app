@@ -139,7 +139,7 @@ enum QuickChip: Hashable {
 enum HomeSection: String, CaseIterable, Identifiable {
     case discoverPage = "page.feeds", planPage = "page.plan", groceriesPage = "page.groceries",
          recipesPage = "page.recipes", drinksPage = "page.drinks"
-    case today, upNext, favorites, tags, discover, feeds, drinks, recipes
+    case today, upNext, recent, favorites, tags, discover, feeds, drinks, recipes
 
     var isPage: Bool { rawValue.hasPrefix("page.") }
 
@@ -178,6 +178,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .drinksPage: "Drinks"
         case .today: "Today"
         case .upNext: "Up Next"
+        case .recent: "Recently Viewed"
         case .favorites: "Favorites"
         case .tags: "Tags"
         case .discover: "Discover"
@@ -196,6 +197,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .drinksPage: "wineglass"
         case .today: "sun.max"
         case .upNext: "text.line.first.and.arrowtriangle.forward"
+        case .recent: "clock.arrow.circlepath"
         case .favorites: "heart"
         case .tags: "tag"
         case .discover: "binoculars"
@@ -214,6 +216,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .drinksPage: "A tile that opens cocktails by spirit or ingredient."
         case .today: "What's planned for today."
         case .upNext: "The recipes you've queued to cook."
+        case .recent: "The recipes you opened last on this device."
         case .favorites: "The recipes you've hearted."
         case .tags: "Your top-level tags as photo tiles."
         case .discover: "Mealie servers shared with you."
@@ -368,6 +371,7 @@ struct RecipesHomeView: View {
     @AppStorage(AppSettings.Key.quickChips) private var quickChipsRaw = QuickChip.raw(QuickChip.defaults)
     @AppStorage(AppSettings.Key.homeSections) private var homeSectionsRaw = ""
     @AppStorage(AppSettings.Key.hiddenHomeSections) private var hiddenHomeSectionsRaw = ""
+    @AppStorage(AppSettings.Key.recentlyViewed) private var recentlyViewedRaw = ""
     @AppStorage(AppSettings.Key.homeTipDismissed) private var homeTipDismissed = false
     @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
@@ -478,6 +482,10 @@ struct RecipesHomeView: View {
             }
     }
 
+    private var recentPicks: [HeroPick] {
+        RecentlyViewed.ids(recentlyViewedRaw).compactMap(library.recipe(id:)).map { HeroPick(recipe: $0, kicker: "Recently Viewed") }
+    }
+
     private var favoritePicks: [HeroPick] {
         RecipeCollection.favorites.filter(library.recipes).prefix(5).map { HeroPick(recipe: $0, kicker: "Favorite") }
     }
@@ -504,6 +512,7 @@ struct RecipesHomeView: View {
         switch section {
         case .today: todayPicks
         case .upNext: upNextPicks
+        case .recent: recentPicks
         case .favorites: favoritePicks
         case .tags, .discover, .feeds, .drinks, .recipes, .discoverPage, .planPage, .groceriesPage, .recipesPage, .drinksPage: []
         }
@@ -633,7 +642,7 @@ struct RecipesHomeView: View {
     @ViewBuilder
     private func gridSection(_ section: HomeSection, items: [Recipe], total: Int) -> some View {
         switch section {
-        case .today, .upNext, .favorites:
+        case .today, .upNext, .recent, .favorites:
             let picks = picks(for: section)
             if !picks.isEmpty { heroSection(section, picks: picks) }
             else if let empty = emptyCard(section) { empty.padding(.horizontal, margin) }

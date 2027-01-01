@@ -44,7 +44,7 @@ public enum RecipeCollection: Hashable, Sendable {
         switch self {
         case .all: recipes
         case .recent: Array(recipes.sorted { $0.createdAt > $1.createdAt }.prefix(20))
-        case .wantToCook: recipes.filter(\.wantToCook).sorted { ($0.queuedAt ?? $0.createdAt) < ($1.queuedAt ?? $1.createdAt) }
+        case .wantToCook: recipes.filter(\.wantToCook).sorted { ($0.queuedAt ?? $0.createdAt) > ($1.queuedAt ?? $1.createdAt) }
         case .favorites: recipes.filter(\.isFavorite)
         case .topRated: recipes.filter { ($0.rating ?? 0) >= 4 }.sorted { ($0.rating ?? 0) > ($1.rating ?? 0) }
         case .uncategorized: recipes.filter { $0.tags.isEmpty }
