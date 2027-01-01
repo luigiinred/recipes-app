@@ -4,7 +4,7 @@ import Foundation
 public enum Food: String, CaseIterable, Sendable {
     case apple, asparagus, avocado, avocadoToast
     case bacon, banana, basil, beans, beet, berry, biscuits, boiledEgg, bowl, bread, broccoli, brownie, burger, burrito
-    case cabbage, cake, carrot, casserole, cauliflower, cheese, cheesecake, chili, chiliBowl, chocolate, cinnamon, cinnamonRoll, cocktail, coconut, cookie, corn, crab, croissant, cucumber, cupcake, curry
+    case cabbage, cake, carrot, casserole, cauliflower, cheese, cheesecake, chili, chiliBowl, chocolate, chocolateCake, cinnamon, cinnamonRoll, cocktail, coconut, cookie, corn, crab, croissant, cucumber, cupcake, curry
     case donut, drumstick, dumplings
     case egg, eggplant, empanada, enchiladas
     case farfalle, fig, fish, flatbread, friedRice, fries, fritters

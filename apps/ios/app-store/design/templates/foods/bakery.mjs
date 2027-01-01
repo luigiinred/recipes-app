@@ -5,6 +5,13 @@ const piped = (from, to, lumps) => { const R = rng(4), stops = [0]; for (let i =
   const turn = i => from + (to - from) * stops[i] / stops[lumps], spot = (r, d, end = '') => polar(0, 0, r, d).map(Math.round).join() + end;
   return cut(['0,0!', spot(316, from, '!'), ...Array.from({ length: lumps }, (_, i) => { const a = turn(i), b = turn(i + 1), r = 338 + R() * 14; return [spot(r, a + (b - a) * .25), spot(r, a + (b - a) * .75), spot(312, b, '!')]; }).flat()].join(' ')); };
 
+/** A round cake from above with one slice pulled out. */
+const cutCake = (cream, icing, fruit) => [
+    sheet(cream, piped(-38, -352, 21)), sheet(icing, cut('0,0! 194,-151! 90,-226 -50,-246 -180,-186 -250,-70 -240,86 -156,196 -20,246 120,216 212,130 244,34!')),
+    ...[[-20, -290], [-180, -220], [-284, -80], [-280, 90], [-180, 226], [-20, 286], [140, 250], [254, 130]].map(([x, y], i) => sheet(fruit, round(x, y, 44, { seed: i + 2 }))),
+    sheet(cream, at(piped(3, -33, 2), 96, -36, 0)), sheet(icing, at(cut('0,0! 246,13! 238,-66 206,-134!'), 96, -36, 0)), sheet(fruit, round(376, -112, 44, { seed: 3 })),
+];
+
 export const bakery = {
   bread: { paper: 'sky', pieces: () => at([
     sheet(C.crust, cut('-230,300! -240,20 -320,-90 -290,-230 -130,-290 90,-300 270,-250 320,-120 240,10 250,280! 20,300')),
@@ -41,11 +48,8 @@ export const bakery = {
     sheet(C.pink, cut('-250,70 -270,-10 -200,-60! -220,-130 -130,-180! -130,-250 -40,-320 30,-400! 80,-320 120,-250 120,-190! 210,-130 200,-60! 270,-10 250,70 120,100 0,86 -130,104'), [blade(-190, -50, 330, 20, 8, -.1), blade(-116, -168, 220, 18, 6, -.1)]),
   ] },
   // A whole cake from above with one slice pulled away, rather than the slice everyone draws.
-  cake: { paper: 'plum', pieces: () => at([
-    sheet(C.white, piped(-38, -352, 21)), sheet(C.pink, cut('0,0! 194,-151! 90,-226 -50,-246 -180,-186 -250,-70 -240,86 -156,196 -20,246 120,216 212,130 244,34!')),
-    ...[[-20, -290], [-180, -220], [-284, -80], [-280, 90], [-180, 226], [-20, 286], [140, 250], [254, 130]].map(([x, y], i) => sheet(C.beet, round(x, y, 44, { seed: i + 2 }))),
-    sheet(C.white, at(piped(3, -33, 2), 96, -36, 0)), sheet(C.pink, at(cut('0,0! 246,13! 238,-66 206,-134!'), 96, -36, 0)), sheet(C.beet, round(376, -112, 44, { seed: 3 })),
-  ], -30, 10, 0, .94) },
+  cake: { paper: 'plum', pieces: () => at(cutCake(C.white, C.pink, C.beet), -30, 10, 0, .94) },
+  chocolateCake: { paper: 'sky', pieces: () => at(cutCake(C.brown, C.bark, C.tomato), -6, -8, 118, .9) },
   layerCake: { paper: 'tomato', pieces: () => [
     sheet(C.sky, cut('-60,250! 60,250! 80,330 160,380! -160,384! -80,330')), sheet(C.sky, cut('-370,210! 370,200! 340,262 180,280 -180,284 -340,268')),
     sheet(C.biscuit, snip('-270,-130 270,-140 276,206 -274,214')), sheet(C.beet, cut('-280,20! 0,40 280,16! 282,70! 0,92 -280,76!')),

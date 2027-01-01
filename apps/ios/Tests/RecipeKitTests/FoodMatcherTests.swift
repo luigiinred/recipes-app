@@ -62,6 +62,8 @@ struct FoodMatcherTests {
         ("Deviled Eggs", .boiledEgg),
         ("Fruit Salad", .watermelon),
         ("Peanut Butter Cookies", .cookie),
+        ("Vegan Chocolate Cake", .chocolateCake),
+        ("Carrot Cake", .cake),
         ("Orange Rolls", .cinnamonRoll),
         ("Curry Roasted Carrots", .carrot),
         ("Tom Kha Gai", .vegetableSoup),

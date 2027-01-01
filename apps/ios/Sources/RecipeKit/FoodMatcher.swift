@@ -202,6 +202,7 @@ public enum FoodMatcher {
         add(oneOf: [.cake, .layerCake], "cake")
         add(.cake, "pavlova, pound cake, coffee cake, bundt cake, gateau, strawberry shortcake")
         add(.layerCake, "tiramisu, trifle, sponge cake, victoria sponge, sponge")
+        add(.chocolateCake, "chocolate cake, chocolate fudge cake, chocolate layer cake, chocolate lava cake, molten chocolate cake, devil's food cake, devils food cake, black forest cake, black forest gateau, chocolate gateau, flourless chocolate cake")
         add(.loafCake, "loaf cake, banana bread, zucchini bread, pumpkin bread, apple bread, quick bread, lemon loaf, banana loaf")
         add(.cheesecake, "cheesecake")
         add(oneOf: [.pie, .pieSlice], "pie")
