@@ -14,6 +14,7 @@ enum Motion {
 
 extension View {
     /// Sets a piece of paper down when its screen first appears. `order` staggers neighbors; the sixth and later land together.
+    /// It's visible from the start: nothing may wait on this animation to be seen.
     /// Pieces in a scrolling list need a `once` name, or they'd land again each time their row came back.
     func lands(order: Int = 0, once name: String? = nil) -> some View { modifier(Landing(order: order, name: name)) }
 }
@@ -33,9 +34,9 @@ private struct Landing: ViewModifier {
 
     private var animates: Bool {
         #if os(iOS)
-        UIView.areAnimationsEnabled
+        UIView.areAnimationsEnabled && !reduceMotion
         #else
-        true
+        !reduceMotion
         #endif
     }
 
@@ -43,12 +44,11 @@ private struct Landing: ViewModifier {
         content
             .scaleEffect(landed || reduceMotion ? 1 : 0.9)
             .rotationEffect(.degrees(landed || reduceMotion ? 0 : -6))
-            .opacity(landed ? 1 : 0)
             .onAppear {
                 guard !landed else { return }
                 if let name { Self.done.insert(name) }
                 guard animates else { landed = true; return }
-                withAnimation(reduceMotion ? Motion.reduced : Motion.place.delay(0.03 * Double(min(order, 5)))) { landed = true }
+                withAnimation(Motion.place.delay(0.03 * Double(min(order, 5)))) { landed = true }
             }
     }
 }
