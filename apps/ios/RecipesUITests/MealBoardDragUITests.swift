@@ -23,10 +23,12 @@ final class MealBoardDragUITests: XCTestCase {
         _ = try library.recipes.save(Recipe(title: "Lentil Stew", ingredients: ["1 cup lentils"], steps: ["Stew."]))
     }
 
-    private func launch(asList: Bool = false) {
+    /// Nil leaves the layout to the app; a launch argument would outrank its own button.
+    private func launch(asWeek: Bool? = false) {
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-planShowsList", asList ? "YES" : "NO"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
+        if let asWeek { app.launchArguments += ["-planShowsList", asWeek ? "YES" : "NO"] }
         app.launch()
         openPlan()
         XCTAssertTrue(element("board.upNext").waitForExistence(timeout: 15), "Plan opens the board")
@@ -65,7 +67,7 @@ final class MealBoardDragUITests: XCTestCase {
     }
 
     /// A day column may sit past the screen's edge on iPhone; drop onto the part that shows.
-    private func drag(_ source: XCUIElement, onto target: XCUIElement) {
+    private func drag(_ source: XCUIElement, onto target: XCUIElement, hold: TimeInterval = 0.5) {
         XCTAssertTrue(source.waitForExistence(timeout: 5), "\(source) exists")
         XCTAssertTrue(target.waitForExistence(timeout: 5), "\(target) exists")
         let window = app.windows.firstMatch.frame
@@ -79,7 +81,7 @@ final class MealBoardDragUITests: XCTestCase {
         #if os(macOS)
         from.click(forDuration: 0.6, thenDragTo: to)
         #else
-        from.press(forDuration: 0.5, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.6)
+        from.press(forDuration: hold, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.6)
         #endif
     }
 
@@ -132,13 +134,15 @@ final class MealBoardDragUITests: XCTestCase {
         XCTAssertTrue(element("board.day.\(nextWeek)").waitForExistence(timeout: 5), "the pager follows the picked day")
     }
 
-    func testListShowsTheWholeWeek() throws {
-        launch()
+    func testTheWeekShowsEveryDayAtOnce() throws {
+        launch(asWeek: nil)
         guard isPhone else { return }
+        XCTAssertTrue(app.buttons["board.space.\(today)/lunch"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'board.day.'")).count, 7, "the week shows all its days")
         app.buttons["board.layout"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["board.add.\(today)"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'board.add.2'")).count, 1, "the list shows more than one day")
+        XCTAssertTrue(app.buttons["board.space.\(today)/lunch"].firstMatch.waitForNonExistence(timeout: 5), "the button turns it into single days")
         app.buttons["board.layout"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["board.space.\(today)/lunch"].firstMatch.waitForExistence(timeout: 5), "and back, on the same week")
     }
 
     func testDraggingAnUpNextCardOntoADayPlansItAndDequeuesIt() throws {
@@ -187,26 +191,42 @@ final class MealBoardDragUITests: XCTestCase {
 }
 
 extension MealBoardDragUITests {
-    func testDraggingAMealInTheListMovesItAhead() throws {
+    func testDraggingAMealInTheWeekMovesItAhead() throws {
         let plan = Library(root: root).mealPlan
         try plan.save(MealPlanEntry(title: "Toast", day: today, meal: .dinner, position: 0))
-        try plan.save(MealPlanEntry(title: "Soup", day: today, meal: .dinner, position: 1))
-        launch(asList: true)
+        try plan.save(MealPlanEntry(title: "Soup", day: today, meal: .breakfast, position: 0))
+        launch(asWeek: true)
         guard isPhone else { return }
-        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"))
+        // Long enough to lift it, and short of opening its menu.
+        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"), hold: 0.65)
         waitFor({
-            let meals = try self.plan()
-            let soup = meals.first { $0.title == "Soup" }?.position ?? .infinity
-            let toast = meals.first { $0.title == "Toast" }?.position ?? -.infinity
-            return soup < toast
-        }, "Soup moves ahead of Toast")
+            let meals = try self.plan().filter { $0.meal == .dinner }.sorted(by: MealPlanEntry.dayOrder)
+            return meals.map(\.title) == ["Soup", "Toast"]
+        }, "Soup moves to dinner, ahead of Toast")
     }
 
-    func testDraggingFromUpNextIntoTheListPlansIt() throws {
-        launch(asList: true)
+    func testDraggingFromUpNextIntoTheWeekPlansIt() throws {
+        launch(asWeek: true)
         guard isPhone else { return }
+        app.staticTexts["Up Next"].firstMatch.tap()
         drag(card("Queued Curry", in: "board.upNext"), onto: element("board.day.\(today)"))
         waitFor({ try self.plan().contains { $0.title == "Queued Curry" && $0.day == self.today } }, "Queued Curry is planned today")
+    }
+
+    func testTappingAnEmptySpaceAddsToThatMeal() throws {
+        launch(asWeek: true)
+        guard isPhone else { return }
+        let space = app.buttons["board.space.\(today)/lunch"].firstMatch
+        XCTAssertTrue(space.waitForExistence(timeout: 5))
+        space.tap()
+        let field = app.searchFields["Search recipes or type a meal"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        field.typeText("Lentil")
+        let row = app.buttons["add.row.Lentil Stew"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        waitFor({ try self.plan().contains { $0.title == "Lentil Stew" && $0.meal == .lunch && $0.day == self.today } }, "the recipe is planned for lunch today")
     }
 
     func testDraggingAMealOntoAnotherMovesItAheadInTheDay() throws {

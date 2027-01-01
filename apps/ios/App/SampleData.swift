@@ -119,7 +119,7 @@ enum SampleData {
         func entry(_ offset: Int, _ recipe: Recipe, _ meal: Meal) -> MealPlanEntry {
             let day = Calendar.current.date(byAdding: .day, value: offset, to: now)!
             return MealPlanEntry(
-                id: UUID(uuidString: String(format: "10000000-0000-0000-0000-%012d", abs(offset) * 10 + meal.order))!,
+                id: UUID(uuidString: String(format: "10000000-0000-0000-0000-%012d", (offset + 50) * 10 + meal.order))!,
                 recipeID: recipe.id, title: recipe.title, day: DayKey.string(from: day), meal: meal,
                 createdAt: created, updatedAt: created
             )

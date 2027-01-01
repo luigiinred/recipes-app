@@ -4,7 +4,8 @@ import SwiftUI
 /// Where an Add search puts what you pick.
 enum PlanDestination: Hashable, Identifiable {
     case upNext
-    case day(Date)
+    /// The meal is the one to start on; nil goes by the time of day.
+    case day(Date, Meal? = nil)
 
     var id: Self { self }
 }
@@ -20,15 +21,17 @@ struct AddToPlanSheet: View {
     /// Opens with the search field ready to type, like a search page.
     @State private var isSearching = false
 
-    init(destination: PlanDestination, meal: Meal = AppSettings.defaultMeal()) {
+    init(destination: PlanDestination, meal: Meal? = nil) {
         self.destination = destination
-        _meal = State(initialValue: meal)
+        var start = meal
+        if case .day(_, let chosen?) = destination { start = chosen }
+        _meal = State(initialValue: start ?? AppSettings.defaultMeal())
     }
 
     private var typed: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var day: Date? {
-        if case .day(let day) = destination { day } else { nil }
+        if case .day(let day, _) = destination { day } else { nil }
     }
 
     private var title: String {
