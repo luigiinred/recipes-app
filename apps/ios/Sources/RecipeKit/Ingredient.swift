@@ -259,6 +259,27 @@ public struct Ingredient: Hashable, Sendable {
         return amount + " " + unit.label(forQuantity: amount)
     }
 
+    /// The quantity as a cookbook prints it: "1½" and "2–3" where the stored form is "1 1/2" and "2-3".
+    public var displayQuantity: String {
+        Self.standardQuantity(quantity, unit: unit)
+            .split(separator: "-", omittingEmptySubsequences: false)
+            .map { Self.withFractionGlyph(String($0)) }
+            .joined(separator: "–")
+    }
+
+    /// The display quantity and its unit, such as "1½ cups"; empty for items without one.
+    public var displayAmount: String {
+        let shown = displayQuantity
+        guard !shown.isEmpty, let unit else { return shown }
+        return shown + " " + unit.label(forQuantity: Self.standardQuantity(quantity, unit: unit))
+    }
+
+    private static func withFractionGlyph(_ number: String) -> String {
+        let parts = number.split(separator: " ").map(String.init)
+        guard let last = parts.last, let glyph = fractionGlyphs[last] else { return number }
+        return parts.dropLast().joined(separator: " ") + glyph
+    }
+
     /// The item without its preparation: "garlic" for "garlic, minced".
     public var name: String {
         let name = item.split(separator: ",", maxSplits: 1).first.map(String.init) ?? item
@@ -315,6 +336,7 @@ public struct Ingredient: Hashable, Sendable {
     private static let vulgarFractions: [Character: String] = [
         "¼": "1/4", "½": "1/2", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8",
     ]
+    private static let fractionGlyphs = Dictionary(uniqueKeysWithValues: vulgarFractions.map { ($0.value, String($0.key)) })
     /// What can sit between the two ends of a range: "1 to 2", "1 - 2", "1 or 2".
     static let rangeWords: Set<String> = ["to", "or", "-", "–", "—"]
     private static let numberCharacters = CharacterSet(charactersIn: "0123456789./-–,")

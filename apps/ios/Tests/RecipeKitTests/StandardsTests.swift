@@ -55,6 +55,28 @@ final class StandardsTests: XCTestCase {
         }
     }
 
+    func testDisplayAmountsUseFractionGlyphsAndEnDashes() {
+        let cases: [(String, String, String)] = [
+            ("1 1/2 cups flour", "1½", "1½ cups"),
+            ("3/4 cup sugar", "¾", "¾ cup"),
+            ("0.5 cup milk", "½", "½ cup"),
+            ("2-3 tbsp milk", "2–3", "2–3 tbsp"),
+            ("1 1/2 to 2 1/2 tsp vanilla", "1½–2½", "1½–2½ tsp"),
+            ("225 g butter", "225", "225 g"),
+            ("1/2 l stock", "0.5", "0.5 l"),
+            ("5/16 cup oil", "5/16", "5/16 cup"),
+            ("1,000-1,200 ml water", "1,000–1,200", "1,000–1,200 ml"),
+            ("12 eggs", "12", "12"),
+            ("Salt to taste", "", ""),
+        ]
+        for (input, quantity, amount) in cases {
+            let ingredient = Ingredient(parsing: input)
+            XCTAssertEqual(ingredient.displayQuantity, quantity, input)
+            XCTAssertEqual(ingredient.displayAmount, amount, input)
+            XCTAssertEqual(Ingredient(parsing: amount + " item").text, Ingredient(parsing: ingredient.amount + " item").text, "reads back: \(input)")
+        }
+    }
+
     func testUnitSearch() {
         XCTAssertEqual(IngredientUnit.matching("tabl").first, .tablespoon)
         XCTAssertEqual(IngredientUnit.matching("gr").first, .gram)
