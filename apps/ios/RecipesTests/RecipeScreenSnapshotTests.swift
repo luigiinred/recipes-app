@@ -16,6 +16,16 @@ struct RecipeScreenSnapshotTests {
         assertPageSnapshots(of: RecipeDetailView(recipe: SampleData.videoRecipe), coverage: .adaptive)
     }
 
+    @Test("recipe reader on iPad: photo beside the title, over the ingredients")
+    func detailIPad() {
+        assertPageSnapshots(of: RecipeDetailView(recipe: SampleData.shakshuka), coverage: .iPad)
+    }
+
+    @Test("YouTube recipe on iPad: player beside the title")
+    func detailVideoIPad() {
+        assertPageSnapshots(of: RecipeDetailView(recipe: SampleData.videoRecipe), coverage: .iPad)
+    }
+
     @Test("recipe reader with star ratings and step photos")
     func detailStars() {
         SampleData.defaults.set(RatingStyle.stars.rawValue, forKey: AppSettings.Key.ratingStyle)
@@ -25,7 +35,7 @@ struct RecipeScreenSnapshotTests {
 
     @Test("recipe reader without a photo")
     func detailWithoutPhoto() {
-        assertPageSnapshots(of: RecipeDetailView(recipe: SampleData.soup))
+        assertPageSnapshots(of: RecipeDetailView(recipe: SampleData.soup), coverage: .adaptive)
     }
 
     @Test("edit a recipe's tags")

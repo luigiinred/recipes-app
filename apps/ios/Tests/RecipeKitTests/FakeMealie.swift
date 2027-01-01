@@ -3,7 +3,7 @@ import Foundation
 
 /// Mealie in memory, with the behaviors the sync depends on: a new recipe starts with placeholder content, renaming changes
 /// the slug, and ratings and photos bump `updatedAt` like every other edit.
-final class FakeMealie: MealieAPI, @unchecked Sendable {
+final class FakeMealie: MealieRecipeDeleting, @unchecked Sendable {
     private let lock = NSLock()
     private var clock = Date(timeIntervalSince1970: 1_700_000_000)
     private var recipes: [String: MealieObject] = [:]
@@ -27,7 +27,7 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
     }
 
     private func slug(_ name: String) -> String {
-        name.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        name.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: "-")
     }
 
     // MARK: Test access
@@ -153,6 +153,8 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
     func createRecipe(name: String) async throws -> String {
         lock.withLock {
             let id = UUID().uuidString.lowercased()
+            let taken = Set(recipes.values.compactMap { $0.string("name") })
+            let name = taken.contains(name) ? (1...).lazy.map { "\(name) (\($0))" }.first { !taken.contains($0) }! : name
             recipes[id] = [
                 "id": id, "slug": slug(name), "name": name, "description": "", "updatedAt": now(), "createdAt": now(), "extras": MealieObject(),
                 "recipeIngredient": [["note": "1 Cup Flour", "display": "1 Cup Flour", "quantity": 0] as MealieObject],
@@ -167,6 +169,7 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
         try lock.withLock {
             if failRecipeUpdates { throw MealieError.server(500, "boom") }
             guard let key = recipes.first(where: { $0.value.string("slug") == slug })?.key else { throw MealieError.server(404, "Not found") }
+            guard !recipes.contains(where: { $0.key != key && $0.value.string("name") == body.string("name") }) else { throw MealieError.server(400, "Recipe already exists") }
             var object = body
             object["slug"] = self.slug(body.string("name") ?? "")
             object["updatedAt"] = now()
@@ -192,15 +195,6 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
             guard let key = recipes.first(where: { $0.value.string("slug") == slug })?.key else { return }
             images[key] = data
             recipes[key]?["image"] = UUID().uuidString.prefix(4).lowercased()
-            recipes[key]?["updatedAt"] = now()
-        }
-    }
-
-    func deleteRecipeImage(slug: String) async throws {
-        lock.withLock {
-            guard let key = recipes.first(where: { $0.value.string("slug") == slug })?.key else { return }
-            images[key] = nil
-            recipes[key]?["image"] = nil
             recipes[key]?["updatedAt"] = now()
         }
     }
@@ -239,7 +233,6 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
         }
     }
 
-    func deleteTimelineEvent(id: String) async throws { _ = lock.withLock { timelineEvents.removeValue(forKey: id) } }
 
     func setLastMade(slug: String, date: Date) async throws {
         lock.withLock {
