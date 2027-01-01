@@ -2,8 +2,29 @@ import Foundation
 
 /// The foods the app has a drawing of.
 public enum Food: String, CaseIterable, Sendable {
-    case avocado, basil, berry, bowl, bread, broccoli, cake, carrot, cheese, chili, clam, cookie, corn, cucumber, drumstick
-    case egg, farfalle, fish, garlic, glass, jar, kiwi, lemon, mushroom, onion, pancakes, peas, pepper, radish, soap, steak, strawberry, tomato
+    case apple, asparagus, avocado, avocadoToast
+    case bacon, banana, basil, beans, beet, berry, biscuits, boiledEgg, bowl, bread, broccoli, brownie, burger, burrito
+    case cabbage, cake, carrot, casserole, cauliflower, cheese, cheesecake, chili, chiliBowl, chocolate, cinnamon, cinnamonRoll, cocktail, coconut, cookie, corn, crab, croissant, cucumber, cupcake, curry
+    case donut, drumstick, dumplings
+    case egg, eggplant, empanada, enchiladas
+    case farfalle, fig, fish, flatbread, friedRice, fries, fritters
+    case garlic, ginger, glass, grainBowl, greenBeans, greens, groceryBag
+    case ham, herbs, hotDog, hummus
+    case iceCream
+    case jar
+    case kebab, kiwi
+    case lasagna, layerCake, lemon, lime, loaf, loafCake
+    case macaroni, mango, mash, meatballs, meatloaf, muffin, mug, mushroom
+    case noodles, nuts
+    case oatmeal, onion, orange
+    case paella, pancakes, peach, pear, peas, penne, pepper, pie, pieSlice, pineapple, pizza, pizzaWhole, pot, potPie, potato, pudding, pumpkin
+    case quesadilla
+    case radish, ramen, ribs, rice, roastChicken
+    case salad, saladPlate, salmon, samosa, sandwich, sauce, sausage, scallion, scallop, shakshuka, shrimp, skillet, smoothie, soap, soup, spaghetti, springRolls, squash, steak, stew, stirFry, strawberry, stuffedPepper, sushi, sweetPotato
+    case taco, tagine, tart, tofu, tomato
+    case vegetableSoup
+    case waffle, watermelon, whisk
+    case zucchini
 }
 
 extension GroceryAisle {
@@ -16,10 +37,10 @@ extension GroceryAisle {
         case .dairy: .cheese
         case .frozen: .peas
         case .pantry: .jar
-        case .spices: .chili
+        case .spices: .cinnamon
         case .drinks: .glass
         case .household: .soap
-        case .other: .bowl
+        case .other: .groceryBag
         }
     }
 }
