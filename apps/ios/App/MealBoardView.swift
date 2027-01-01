@@ -70,6 +70,7 @@ struct MealBoardView: View {
     @State private var centered: String?
     @State private var stripWeek: Int?
     @State private var stripIsMoving = false
+    @State private var stripWidth: CGFloat = 0
     /// How far the pager has scrolled; a day's width of it is a pill's width of the strip, so the strip moves with it rather than after it.
     @State private var pagerX: CGFloat = 0
     // At rest the picked day is the truth; the offset can be left over from before a rotation.
@@ -788,8 +789,8 @@ struct MealBoardView: View {
         // A lazy stack is as tall as the first week it drew, so the shown week's height is set.
         let height = showsGrid ? metrics(for: Array(days[week..<(week + 7)]), look: look, runs: runs).height + dateHeight + (isShort ? 0 : 12) : nil
         return ZStack {
-            // Laid out only once its width is known, and again when that changes, so it always opens on the picked day's week.
-            if width > 0 {
+            // Laid out afresh once a new width has settled, since a strip that's resized keeps its offset and shows another week.
+            if width > 0, stripWidth == width {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 0) {
                         ForEach(0..<(days.count / 7), id: \.self) { week in
@@ -815,7 +816,6 @@ struct MealBoardView: View {
                 .scrollPosition(id: stripPosition)
                 .scrollIndicators(.hidden)
                 .fixedSize(horizontal: false, vertical: true)
-                .id(width)
                 .onScrollPhaseChange { old, new in
                     stripIsMoving = new == .interacting || new == .decelerating
                     // Paging to another week shows the same weekday in it, as Calendar does.
@@ -827,8 +827,12 @@ struct MealBoardView: View {
         }
         .frame(maxWidth: .infinity)
         // On its side a phone has room beside the strip, where the week before would show.
-        .clipShape(Rectangle())
-        .onChange(of: width) { stripWeek = stripIndex(of: selectedPage).map { $0 / 7 } }
+        .padding(.vertical, 8).clipShape(Rectangle()).padding(.vertical, -8)
+        .frame(height: height)
+        .onChange(of: width, initial: true) {
+            stripWidth = width
+            stripWeek = stripIndex(of: selectedPage).map { $0 / 7 }
+        }
         .padding(.top, isShort ? 0 : 4)
         .padding(.bottom, isShort ? 0 : 8)
         .sensoryFeedback(.selection, trigger: centered)
@@ -865,7 +869,8 @@ struct MealBoardView: View {
     /// The picked week's days one under another, for an overview; the strip's day scrolls into view.
     private var weekList: some View {
         ScrollView {
-            LazyVStack(spacing: 4) {
+            // Not lazy: guessed heights would scroll it past the picked day.
+            VStack(spacing: 4) {
                 ForEach(days, id: \.self) { agendaPage($0) }
             }
             .scrollTargetLayout()
