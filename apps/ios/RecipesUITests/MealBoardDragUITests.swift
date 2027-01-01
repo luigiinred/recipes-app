@@ -197,8 +197,8 @@ extension MealBoardDragUITests {
         try plan.save(MealPlanEntry(title: "Soup", day: today, meal: .breakfast, position: 0))
         launch(asWeek: true)
         guard isPhone else { return }
-        // Held until it has lifted: a shorter press can move before the drag begins, and then nothing moves.
-        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"), hold: 0.9)
+        // Long enough to lift it, and short of opening its menu.
+        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"), hold: 0.65)
         waitFor({
             let meals = try self.plan().filter { $0.meal == .dinner }.sorted(by: MealPlanEntry.dayOrder)
             return meals.map(\.title) == ["Soup", "Toast"]
