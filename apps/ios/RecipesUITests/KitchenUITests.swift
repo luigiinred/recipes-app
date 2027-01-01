@@ -49,6 +49,26 @@ final class KitchenUITests: XCTestCase {
         waitForPage("Page 3 of 3, Make It Again")
     }
 
+    func testScrollingFromTheTopKeepsThePage() {
+        XCTAssertTrue(dots.waitForExistence(timeout: 20))
+        waitForPage("Page 1 of 3")
+        let y = dots.frame.minY
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25))
+        top.press(forDuration: 0.01, thenDragTo: top.withOffset(CGVector(dx: 30, dy: -150)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertLessThan(dots.frame.minY, y - 60)
+        waitForPage("Page 1 of 3")
+    }
+
+    func testALookAtCookModeLeavesTheNextMealOnTop() {
+        XCTAssertTrue(dots.waitForExistence(timeout: 20))
+        app.buttons["Cook"].firstMatch.tap()
+        let close = app.buttons["Close Cook Mode"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+        XCTAssertTrue(app.staticTexts["Tonight"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Cooking Now"].exists)
+    }
+
     func testTheLastRowScrollsClearOfTheButtons() throws {
         XCTAssertTrue(dots.waitForExistence(timeout: 20))
         try XCTSkipUnless(app.frame.width < 500, "the buttons are at the foot only on iPhone")
