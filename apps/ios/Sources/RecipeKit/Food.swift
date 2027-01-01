@@ -25,6 +25,8 @@ public enum Food: String, CaseIterable, Sendable {
     case vegetableSoup
     case waffle, watermelon, whisk
     case zucchini
+
+    public static let clam = scallop
 }
 
 extension GroceryAisle {
