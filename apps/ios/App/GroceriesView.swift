@@ -207,7 +207,9 @@ struct AddToGroceriesSheet: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .themedRow(raised: true)
             }
+            .themedCanvas()
             .panelTitle("Add to Groceries")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

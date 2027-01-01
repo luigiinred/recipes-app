@@ -35,7 +35,7 @@ struct DiscoverPage: View {
         if let catalog = discover.catalog(for: sourceID) {
             DiscoverCatalogPage(catalog: catalog, route: route, open: open)
         } else {
-            EmptyStateView(symbol: "binoculars", title: "Server removed", message: "This server isn't in Discover anymore.")
+            EmptyStateView(symbol: "binoculars", title: "Server removed", message: "This server isn't in Discover anymore.").themedCanvas()
         }
     }
 }
@@ -102,6 +102,7 @@ private struct DiscoverRecipePage: View {
                 RecipeDetailSkeleton(hasPhoto: library.hasImage(id))
             }
         }
+        .themedCanvas()
         .animation(.recipeArrives, value: loaded)
         .task(id: id) {
             loaded = false

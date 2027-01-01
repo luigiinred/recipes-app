@@ -95,7 +95,7 @@ struct RecipeListView: View {
             #if os(iOS)
             if !subcategories.isEmpty {
                 Section {
-                    ForEach(subcategories) { CategoryRow(node: $0) }
+                    ForEach(subcategories) { CategoryRow(node: $0, raised: false) }
                 } header: {
                     SectionHeader(title: "Categories")
                 }
@@ -288,8 +288,10 @@ struct CategoryScanSheet: View {
                     get: { chosen.contains(recipe.id) },
                     set: { if $0 { chosen.insert(recipe.id) } else { chosen.remove(recipe.id) } }
                 )) { RecipeRow(recipe: recipe) }
+                .themedRow()
             }
             .listStyle(.plain)
+            .themedCanvas()
             .overlay {
                 if candidates.isEmpty {
                     EmptyStateView(symbol: "checkmark.circle", title: "Nothing to add", message: "No other recipes look like they belong in \(CategoryTree.displayName(category)).")
@@ -645,6 +647,7 @@ struct CategoryRow: View {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.discover) private var scope
     let node: CategoryNode
+    var raised = true
 
     var body: some View {
         NavigationLink(value: RecipesRoute.opening(.category(node.path), in: scope)) {
@@ -656,7 +659,7 @@ struct CategoryRow: View {
         }
         // The row background only reaches the list from the outermost modifier.
         .categoryDragAndDrop(scope == nil ? node.path : nil)
-        .themedRow(raised: true)
+        .themedRow(raised: raised)
     }
 }
 

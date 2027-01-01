@@ -12,6 +12,8 @@ struct RecipesApp: App {
     @StateObject private var discover = DiscoverController()
     @Environment(\.scenePhase) private var scenePhase
 
+    @AppStorage(AppSettings.Key.appearance) private var appearance = Appearance.system
+
     init() {
         Appearance.migrateLegacy()
         ReminderCenter.shared.install()
@@ -30,6 +32,7 @@ struct RecipesApp: App {
                 .environmentObject(mealie)
                 .environmentObject(discover)
                 .appTheme()
+                .onChange(of: appearance, initial: true) { Appearance.shared = appearance }
                 #if os(macOS)
                 .sizedFromEnvironment()
                 #endif

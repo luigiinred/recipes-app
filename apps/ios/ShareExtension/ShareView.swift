@@ -156,6 +156,7 @@ final class ShareModel: ObservableObject {
 }
 
 struct ShareView: View {
+    @Environment(\.colorScheme) private var scheme
     @StateObject private var model = ShareModel()
     let loadURL: () async -> URL?
     let finish: () -> Void
@@ -290,8 +291,8 @@ struct ShareView: View {
             }
         }
         .paperBackground()
+        .shade(Appearance.shared.shade(in: scheme))
         .animation(.snappy, value: model.state.tag)
-        .tint(Theme.defaultAccent)
         .task { await model.load(url: await loadURL()) }
     }
 

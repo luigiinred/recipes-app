@@ -1,17 +1,19 @@
 import RecipeKit
 import SwiftUI
 
-/// Light, dark or automatic, and the app's icon.
+/// The page's color, and the app's icon.
 struct AppearanceSettingsPage: View {
-    @AppStorage(AppSettings.Key.appearance) private var appearance = Appearance.system.rawValue
+    @AppStorage(AppSettings.Key.appearance) private var appearance = Appearance.system
+    @ScaledMetric(relativeTo: .caption) private var nameWidth = 60.0
+    @Environment(\.appearance) private var palette
     @Environment(\.appAccent) private var accent
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 group("Color scheme") {
-                    HStack(spacing: 10) {
-                        ForEach(Appearance.allCases) { mode in modeCard(mode) }
+                    FittingGrid(columns: [5, 3, 2, 1], minimumWidth: nameWidth, spacing: 8) {
+                        ForEach(Appearance.allCases) { modeCard($0) }
                     }
                 }
                 group("App icon") {
@@ -38,17 +40,17 @@ struct AppearanceSettingsPage: View {
     }
 
     private func modeCard(_ mode: Appearance) -> some View {
-        let selected = appearance == mode.rawValue
-        return Button { appearance = mode.rawValue } label: {
+        let selected = appearance == mode
+        return Button { appearance = mode } label: {
             VStack(spacing: 8) {
-                PhonePreview(mode: mode)
+                PhonePreview(shades: mode.shades)
                 Text(mode.title)
                     .appFont(.subheadline, weight: selected ? .bold : .regular)
                     .foregroundStyle(selected ? .primary : .secondary)
             }
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+            .background(palette.surface.map(AnyShapeStyle.init) ?? AnyShapeStyle(.background.secondary), in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                     .strokeBorder(selected ? accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1)
@@ -60,18 +62,35 @@ struct AppearanceSettingsPage: View {
     }
 }
 
-/// A tiny phone showing the page and cards in light, in dark, or both side by side for System.
+/// A grid with the most of `columns` that leaves each at least `minimumWidth`, so words in it never split.
+struct FittingGrid<Content: View>: View {
+    let columns: [Int]
+    let minimumWidth: CGFloat
+    let spacing: CGFloat
+    var rowSpacing: CGFloat?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(columns, id: \.self) { count in
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: count), spacing: rowSpacing ?? spacing) { content }
+                    .frame(idealWidth: CGFloat(count) * minimumWidth + CGFloat(count - 1) * spacing, maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+/// A tiny phone showing the page and cards, or two halves of it side by side for System.
 private struct PhonePreview: View {
-    let mode: Appearance
+    let shades: [Shade]
 
     var body: some View {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
             .fill(Color.secondary.opacity(0.12))
-            .frame(width: 58, height: 96)
+            .frame(width: 46, height: 80)
             .overlay {
                 HStack(spacing: 0) {
-                    if mode != .dark { pane(page: Color(hex: "F2F2F7"), card: .white) }
-                    if mode != .light { pane(page: .black, card: Color(hex: "1C1C1E")) }
+                    ForEach(shades) { pane($0) }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .padding(3)
@@ -79,20 +98,20 @@ private struct PhonePreview: View {
             .accessibilityHidden(true)
     }
 
-    private func pane(page: Color?, card: Color?) -> some View {
+    private func pane(_ shade: Shade) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
-                Circle().fill(Theme.defaultAccent).frame(width: 5, height: 5)
-                Capsule().fill(Theme.defaultAccent.opacity(0.35)).frame(height: 3)
+                Circle().fill(shade.accent).frame(width: 5, height: 5)
+                Capsule().fill(shade.accent.opacity(0.35)).frame(height: 3)
             }
             .padding(.top, 8)
-            RoundedRectangle(cornerRadius: 4).fill(card ?? .clear).frame(height: 22)
-            RoundedRectangle(cornerRadius: 4).fill(card ?? .clear).frame(height: 22)
+            RoundedRectangle(cornerRadius: 4).fill(shade == .white ? shade.page : shade.card).frame(height: 18)
+            RoundedRectangle(cornerRadius: 4).fill(shade == .white ? shade.page : shade.card).frame(height: 18)
             Spacer(minLength: 0)
-            Capsule().fill(Theme.defaultAccent).frame(height: 7).padding(.bottom, 6)
+            Capsule().fill(shade.accent).frame(height: 7).padding(.bottom, 6)
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(page)
+        .background(shade == .white ? shade.card : shade.page)
     }
 }

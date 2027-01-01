@@ -14,7 +14,7 @@ struct RecipeTimelineSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if let recipe {
                     Section("Made It") {
                         DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)

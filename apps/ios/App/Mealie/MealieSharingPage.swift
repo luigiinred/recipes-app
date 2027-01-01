@@ -13,7 +13,7 @@ struct MealieSharingPage: View {
     @State private var newName = ""
 
     var body: some View {
-        Form {
+        ThemedForm {
             shareSection
             serversSection
         }
@@ -177,7 +177,7 @@ struct MealieShareLinkSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     Label { Text(link.kind.warning) } icon: { Image(systemName: link.kind.symbol).foregroundStyle(.tint) }
                 }
@@ -236,7 +236,7 @@ struct JoinMealieSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     TextField("Name", text: $fullName)
                         #if os(iOS)

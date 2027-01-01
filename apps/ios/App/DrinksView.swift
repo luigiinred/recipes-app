@@ -632,6 +632,7 @@ struct DrinkPage: View {
                 RecipeDetailSkeleton()
             }
         }
+        .themedCanvas()
         .recipeZoomDestination(CocktailSummary(id: id, name: "").zoomID)
         .task(id: id) {
             guard !drinks.isSeeded, loaded == nil else { return }

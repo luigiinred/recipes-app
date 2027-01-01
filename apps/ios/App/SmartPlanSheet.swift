@@ -85,7 +85,7 @@ struct SmartPlanSheet: View {
 
     /// The review list's shape while the plan is being worked out.
     private var working: some View {
-        List {
+        ThemedList {
             Section {
                 Label("Planning your week…", systemImage: "sparkles").appFont(.footnote).foregroundStyle(.secondary)
             }
@@ -109,7 +109,7 @@ struct SmartPlanSheet: View {
     }
 
     private var review: some View {
-        List {
+        ThemedList {
             Section {
                 Label(usedAppleIntelligence ? "Planned with Apple Intelligence" : "Planned from Up Next and favorites",
                       systemImage: usedAppleIntelligence ? "sparkles" : "arrow.triangle.2.circlepath")

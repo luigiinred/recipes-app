@@ -19,13 +19,18 @@ struct ThemeSnapshotTests {
 
     @Test("dark is pitch black")
     func classicDark() {
-        with(.dark) { assertPageSnapshots(of: GroceriesView(layout: .combined)) }
+        with(.black) { assertPageSnapshots(of: GroceriesView(layout: .combined)) }
+    }
+
+    @Test("sepia")
+    func sepia() {
+        with(.sepia) { assertPageSnapshots(of: GroceriesView(layout: .combined), coverage: .sheet) }
     }
 
     #if os(iOS)
     @Test("dark: collections and categories on the Recipes home match")
     func darkRecipesHome() {
-        with(.dark) { assertPageSnapshots(of: RootView(tab: .recipes), inNavigationStack: false) }
+        with(.gray) { assertPageSnapshots(of: RootView(tab: .recipes), inNavigationStack: false) }
     }
     #endif
 

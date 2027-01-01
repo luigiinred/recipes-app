@@ -57,7 +57,9 @@ final class ShareViewController: PlatformViewController {
     #if os(iOS)
     override func viewDidLoad() {
         super.viewDidLoad()
-        UIView.appearance().tintColor = UIColor(Theme.defaultAccent)
+        let appearance = Appearance.shared
+        overrideUserInterfaceStyle = UIUserInterfaceStyle(appearance.colorScheme)
+        UIView.appearance().tintColor = UIColor(appearance.shade(in: traitCollection.userInterfaceStyle == .dark ? .dark : .light).accent)
         let controller = UIHostingController(rootView: makeView())
         addChild(controller)
         controller.view.frame = view.bounds
@@ -69,6 +71,7 @@ final class ShareViewController: PlatformViewController {
     #else
     override func loadView() {
         view = NSHostingView(rootView: makeView())
+        view.appearance = Appearance.shared.colorScheme.flatMap { NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) }
         preferredContentSize = NSSize(width: 520, height: 680)
     }
     #endif

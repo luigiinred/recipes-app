@@ -667,6 +667,7 @@ struct IngredientsSheet: View {
     var body: some View {
         NavigationStack {
             IngredientChecklist(recipe: recipe)
+                .themedCanvas()
                 .navigationTitle("Ingredients")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)

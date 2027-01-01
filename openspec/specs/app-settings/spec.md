@@ -89,24 +89,35 @@ The system SHALL offer "Sync with Reminders" on the Groceries page, which keeps 
 
 ### Requirement: Appearance page
 The system SHALL offer Settings → Appearance with, in order:
-- Color scheme: three cards, Light, Dark and System (key `appearance`, values `light`, `dark`, `system`; default System), each with a miniature phone drawn in that mode, System showing the two side by side; the chosen card has an accent border.
-- App icon: a grid of the default pot, nine more cut-paper icons and Classic (the earlier fork, spoon and book), with an accent ring on the one in use. On iPhone and iPad the choice changes the Home Screen icon. On Mac (key `macAppIcon`) it changes the Dock icon while the app is open.
+- Color scheme: five cards, System, White, Gray, Sepia and Black (key `appearance`, values `system`, `light`, `dark`, `sepia`, `black`; default System), each with a miniature phone drawn in that color, System showing half white and half gray; the chosen card has an accent border. They sit in one row, in fewer columns as text grows, so a name never breaks inside a word.
+- App icon: a grid of the default pot, nine more cut-paper icons and Classic (the earlier fork, spoon and book), with an accent ring on the one in use. Icons in a row share one line with their names starting below them, and the grid has fewer columns as text grows, so a name never breaks inside a word. On iPhone and iPad the choice changes the Home Screen icon. On Mac (key `macAppIcon`) it changes the Dock icon while the app is open.
 
-#### Scenario: Choose dark
-- **WHEN** the user taps Dark
-- **THEN** `appearance` becomes `dark` and every screen turns dark
+#### Scenario: Choose black
+- **WHEN** the user taps Black
+- **THEN** `appearance` becomes `black` and every screen has a black page, whatever the device's mode
+
+#### Scenario: Follow the device
+- **GIVEN** System is chosen
+- **WHEN** the device goes from light to dark
+- **THEN** pages go from white to gray
 
 ### Requirement: One look
-The system SHALL draw every screen, sheet and full-screen cover in one look: the system's white and black pages, the tomato accent (DB4738) on buttons, links, highlights and ratings, and the New York typeface throughout, including navigation titles and tab labels on iPhone and iPad. A recipe's own color stands in for the accent on its page and in Cook Mode. Light and Dark force a color scheme and System follows the device; text size follows the device. There is no choice of theme, accent or font, and values saved by versions that had them (`colorTheme`, `colorThemeDark`, `accentColorHex`, `fontStyle`, `customTheme…Hex`) are ignored.
+The system SHALL draw every screen, sheet and full-screen cover in one look: a page in the chosen color, white, sepia (F8F1E3, cards FFFBF3), gray (191919, cards 282828) or black, the tomato accent (DB4738, darker at CE3F30 on sepia and lighter at E65C4B on gray) on buttons, links, highlights and ratings, and the New York typeface throughout, including navigation titles and tab labels on iPhone and iPad. A recipe's own color stands in for the accent on its page and in Cook Mode. White and Sepia are always light, Gray and Black are always dark, and System is white or gray with the device; the share extension follows the same choice; text size follows the device. There is no choice of theme, accent or font, and values saved by versions that had them (`colorTheme`, `colorThemeDark`, `accentColorHex`, `fontStyle`, `customTheme…Hex`) are ignored.
 
-#### Scenario: Dark is black
-- **WHEN** the user picks Dark
-- **THEN** pages are pure black
+#### Scenario: Updating from Light and Dark
+- **GIVEN** a version with Light, Dark and System
+- **WHEN** the user updates
+- **THEN** Light opens as White, Dark as Gray and System stays System
+
+#### Scenario: Updating from the first themes
+- **GIVEN** `appearance` still holds `black` or `sepia` from a version with themes
+- **WHEN** the user updates
+- **THEN** it opens as Black or Sepia
 
 #### Scenario: Updating with an old theme
 - **GIVEN** a version with themes, set to Blueberry, Dark and the Georgia font, with the Ramen icon
 - **WHEN** the user updates and opens the app
-- **THEN** it opens in the one look, still dark and still with the Ramen icon
+- **THEN** it opens in the one look, on a gray page and still with the Ramen icon
 
 ### Requirement: Apple Intelligence page
 The system SHALL show on the Apple Intelligence page whether each of "Smart Plan for My Week", "Recipes from video captions", "Recipes from meal photos" and "Photos with Image Playground" is "Ready" or "Not available" on this device, and when the model is unavailable, why, and what falls back (see apple-intelligence).

@@ -187,6 +187,7 @@ struct ArticleReader: View {
                 ArticleSkeleton()
             }
         }
+        .themedCanvas()
         .preferredColorScheme(page == nil ? nil : theme.colorScheme)
         .navigationTitle(page == nil && failed ? entry.title : "")
         #if os(iOS)

@@ -57,7 +57,7 @@ struct AddToPlanSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList(raised: false) {
                 if day != nil {
                     Picker("Meal", selection: $meal) {
                         ForEach(Meal.allCases, id: \.self) { Text($0.title).tag($0) }
