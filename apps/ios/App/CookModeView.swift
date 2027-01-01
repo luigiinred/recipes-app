@@ -20,6 +20,7 @@ struct CookModeView: View {
     @State private var risen = false
     @State private var settled = false
     @State private var videoHeight: CGFloat?
+    @State private var stepPhoto: StepPhotoRequest?
 
     private var recipe: Recipe? { library.recipe(id: session.current)?.scaled(by: session.scale) }
 
@@ -152,6 +153,8 @@ struct CookModeView: View {
         .background(.background)
         .themedCanvas()
         #endif
+        .pageToastHost(clearance: 72)
+        .stepPhotoPickers($stepPhoto)
         .keepsScreenAwake()
         .sheet(isPresented: $showingIngredients) {
             if let recipe { IngredientsSheet(recipe: recipe) }
@@ -170,6 +173,7 @@ struct CookModeView: View {
             Button("Close") { session.isPresented = false }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("Close Cook Mode")
+            if let recipe { CookPhotoButton(recipe: recipe, step: stepIndex(recipe), onBand: false, request: $stepPhoto) }
             Spacer()
             if let recipe, recipe.steps.count > 1 {
                 let step = stepIndex(recipe), count = recipe.steps.count
@@ -214,6 +218,12 @@ struct CookModeView: View {
         }
         .sharedBackgroundVisibility(hasBand ? .hidden : .automatic)
         ToolbarItem(placement: .principal) { titleView }
+        if let recipe, !recipe.steps.isEmpty {
+            ToolbarItem(placement: .primaryAction) {
+                CookPhotoButton(recipe: recipe, step: stepIndex(recipe), onBand: hasBand, request: $stepPhoto)
+            }
+            .sharedBackgroundVisibility(hasBand ? .hidden : .automatic)
+        }
     }
     #endif
 
