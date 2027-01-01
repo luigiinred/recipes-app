@@ -3,6 +3,7 @@ import SwiftUI
 enum Theme {
     /// The accent chosen in Settings, resolved from the environment wherever it is drawn, so sheets, covers and the Mac follow it too.
     static let accent = AccentStyle()
+    static let onAccent = OnAccentStyle()
     static let defaultAccentHex = "DB4738"
     static var defaultAccent: Color { Color(hex: defaultAccentHex) ?? .red }
 }
@@ -19,8 +20,20 @@ extension EnvironmentValues {
     }
 }
 
+extension EnvironmentValues {
+    /// A recipe's own color, while its page or Cook Mode is standing it in for the accent.
+    @Entry var recipeTint: Color?
+
+    /// Text and symbols on a fill of the accent. A recipe's color is pale in dark mode, where white wouldn't show.
+    var onAccent: Color { recipeTint != nil && colorScheme == .dark ? .black : .white }
+}
+
 struct AccentStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color { environment.appAccent }
+}
+
+struct OnAccentStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color { environment.onAccent }
 }
 
 enum Appearance: String, CaseIterable, Identifiable {
@@ -450,6 +463,24 @@ enum Radius {
     static let small: CGFloat = 12
     static let medium: CGFloat = 18
     static let large: CGFloat = 24
+    /// A page lying over a band of color.
+    static let page: CGFloat = 28
+}
+
+/// A quiet grouped area on the page.
+struct WellStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        Color.primary.opacity(environment.colorScheme == .dark ? 0.10 : 0.05)
+    }
+}
+
+extension ShapeStyle where Self == WellStyle {
+    static var well: WellStyle { WellStyle() }
+}
+
+extension Motion {
+    /// Color and photo fades.
+    static let settle = Animation.smooth(duration: 0.4)
 }
 
 extension View {
@@ -460,4 +491,21 @@ extension View {
     /// The small uppercase label over a block of content.
     func eyebrow() -> some View { appFont(.caption, weight: .semibold).tracking(1).textCase(.uppercase) }
     func themedCanvas(_ isOn: Bool = true) -> some View { modifier(ThemedCanvas(isOn: isOn)) }
+}
+
+/// A hairline along the top of a page under a band of color, since a dark band can nearly match a dark page.
+struct PageEdge: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if scheme == .dark {
+            UnevenRoundedRectangle(topLeadingRadius: Radius.page, topTrailingRadius: Radius.page, style: .continuous)
+                .strokeBorder(.white.opacity(contrast == .increased ? 0.4 : 0.14))
+                .frame(height: Radius.page * 2)
+                .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
 }
