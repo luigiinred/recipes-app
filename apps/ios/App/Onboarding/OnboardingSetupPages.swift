@@ -10,7 +10,7 @@ struct OnboardingHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .appFont(.largeTitle, weight: .bold)
+                .displayTitle()
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle)
                 .appFont(.body)
@@ -34,7 +34,7 @@ struct OnboardingFeature: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).appFont(.headline)
-                Text(detail).appFont(.subheadline).foregroundStyle(.secondary)
+                Text(detail).appFont(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

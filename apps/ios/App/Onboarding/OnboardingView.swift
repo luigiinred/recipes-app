@@ -3,6 +3,8 @@ import SwiftUI
 
 struct OnboardingView: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.verticalSizeClass) private var verticalSize
+    @Environment(\.dynamicTypeSize) private var typeSize
     enum Step: Int, CaseIterable {
         case welcome, add, look
     }
@@ -33,30 +35,27 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button("Skip", action: onFinish)
-                    .buttonStyle(.plain)
-                    .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Theme.accent)
-                    .opacity(step == .look ? 0 : 1)
-                    .disabled(step == .look)
-                    .accessibilityHint("Finishes setup and opens the Kitchen.")
+            if !isShort {
+                skip
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            ScrollView {
-                page
-                    .frame(maxWidth: 560)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 8)
-                    .padding(.bottom, 16)
-                    .frame(maxWidth: .infinity)
-                    .id(step)
-                    .transition(.opacity)
+            GeometryReader { space in
+                let isWide = space.size.width >= 700 && space.size.width > space.size.height && !typeSize.isAccessibilitySize
+                ScrollView {
+                    page(isWide: isWide)
+                        .frame(maxWidth: isWide && step != .look ? 820 : 560)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 8)
+                        .padding(.bottom, 16)
+                        .frame(maxWidth: .infinity, minHeight: isWide ? space.size.height : nil)
+                        .id(step)
+                        .transition(.opacity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
             footer
         }
         .themedCanvas()
@@ -77,23 +76,42 @@ struct OnboardingView: View {
         }
     }
 
+    private var isShort: Bool { verticalSize == .compact }
+
+    private var skip: some View {
+        Button("Skip", action: onFinish)
+            .buttonStyle(.plain)
+            .appFont(.body, weight: .semibold)
+            .foregroundStyle(Theme.accent)
+            .opacity(step == .look ? 0 : 1)
+            .disabled(step == .look)
+            .accessibilityHint("Finishes setup and opens the Kitchen.")
+    }
+
     @ViewBuilder
-    private var page: some View {
+    private func page(isWide: Bool) -> some View {
         switch step {
-        case .welcome: welcome
-        case .add: add
+        case .welcome: welcome(isWide: isWide)
+        case .add: add(isWide: isWide)
         case .look: OnboardingLookPage()
         }
     }
 
     // MARK: Pages
 
-    private var welcome: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            welcomeCards
+    private func welcome(isWide: Bool) -> some View {
+        let layout = isWide ? AnyLayout(HStackLayout(alignment: isShort ? .top : .center, spacing: 40)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 28))
+        return layout {
+            welcomeCards(width: isWide ? (isShort ? 250 : 320) : nil)
+            welcomeWords
+        }
+    }
+
+    private var welcomeWords: some View {
+        VStack(alignment: .leading, spacing: isShort ? 16 : 28) {
             OnboardingHeader(title: "Your recipes, all in one place",
                              subtitle: "Free, with no account and no ads. Your recipes are plain files that belong to you.")
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: isShort ? 12 : 20) {
                 OnboardingFeature(symbol: "square.and.arrow.down", title: "Save from anywhere",
                                   detail: "Paste a link, share from Safari or YouTube, or scan a cookbook page.")
                 OnboardingFeature(symbol: "calendar", title: "Plan your week",
@@ -105,7 +123,7 @@ struct OnboardingView: View {
     }
 
     /// The sample recipes' photos, fanned out like a stack of cards.
-    private var welcomeCards: some View {
+    private func welcomeCards(width: CGFloat?) -> some View {
         HStack(spacing: -36) {
             ForEach(Array(OnboardingSources.all.prefix(3).enumerated()), id: \.element.id) { index, source in
                 Color.clear
@@ -118,17 +136,17 @@ struct OnboardingView: View {
                     .zIndex(index == 1 ? 1 : 0)
             }
         }
-        .frame(maxWidth: 300)
-        .frame(maxWidth: .infinity)
-        .padding(.top, 20)
+        .frame(maxWidth: width ?? 300)
+        .frame(maxWidth: width ?? .infinity)
+        .padding(.top, width == nil ? 20 : 0)
         .accessibilityHidden(true)
     }
 
-    private var add: some View {
-        VStack(alignment: .leading, spacing: 24) {
+    private func add(isWide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: isShort ? 16 : 24) {
             OnboardingHeader(title: "Add your first recipe",
                              subtitle: "Tap one to bring it in, check it over, and save it. Or skip ahead and add your own.")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: isWide ? 4 : 2), spacing: 12) {
                 ForEach(OnboardingSources.all) { source in sourceCard(source) }
             }
             OnboardingFeature(
@@ -142,21 +160,34 @@ struct OnboardingView: View {
 
     private func sourceCard(_ source: OnboardingSource) -> some View {
         let saved = savedRecipe(for: source)
+        let food = saved.map(FoodMatcher.match) ?? FoodMatcher.food(named: source.title) ?? .bowl
+        let onPaper = saved.map { !library.hasImage($0.id) } ?? (covers[source.id] == nil && !isLoading(source))
         return Button { startImport(source) } label: {
-            PhotoCard(title: source.title, aspectRatio: 3 / 4) {
-                sourceImage(source, saved: saved)
-            } detail: {
-                if let failure = failures[source.id] {
-                    Text(failure).appFont(.caption).foregroundStyle(.red).lineLimit(2)
+            Group {
+                if onPaper {
+                    PaperCard(title: source.title, food: food, aspectRatio: isShort ? 4 / 3 : 3 / 4) {
+                        Text(failures[source.id] ?? source.site).appFont(.caption, weight: .medium).lineLimit(2)
+                    }
                 } else {
-                    Text(source.site).appFont(.caption, weight: .medium).lineLimit(1)
+                    PhotoCard(title: source.title, aspectRatio: isShort ? 4 / 3 : 3 / 4) {
+                        sourceImage(source, saved: saved)
+                    } detail: {
+                        if let failure = failures[source.id] {
+                            Text(failure).appFont(.caption).foregroundStyle(.red).lineLimit(2)
+                        } else {
+                            Text(source.site).appFont(.caption, weight: .medium).lineLimit(1)
+                        }
+                    }
                 }
             }
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: isShort && onPaper ? .topLeading : .topTrailing) {
                 Image(systemName: saved != nil ? "checkmark.circle.fill" : "plus.circle.fill")
                     .appFont(.title)
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.white, saved != nil ? accent : Color.black.opacity(0.45))
+                    .foregroundStyle(
+                        saved != nil && onPaper ? AnyShapeStyle(food.paper.fill) : AnyShapeStyle(.white),
+                        saved == nil ? Color.black.opacity(0.45) : onPaper ? food.paper.label : accent
+                    )
                     .symbolEffect(.bounce, value: saved != nil)
                     .padding(10)
             }
@@ -172,14 +203,13 @@ struct OnboardingView: View {
             RecipeImageView(recipe: saved)
         } else {
             ZStack {
-                LinearGradient(colors: [accent.opacity(0.22), accent.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 if let cover = covers[source.id] {
                     Image(decorative: cover, scale: 1).resizable().scaledToFill().transition(.opacity)
-                } else if isLoadingPreviews, previews[source.id] == nil {
-                    Rectangle().fill(accent.opacity(0.16)).loadingPlaceholder()
+                } else if isLoading(source) {
+                    Rectangle().fill(.background)
+                    Rectangle().fill(.well).loadingPlaceholder()
                 } else {
-                    Image(systemName: source.kind == .video ? "play.rectangle.fill" : "fork.knife")
-                        .appFont(.largeTitle).foregroundStyle(Theme.accent.opacity(0.45))
+                    PaperPicture(food: FoodMatcher.food(named: source.title) ?? .bowl)
                 }
                 if source.kind == .video, covers[source.id] != nil {
                     Image(systemName: "play.circle.fill").font(.system(size: 44)).foregroundStyle(.white.opacity(0.9)).shadow(radius: 4)
@@ -188,6 +218,8 @@ struct OnboardingView: View {
             .animation(.easeOut, value: covers[source.id] != nil)
         }
     }
+
+    private func isLoading(_ source: OnboardingSource) -> Bool { isLoadingPreviews && previews[source.id] == nil }
 
     private func loadPreviews() async {
         guard loadsPreviews else { return }
@@ -254,7 +286,8 @@ struct OnboardingView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 12) {
+        let layout = isShort ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 12))
+        return layout {
             HStack(spacing: 8) {
                 ForEach(Step.allCases, id: \.self) { item in
                     Capsule()
@@ -263,15 +296,20 @@ struct OnboardingView: View {
                 }
             }
             .accessibilityHidden(true)
+            if isShort {
+                Spacer()
+                skip
+            }
             Button(action: advance) {
                 Text(primaryTitle).appFont(.headline).frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.glassProminent)
             .controlSize(.large)
-            .frame(maxWidth: 400)
+            .frame(maxWidth: isShort ? 260 : 400)
         }
+        .frame(maxWidth: isShort ? 820 : nil)
         .padding(.horizontal, 24)
-        .padding(.vertical, 16)
+        .padding(.vertical, isShort ? 8 : 16)
         .frame(maxWidth: .infinity)
         .animation(.snappy, value: step)
     }
