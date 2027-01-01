@@ -54,7 +54,7 @@ recipes mealie            # --skip-meal-plan, --skip-groceries, --list "Name", -
 | Planned meals, ideas | meal plan entries (breakfast, lunch, dinner, snack) |
 | Groceries | one shopping list, named in Settings (default "Recipes") |
 
-Mealie's own system events (recipe created, updated) stay in Mealie. An event is matched by its time and note, so a recipe already in both places doesn't gain duplicates, and deleting an event on one side deletes it on the other. Editing an event's note after it syncs isn't carried across.
+Mealie's own system events (recipe created, updated) stay in Mealie. An event is matched by its time and note, so a recipe already in both places doesn't gain duplicates. Editing an event's note after it syncs isn't carried across.
 
 Step timestamps, the Up Next queue and the recipe's photo URL have no place in Mealie, so they are stored in the recipe's `extras` under `recipesApp`. That is also what lets every device give a recipe the same id. Step photos stay on the device; Mealie has no per-step photos.
 
@@ -64,9 +64,10 @@ Mealie has no change feed or ETags, so each device keeps the state both sides ha
 
 - Changed on one side only: the change is copied across.
 - Recipe changed on both: the later `updatedAt` wins. Meal plan and grocery items have no edit date, so the app's version wins.
-- Deleted on one side and unchanged on the other: the deletion is copied. If the other side edited it, the edit wins and the item comes back.
+- Recipes, photos and timeline events are never deleted by a sync, in either direction. A recipe removed from the app stays in Mealie, and one removed from Mealie stays in the app. Editing the copy that's left brings the recipe back on the other side, and so does losing the state file, for a recipe removed from the app.
+- Planned meals and groceries do follow: one removed on one side and unchanged on the other is removed there too.
 - Pushing re-reads the recipe from Mealie and changes only the fields above, so Mealie's nutrition, tools, structured ingredients (food, unit, quantity) and anything else it holds are left as they were.
-- A pass that would delete more than half of what was synced (and more than 10 items) stops and asks first.
+- A pass that would remove more than half of the synced planned meals or groceries (and more than 10) stops and asks first.
 - Losing the state file is safe: recipes are matched again by the id in `extras`, so nothing is duplicated.
 
 ## Limits
