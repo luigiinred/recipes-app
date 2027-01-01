@@ -180,7 +180,7 @@ struct ProduceView: View {
         Canvas { context, size in
             let scale = min(size.width, size.height) / 100
             context.scaleBy(x: scale, y: scale)
-            SVGRig.named(produce.rawValue).draw(in: &context, pose: ["sway": BonePose(rot: 4 * Motion.sine(phase))])
+            SVGRig.named(produce.rawValue).draw(in: &context, pose: ["sway": BonePose(rot: 4 * MascotEasing.sine(phase))])
         }
     }
 }

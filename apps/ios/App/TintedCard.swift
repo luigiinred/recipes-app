@@ -1,19 +1,15 @@
 import SwiftUI
 
 extension View {
-    /// The soft accent card behind tiles that open a page and notes in the page.
+    /// The quiet card behind tiles that open a page and notes in the page.
     func tintedCard() -> some View { modifier(TintedCard()) }
 }
 
 private struct TintedCard: ViewModifier {
-    @Environment(\.appAccent) private var accent
-    @Environment(\.colorScheme) private var colorScheme
-
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
         content
-            // A light wash of the accent all but disappears on black.
-            .background(accent.opacity(colorScheme == .dark ? 0.2 : 0.1), in: shape)
+            .background(.well, in: shape)
             .contentShape(shape)
     }
 }

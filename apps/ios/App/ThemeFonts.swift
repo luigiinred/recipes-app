@@ -25,7 +25,7 @@ enum ThemeFonts {
         applied = style
 
         let title: [NSAttributedString.Key: Any] = [.font: font(style, .headline, .semibold)]
-        let largeTitle: [NSAttributedString.Key: Any] = [.font: font(style, .largeTitle, .bold)]
+        let largeTitle: [NSAttributedString.Key: Any] = [.font: font(style, .largeTitle, .heavy)]
         let tabLabel: [NSAttributedString.Key: Any] = [.font: font(style, .caption2, .medium)]
 
         let bar = UINavigationBar.appearance()
