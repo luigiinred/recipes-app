@@ -246,8 +246,8 @@ struct MealBoardView: View {
                     }
                     if index < queue.count - 1 { Divider().padding(.leading, 70) }
                 }
-                // No fade: a lazy row whose fade-in is interrupted can stay invisible while keeping its space.
-                .transition(.identity)
+                // No fade-in: a lazy row whose fade-in is interrupted can stay invisible while keeping its space.
+                .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 .dropDestination(for: BoardCard.self) { cards, _ in
                     drop(cards, inUpNextAt: index)
                 } isTargeted: { upNextHover = $0 ? index : (upNextHover == index ? nil : upNextHover) }
