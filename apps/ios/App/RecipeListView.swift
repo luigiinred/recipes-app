@@ -735,14 +735,17 @@ struct RecipeFacts: View {
     }
 
     private var facts: [Text] {
-        if let notes { return notes.map { Text($0) } }
         let shown = RecipeDetail.parse(raw)
         var facts: [Text] = []
         if recipe.isIdea, scope == nil { facts.append(Text("Idea")) }
-        if shown.contains(.tags), !recipe.tags.isEmpty {
-            facts.append(Text(recipe.tags.map { CategoryTree.components($0).last ?? $0 }.joined(separator: ", ")))
+        if let notes {
+            facts += notes.map { Text($0) }
+        } else {
+            if shown.contains(.tags), !recipe.tags.isEmpty {
+                facts.append(Text(recipe.tags.map { CategoryTree.components($0).last ?? $0 }.joined(separator: ", ")))
+            }
+            if shown.contains(.time), let minutes = recipe.totalMinutes { facts.append(Text("\(minutes) min")) }
         }
-        if shown.contains(.time), let minutes = recipe.totalMinutes { facts.append(Text("\(minutes) min")) }
         if shown.contains(.lastMade), let made = recipe.lastMade {
             facts.append(Text("Made \(made, format: .relative(presentation: .named))"))
         }
