@@ -23,7 +23,8 @@ struct RootView: View {
 
     init(
         tab: AppSection = .recipes, searchQuery: String = "", showsSmartPlan: Bool = false,
-        recipesPath: [RecipesRoute] = [], recipeSelection: Recipe.ID? = nil, recipesCollection: RecipeCollection = .all
+        recipesPath: [RecipesRoute] = [], recipeSelection: Recipe.ID? = nil, recipesCollection: RecipeCollection = .all,
+        browsing: HomeBrowsing? = nil
     ) {
         var path = recipesPath
         if path.isEmpty {
@@ -33,6 +34,7 @@ struct RootView: View {
         _recipesPath = State(initialValue: path)
         let shown = AppSettings.tabs(UserDefaults.standard.string(forKey: AppSettings.Key.tabOrder) ?? "")
         _tab = State(initialValue: tab == .recipes || tab == .home ? AppSection(shown.first(where: \.isLibrary) ?? .home) : tab)
+        _browsing = State(initialValue: browsing ?? HomeBrowsing())
         _query = State(initialValue: searchQuery)
         self.showsSmartPlan = showsSmartPlan
     }
@@ -292,7 +294,7 @@ struct RecipesRouteDestination: View {
         case .discover(let source, let route):
             DiscoverPage(sourceID: source, route: route) { push(.discover(source, .recipe($0))) }
         case .tag(let path):
-            RecipesHomeView(selection: $selection, tag: path).id(path)
+            ShelfPage(path: path, selection: $selection).id(path)
         case .allRecipes:
             AllRecipesPage(selection: $selection)
         case .feeds:

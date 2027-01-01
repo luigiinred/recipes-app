@@ -40,7 +40,7 @@ struct RecipeScreenSnapshotTests {
 
     @Test("edit a recipe's tags")
     func editTags() {
-        assertPageSnapshots(of: TagsSheet(recipe: SampleData.shakshuka), inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+        assertPageSnapshots(of: FileRecipeSheet(recipe: SampleData.shakshuka), inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
     }
 
     @Test("add ingredients to groceries")

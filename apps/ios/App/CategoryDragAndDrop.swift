@@ -19,8 +19,8 @@ private enum CategoryDropZone {
 extension View {
     /// Drag a category to reorder it, onto another to nest it, or drop a recipe on it to file the recipe there.
     @ViewBuilder
-    func categoryDragAndDrop(_ path: String?, axis: Axis = .vertical) -> some View {
-        if let path { modifier(CategoryDragAndDrop(path: path, axis: axis)) } else { self }
+    func categoryDragAndDrop(_ path: String?, axis: Axis = .vertical, cornerRadius: CGFloat = 8) -> some View {
+        if let path { modifier(CategoryDragAndDrop(path: path, axis: axis, cornerRadius: cornerRadius)) } else { self }
     }
 
     /// Drop a category here to take it out of whatever it is nested in.
@@ -32,6 +32,7 @@ private struct CategoryDragAndDrop: ViewModifier {
     @Environment(\.appAccent) private var accent
     let path: String
     let axis: Axis
+    let cornerRadius: CGFloat
     @State private var zone: CategoryDropZone?
     @State private var size = CGSize.zero
 
@@ -42,13 +43,15 @@ private struct CategoryDragAndDrop: ViewModifier {
             .draggable(CategoryDragItem(path: path))
             .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
             .overlay { indicator.allowsHitTesting(false) }
+            .scaleEffect(zone == .into ? 1.04 : 1)
+            .animation(Motion.turn, value: zone)
             .onDrop(of: [.data], delegate: CategoryDropDelegate(path: path, axis: axis, size: size, zone: $zone, library: library))
     }
 
     @ViewBuilder
     private var indicator: some View {
         switch zone {
-        case .into: RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(accent, lineWidth: 2)
+        case .into: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.primary, lineWidth: 3)
         case .before: edge(alignment: axis == .vertical ? .top : .leading)
         case .after: edge(alignment: axis == .vertical ? .bottom : .trailing)
         case nil: EmptyView()

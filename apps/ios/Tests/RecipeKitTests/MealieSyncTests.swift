@@ -45,6 +45,31 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual((remote["tags"] as? [MealieObject])?.compactMap { $0.string("name") }, ["Dinner"])
     }
 
+    func testFilingAndUnfilingRoundTrips() async throws {
+        let before = ["Dinner/Soups", "Vegetarian", "Grandma's"]
+        let soup = try save(Recipe(title: "Soup", steps: ["Simmer."], tags: before))
+        try await makeSync().sync()
+        func remoteTags() -> [String] { (mealie.remote(named: "Soup")?["tags"] as? [MealieObject])?.compactMap { $0.string("name") } ?? [] }
+        let sent = remoteTags()
+
+        var filed = try XCTUnwrap(recipes().first { $0.id == soup.id })
+        var filing = RecipeFiling(filed.tags)
+        filing.toggle("Weeknight")
+        filed.tags = filing.tags
+        try save(filed)
+        try await makeSync().sync()
+        XCTAssertTrue(remoteTags().contains("Weeknight"))
+        XCTAssertEqual(try recipes().first?.tags, before + ["Weeknight"])
+
+        filing.toggle("Weeknight")
+        filed = try XCTUnwrap(recipes().first)
+        filed.tags = filing.tags
+        try save(filed)
+        try await makeSync().sync()
+        XCTAssertEqual(remoteTags().sorted(), sent.sorted())
+        XCTAssertEqual(try recipes().first?.tags, before)
+    }
+
     func testASyncedRecipeHasAPageInMealie() async throws {
         let pasta = try save(Recipe(title: "Pasta", steps: ["Boil."]))
         XCTAssertNil(MealieSync.slug(forRecipe: pasta.id, stateURL: state, server: server))

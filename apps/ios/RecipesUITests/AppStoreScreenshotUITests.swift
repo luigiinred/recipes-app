@@ -29,7 +29,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
         if env["APP_STORE_LANDSCAPE"] == "1" { XCUIDevice.shared.orientation = .landscapeLeft }
         app.launch()
 
-        let loaded = NSPredicate(format: "label == 'Brown Butter Chocolate Chip Cookies' OR label == 'Today' OR label == 'Tags' OR label == '19' OR label == '19 recipes'")
+        let loaded = NSPredicate(format: "label == 'Brown Butter Chocolate Chip Cookies' OR label == 'Today' OR label == 'Shelves' OR label == '19' OR label == '19 recipes'")
         XCTAssertTrue(app.staticTexts.matching(loaded).firstMatch.waitForExistence(timeout: 40), "library should load")
         sleep(3)
         let regular = app.windows.firstMatch.frame.width > 700

@@ -200,7 +200,7 @@ struct RecipeDetailView: View {
         }
         #endif
         .panel(isPresented: $showingTimeline) { RecipeTimelineSheet(recipeID: recipe.id) }
-        .panel(isPresented: $editingTags) { TagsSheet(recipe: recipe) }
+        .panel(isPresented: $editingTags) { FileRecipeSheet(recipe: recipe) }
         .alert("Step Timestamps", isPresented: Binding(get: { timestampMessage != nil }, set: { if !$0 { timestampMessage = nil } })) {
             Button("OK") { timestampMessage = nil }
         } message: {
@@ -807,17 +807,9 @@ struct RecipeDetailView: View {
                     NavigationLink { TagRecipesPage(tag: tag) } label: { tagChip(tag, onPhoto: onPhoto) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Shows recipes with this tag")
-                        .contextMenu { Button("Edit Tags…", systemImage: "tag") { editingTags = true } }
+                        .contextMenu { Button("File Recipe…", systemImage: "tag") { editingTags = true } }
                 }
-                Button { editingTags = true } label: {
-                    Label(recipe.tags.isEmpty ? "Add Tags" : "Add", systemImage: "plus")
-                        .appFont(.footnote, weight: .medium)
-                        .labelStyle(.titleAndIcon)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .overlay { Capsule().strokeBorder(onPhoto ? AnyShapeStyle(.white.opacity(0.55)) : AnyShapeStyle(Theme.accent.opacity(0.5)), style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
-                        .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(Theme.accent))
-                }
-                .buttonStyle(.plain)
+                FileChips(recipe: recipe, onPhoto: onPhoto) { editingTags = true }
             }
         }
     }

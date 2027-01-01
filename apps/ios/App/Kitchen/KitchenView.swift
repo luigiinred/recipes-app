@@ -415,7 +415,7 @@ struct KitchenRatingSlot: View {
 }
 
 /// The status bar and bar buttons match the words on the dish while it's under them.
-private struct BarColor: ViewModifier {
+struct BarColor: ViewModifier {
     let scheme: ColorScheme?
 
     func body(content: Content) -> some View {

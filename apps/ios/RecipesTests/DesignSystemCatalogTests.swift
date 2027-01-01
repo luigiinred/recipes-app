@@ -58,7 +58,11 @@ struct DesignSystemCatalogTests {
                  note: "PageLink: a 52-point disc, in one row.") { KitchenPages(pages: [.groceriesPage, .discoverPage, .planPage, .recipesPage], margin: 0) },
             item("tile-tag", "Tiles", "Tag tile", width: 84, source: "RecipesHomeView.swift · TagTile",
                  note: "Minimum 84 wide, 16 apart.") {
-                TagTile(title: "Dinner", collection: .category("Dinner"), count: 12, width: 84)
+                TagTile(title: "Dinner", style: ShelfStyle(food: .farfalle, paper: .tomato), count: 12, width: 84) {}
+            },
+            item("tile-shelf", "Tiles", "Shelf tile", width: 175, source: "Tags/ShelfTile.swift · ShelfTile",
+                 note: "116 tall, corner 24, 12 apart.") {
+                ShelfTile(name: "Dinner", count: 12, style: ShelfStyle(food: .farfalle, paper: .tomato))
             },
             item("tile-folder", "Tiles", "Folder tile", width: phoneContent, source: "RecipeListView.swift · FolderTile",
                  note: "Corner 16, padding 16.") {

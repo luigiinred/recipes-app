@@ -51,7 +51,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .upNext: "Up Next"
         case .recent: "Recently Viewed"
         case .favorites: "Favorites"
-        case .tags: "Tags"
+        case .tags: "Shelves"
         case .discover: "Shared Recipes"
         case .feeds: "Feeds"
         case .drinks: "Favorite Drinks"
