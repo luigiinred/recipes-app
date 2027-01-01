@@ -6,7 +6,7 @@ extension MealieSync {
     /// Mealie writes its own "recipe created" and "updated" events with another type; those stay in Mealie.
     private static let userEventTypes: Set<String> = ["info", "comment"]
 
-    func syncTimeline(_ state: inout State, user: MealieUser, report: inout Report) async throws {
+    func syncTimeline(_ state: inout State, user: MealieUser, remoteRecipes: Set<String>, report: inout Report) async throws {
         let events: [MealieObject]
         do {
             events = try await api.timelineEvents()
@@ -21,7 +21,7 @@ extension MealieSync {
 
         var links = state.timelineLinks ?? [:]
         let scan = try readLocalRecipes()
-        for (key, link) in state.recipes.sorted(by: { $0.key < $1.key }) {
+        for (key, link) in state.recipes.sorted(by: { $0.key < $1.key }) where remoteRecipes.contains(link.remoteID) {
             guard let id = UUID(uuidString: key), let mine = scan.recipes[id] else { continue }
             do {
                 try await syncTimeline(of: mine, link: link, remote: remoteByRecipe[link.remoteID] ?? [], user: user, links: &links, state: &state, report: &report)
@@ -38,25 +38,10 @@ extension MealieSync {
     ) async throws {
         var timeline = mine.recipe.timeline
         var changedHere = false
-        let remoteByID = Dictionary(remote.compactMap { event in event.string("id").map { ($0, event) } }, uniquingKeysWith: { $1 })
-        let localByRemote = Dictionary(links.map { ($0.value, $0.key) }, uniquingKeysWith: { $1 })
+        // An event removed on one side keeps its link, so it stays on the other side and doesn't come back.
+        let linked = Set(links.values)
 
-        for event in timeline {
-            guard let remoteID = links[event.id.uuidString], remoteByID[remoteID] == nil else { continue }
-            timeline.removeAll { $0.id == event.id }
-            links[event.id.uuidString] = nil
-            report.timeline.deletedHere += 1
-            changedHere = true
-        }
-
-        for (remoteID, localKey) in localByRemote where remoteByID[remoteID] != nil {
-            guard !timeline.contains(where: { $0.id.uuidString == localKey }) else { continue }
-            try await api.deleteTimelineEvent(id: remoteID)
-            links[localKey] = nil
-            report.timeline.deletedInMealie += 1
-        }
-
-        var unmatched = remote.filter { event in event.string("id").map { localByRemote[$0] == nil } ?? false }
+        var unmatched = remote.filter { event in event.string("id").map { !linked.contains($0) } ?? false }
         var newest = remote.compactMap { event in event.string("timestamp").flatMap(MealieDate.parse) }.max() ?? .distantPast
         var created = false
         for event in timeline where links[event.id.uuidString] == nil {
