@@ -14,59 +14,24 @@ struct IngredientLine: View {
         Text(Self.styled(text))
     }
 
-    /// "2 tbsp olive oil" without the preparation, for chips.
-    static func chipText(_ text: String) -> String {
-        let ingredient = Ingredient(parsing: text)
-        return ingredient.amount.isEmpty ? ingredient.name : ingredient.amount + " " + ingredient.name
-    }
-
-    static func styled(_ text: String) -> AttributedString {
+    static func styled(_ text: String, amountColor: Color? = nil) -> AttributedString {
         let ingredient = Ingredient(parsing: text)
         var result = AttributedString()
         if !ingredient.amount.isEmpty {
-            var amount = AttributedString(ingredient.amount + " ")
+            var amount = AttributedString(ingredient.displayAmount + " ")
             amount.inlinePresentationIntent = .stronglyEmphasized
+            amount.foregroundColor = amountColor
             result += amount
         }
-        result += AttributedString(ingredient.name)
-        if !ingredient.preparation.isEmpty {
-            var note = AttributedString(" " + ingredient.preparation)
-            note.inlinePresentationIntent = .emphasized
-            note.foregroundColor = .secondary
-            result += note
-        }
-        return result
-    }
-}
-
-/// The number in its own right-aligned column, so a list of amounts reads down one edge.
-struct AlignedIngredientLine: View {
-    let text: String
-
-    var body: some View {
-        let ingredient = Ingredient(parsing: text)
-        let quantity = Ingredient.standardQuantity(ingredient.quantity, unit: ingredient.unit)
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(quantity)
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(width: 40, alignment: .trailing)
-            Text(quantity.isEmpty ? IngredientLine.styled(text) : Self.remainder(of: ingredient, quantity: quantity))
-                .multilineTextAlignment(.leading)
-        }
+        return result + AttributedString(ingredient.name) + note(ingredient)
     }
 
-    private static func remainder(of ingredient: Ingredient, quantity: String) -> AttributedString {
-        var result = AttributedString([ingredient.unit?.label(forQuantity: quantity), ingredient.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
-        if !ingredient.preparation.isEmpty {
-            var note = AttributedString(" " + ingredient.preparation)
-            note.inlinePresentationIntent = .emphasized
-            note.foregroundColor = .secondary
-            result += note
-        }
-        return result
+    static func note(_ ingredient: Ingredient) -> AttributedString {
+        guard !ingredient.preparation.isEmpty else { return AttributedString() }
+        var note = AttributedString(" " + ingredient.preparation)
+        note.inlinePresentationIntent = .emphasized
+        note.foregroundColor = .quietInk
+        return note
     }
 }
 
@@ -78,6 +43,7 @@ extension View {
 }
 
 private struct ConversionMenu: ViewModifier {
+    @Environment(\.accentInk) private var ink
     let text: String
 
     func body(content: Content) -> some View {
@@ -87,11 +53,17 @@ private struct ConversionMenu: ViewModifier {
             content
         } else {
             content.contextMenu {
-                Section("\(ingredient.amount) is") {
+                Section("\(ingredient.displayAmount) is") {
                     ForEach(options, id: \.self) { option in
                         Button(option, systemImage: "doc.on.doc") { Self.copy(option) }
                     }
                 }
+            } preview: {
+                // The row has no background of its own, so lifting it would leave the words floating over the page.
+                Text(IngredientLine.styled(text, amountColor: ink))
+                    .appFont(.title3)
+                    .padding(.horizontal, 20).padding(.vertical, 14)
+                    .appTheme()
             }
         }
     }

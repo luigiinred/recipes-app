@@ -79,7 +79,7 @@ struct RecipePreviewContent: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 32) {
                 if let imageData, let image = RecipeImageProcessing.thumbnail(from: imageData, maxPixelSize: 1200) {
                     // An overlay, so a filled photo can't widen the page past the screen.
                     Color.clear
@@ -97,22 +97,17 @@ struct RecipePreviewContent: View {
                 }
                 if !recipe.ingredients.isEmpty {
                     section("Ingredients") {
-                        ForEach(Array(recipe.ingredientGroups.enumerated()), id: \.offset) { _, group in
-                            if let title = group.title {
-                                Text(title).appFont(.headline).foregroundStyle(accent).padding(.top, 4)
-                            }
-                            ForEach(group.items, id: \.index) { Text(IngredientLine.styled($0.text)) }
-                        }
+                        IngredientPage(recipe: recipe)
                     }
                 }
                 if !recipe.steps.isEmpty {
                     section("Steps") {
-                        ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, step in
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Text("\(index + 1)").appFont(.headline).foregroundStyle(accent).frame(minWidth: 20, alignment: .trailing)
-                                Text(step)
+                        VStack(alignment: .leading, spacing: SpineMetrics.compact.stepSpacing) {
+                            ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, step in
+                                StepLine(number: index + 1, text: step) { StepIngredients(step: step, ingredients: recipe.ingredients) }
                             }
                         }
+                        .padding(.top, 6)
                     }
                 }
                 if !recipe.notes.isEmpty {
@@ -134,8 +129,8 @@ struct RecipePreviewContent: View {
     }
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).eyebrow().foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: title)
             content()
         }
     }

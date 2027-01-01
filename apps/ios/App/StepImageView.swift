@@ -13,10 +13,10 @@ struct StepImageView: View {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                RoundedRectangle(cornerRadius: 12).fill(Theme.accent.opacity(0.1)).aspectRatio(16 / 10, contentMode: .fit)
+                RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).fill(Theme.accent.opacity(0.1)).aspectRatio(16 / 10, contentMode: .fit)
             }
         }
         .task(id: library.stepImageStamps[id]) {

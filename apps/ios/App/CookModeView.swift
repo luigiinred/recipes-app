@@ -451,10 +451,11 @@ struct CookStepIngredients: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("For This Step").eyebrow().foregroundStyle(.secondary)
                 ForEach(used, id: \.self) { index in
-                    IngredientLine(text: recipe.ingredients[index]).appFont(.title3)
+                    AlignedIngredientLine(text: recipe.ingredients[index])
                         .conversionMenu(for: recipe.ingredients[index])
                 }
             }
+            .environment(\.spine, .cook)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))

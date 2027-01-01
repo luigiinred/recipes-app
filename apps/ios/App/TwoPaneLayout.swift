@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Puts two views side by side when there is room for both, and stacks them otherwise.
+/// Puts two views side by side when there is room for both, and stacks them otherwise. A view on its own gets the full width.
 struct TwoPaneLayout: Layout {
     var threshold: CGFloat = 640
     var spacing: CGFloat = 40
@@ -17,7 +17,9 @@ struct TwoPaneLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? threshold
-        guard subviews.count == 2 else { return CGSize(width: width, height: 0) }
+        guard subviews.count == 2 else {
+            return CGSize(width: width, height: subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)).height ?? 0)
+        }
         if isSideBySide(width) {
             let (leading, trailing) = widths(width)
             let first = subviews[0].sizeThatFits(ProposedViewSize(width: leading, height: nil))
@@ -30,7 +32,10 @@ struct TwoPaneLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
+        guard subviews.count == 2 else {
+            subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
+            return
+        }
         if isSideBySide(bounds.width) {
             let (leading, trailing) = widths(bounds.width)
             subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: leading, height: nil))
