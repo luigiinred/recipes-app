@@ -505,6 +505,19 @@ final class RecipeLibrary: ObservableObject {
         }
     }
 
+    /// Gives a category another path, carrying everything beneath it along, and returns what puts it back. Nil when it couldn't be saved.
+    func renameCategory(_ path: String, to destination: String) async -> (() async -> Void)? {
+        guard let library = await openedLibrary() else { return nil }
+        let result = await Task.detached { Result { try library.renameCategory(path, to: destination) } }.value
+        await reload()
+        switch result {
+        case .success(let rename): return { [self] in await perform { try $0.undo(rename) } }
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
     /// Takes a recipe out of a category by dropping its tags in that category and beneath it.
     func removeTags(_ recipe: Recipe, in category: String) async {
         var changed = recipe

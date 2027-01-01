@@ -75,6 +75,37 @@ public struct Library: Sendable {
         }
     }
 
+    /// A rename as it was written, with what it takes to put it back.
+    public struct CategoryRename: Sendable {
+        fileprivate var tags: [UUID: (before: [String], after: [String])] = [:]
+        fileprivate var order: (before: [String], after: [String])
+    }
+
+    /// Moves every tag in `path`, and beneath it, to `destination`. Recipes are read again first, so an edit another device made is kept.
+    public func renameCategory(_ path: String, to destination: String) throws -> CategoryRename {
+        let order = categoryOrder.load()
+        var rename = CategoryRename(order: (order, RecipeTags.standardized(order.map { CategoryTree.rename($0, from: path, to: destination) })))
+        for var recipe in try recipes.list() where recipe.tags.contains(where: { CategoryTree.tag($0, isIn: path) }) {
+            let before = recipe.tags
+            recipe.tags = RecipeTags.standardized(before.map { CategoryTree.rename($0, from: path, to: destination) })
+            guard recipe.tags != before else { continue }
+            try recipes.save(recipe)
+            rename.tags[recipe.id] = (before, recipe.tags)
+        }
+        if rename.order.after != order { try categoryOrder.save(rename.order.after) }
+        return rename
+    }
+
+    /// Puts back the tags of each recipe that hasn't been filed differently since.
+    public func undo(_ rename: CategoryRename) throws {
+        for var recipe in try recipes.list() {
+            guard let tags = rename.tags[recipe.id], recipe.tags == tags.after else { continue }
+            recipe.tags = tags.before
+            try recipes.save(recipe)
+        }
+        if rename.order.after != rename.order.before, categoryOrder.load() == rename.order.after { try categoryOrder.save(rename.order.before) }
+    }
+
     public func deleteRecipe(_ recipe: Recipe) throws {
         try recipes.delete(recipe)
         try images.delete(for: recipe.id)

@@ -26,11 +26,6 @@ struct RecipeListView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @State private var editing: Recipe?
-    @State private var scanning = false
-
-    private var browsedCategory: String? {
-        if case .category(let path) = collection { path } else { nil }
-    }
 
     private var usesGrid: Bool {
         #if os(iOS)
@@ -41,20 +36,16 @@ struct RecipeListView: View {
     }
 
     var body: some View {
-        content
-            .navigationTitle(collection.title)
-            .recipeActions(
-                selection: $selection,
-                findRecipes: browsedCategory != nil && !library.recipes.isEmpty ? FindRecipesAction(title: collection.title) { scanning = true } : nil
-            )
-            .panel(item: $editing) { recipe in
-                RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
-            }
-            .panel(isPresented: $scanning) {
-                if let browsedCategory {
-                    CategoryScanSheet(category: browsedCategory, candidates: RecipeTags.recipes(fitting: browsedCategory, among: library.recipes))
+        if case .category(let path) = collection {
+            ShelfPage(path: path, selection: $selection).id(path)
+        } else {
+            content
+                .navigationTitle(collection.title)
+                .recipeActions(selection: $selection)
+                .panel(item: $editing) { recipe in
+                    RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
                 }
-            }
+        }
     }
 
     @ViewBuilder
@@ -62,45 +53,11 @@ struct RecipeListView: View {
         if usesGrid { recipeGrid } else { recipeList }
     }
 
-    /// A category on iPhone and iPad is a folder: its subcategories, then the recipes filed directly in it.
-    private var items: [Recipe] {
-        #if os(iOS)
-        if case .category(let path) = collection {
-            return library.recipes.filter { recipe in
-                recipe.tags.contains { CategoryTree.components($0).count == CategoryTree.components(path).count && CategoryTree.tag($0, isIn: path) }
-            }
-        }
-        #endif
-        return collection.filter(library.recipes)
-    }
-
-    #if os(iOS)
-    private var subcategories: [CategoryNode] {
-        guard case .category(let path) = collection else { return [] }
-        return CategoryTree.node(at: path, in: library.categoryTree)?.children ?? []
-    }
-    #endif
-
-    private var hasSubcategories: Bool {
-        #if os(iOS)
-        !subcategories.isEmpty
-        #else
-        false
-        #endif
-    }
+    private var items: [Recipe] { collection.filter(library.recipes) }
 
     private var recipeList: some View {
         let items = items
         return List(selection: $selection) {
-            #if os(iOS)
-            if !subcategories.isEmpty {
-                Section {
-                    ForEach(subcategories) { CategoryRow(node: $0, raised: false) }
-                } header: {
-                    SectionHeader(title: "Categories")
-                }
-            }
-            #endif
             Section {
                 ForEach(items) { recipe in
                     RecipeCard(recipe: recipe)
@@ -108,13 +65,9 @@ struct RecipeListView: View {
                     .themedRow()
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                    .libraryRowActions(for: recipe, removingTagFrom: browsedCategory, readOnly: scope != nil)
+                    .libraryRowActions(for: recipe, removingTagFrom: nil, readOnly: scope != nil)
                     .contextMenu { recipeMenu(recipe) }
                 }
-            } header: {
-                #if os(iOS)
-                if !subcategories.isEmpty, !items.isEmpty { SectionHeader(title: "Recipes") }
-                #endif
             }
             .listSectionSeparator(.hidden, edges: .top)
         }
@@ -131,11 +84,7 @@ struct RecipeListView: View {
         } else if library.recipes.isEmpty {
             EmptyLibraryView()
         } else if items.isEmpty {
-            #if os(iOS)
-            if subcategories.isEmpty { EmptyStateView(symbol: "tray", food: FoodMatcher.food(forShelf: collection.title) ?? .bowl, title: collection.title, message: "No recipes here yet.") }
-            #else
             EmptyStateView(symbol: "tray", food: FoodMatcher.food(forShelf: collection.title) ?? .bowl, title: collection.title, message: "No recipes here yet.")
-            #endif
         }
     }
 
@@ -159,27 +108,15 @@ struct RecipeListView: View {
             editing = recipe
             #endif
         }
-        if let browsedCategory {
-            Button("Remove Tag", systemImage: "tag.slash") { Task { await library.removeTags(recipe, in: browsedCategory) } }
-        }
     }
 
-    /// Wide screens: subcategories and photo cards in a grid. Opening a recipe takes over the screen.
+    /// Wide screens: photo cards in a grid. Opening a recipe takes over the screen.
     private var recipeGrid: some View {
         let items = items
         return ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                #if os(iOS)
-                if !subcategories.isEmpty {
-                    GridSection(title: "Categories", minimum: 240, spacing: 16) {
-                        ForEach(subcategories) {
-                            FolderTile(collection: .category($0.path), symbol: $0.children.isEmpty ? "tag" : "folder", recipes: library.recipes, scope: scope)
-                        }
-                    }
-                }
-                #endif
                 if !items.isEmpty {
-                    GridSection(title: hasSubcategories ? "Recipes" : nil, minimum: 260, spacing: 20) {
+                    GridSection(title: nil, minimum: 260, spacing: 20) {
                         ForEach(items) { recipe in
                             Button { selection = recipe.id } label: { RecipeCard(recipe: recipe) }
                                 .buttonStyle(.plain)
@@ -366,6 +303,8 @@ extension EnvironmentValues {
 
 struct FindRecipesAction {
     let title: String
+    /// What else the page offers, under the same menu.
+    var more: AnyView?
     let perform: () -> Void
 }
 
@@ -451,6 +390,7 @@ private struct RecipeActionsModifier: ViewModifier {
                     Menu {
                         Menu { addItems } label: { Label("Add Recipe", systemImage: "square.and.pencil") }
                         Button("Find Recipes for \(findRecipes.title)", systemImage: "sparkle.magnifyingglass", action: findRecipes.perform)
+                        findRecipes.more
                     } label: { Label("More", systemImage: "ellipsis") }
                     .tint(.primary)
                 }
@@ -647,7 +587,6 @@ struct CategoryRow: View {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.discover) private var scope
     let node: CategoryNode
-    var raised = true
 
     var body: some View {
         NavigationLink(value: RecipesRoute.opening(.category(node.path), in: scope)) {
@@ -659,7 +598,7 @@ struct CategoryRow: View {
         }
         // The row background only reaches the list from the outermost modifier.
         .categoryDragAndDrop(scope == nil ? node.path : nil)
-        .themedRow(raised: raised)
+        .themedRow(raised: true)
     }
 }
 
@@ -755,6 +694,7 @@ struct RecipeFacts: View {
     @AppStorage(AppSettings.Key.recipeDetails) private var raw = RecipeDetail.raw(RecipeDetail.defaults)
     @Environment(\.appAccent) private var accent
     @Environment(\.discover) private var scope
+    @Environment(\.recipeNotes) private var notes
     let recipe: Recipe
     /// Set over a photo or on paper, where every mark takes the one color that reads there.
     var label: Color?
@@ -763,7 +703,7 @@ struct RecipeFacts: View {
         line
             .appFont(.subheadline, weight: label == nil ? nil : .medium)
             .foregroundStyle(label.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
-            .lineLimit(1)
+            .lineLimit(notes == nil ? 1 : 2)
     }
 
     private var line: Text {
@@ -798,10 +738,14 @@ struct RecipeFacts: View {
         let shown = RecipeDetail.parse(raw)
         var facts: [Text] = []
         if recipe.isIdea, scope == nil { facts.append(Text("Idea")) }
-        if shown.contains(.tags), !recipe.tags.isEmpty {
-            facts.append(Text(recipe.tags.map { CategoryTree.components($0).last ?? $0 }.joined(separator: ", ")))
+        if let notes {
+            facts += notes.map { Text($0) }
+        } else {
+            if shown.contains(.tags), !recipe.tags.isEmpty {
+                facts.append(Text(recipe.tags.map { CategoryTree.components($0).last ?? $0 }.joined(separator: ", ")))
+            }
+            if shown.contains(.time), let minutes = recipe.totalMinutes { facts.append(Text("\(minutes) min")) }
         }
-        if shown.contains(.time), let minutes = recipe.totalMinutes { facts.append(Text("\(minutes) min")) }
         if shown.contains(.lastMade), let made = recipe.lastMade {
             facts.append(Text("Made \(made, format: .relative(presentation: .named))"))
         }

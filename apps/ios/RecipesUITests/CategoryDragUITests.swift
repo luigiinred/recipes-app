@@ -69,11 +69,11 @@ final class CategoryDragUITests: XCTestCase {
         XCTAssertEqual(try tags()["Brownies"], ["Sweets", "Breakfast"])
     }
 
-    func testDroppingASubtagOnTheTagsHeadingTakesItOutOfItsParent() throws {
+    func testDroppingASectionOnItsShelfsNameTakesItOut() throws {
         let app = launch()
         item(app, "Dinner").click()
         XCTAssertTrue(item(app, "Pasta").waitForExistence(timeout: 10))
-        drag(app, "Pasta", onto: "Tags")
+        drag(app, "Pasta", onto: "Dinner")
         let deadline = Date().addingTimeInterval(10)
         while try tags()["Carbonara"] != ["Pasta"], Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
         XCTAssertEqual(try tags()["Carbonara"], ["Pasta"])

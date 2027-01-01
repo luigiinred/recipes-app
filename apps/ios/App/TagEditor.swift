@@ -108,51 +108,6 @@ struct TagEditor: View {
     }
 }
 
-/// Edits a recipe's tags on their own, saving whenever the sheet closes.
-struct TagsSheet: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @SheetDismiss private var dismiss
-    let recipe: Recipe
-    @State private var tags: [String]
-
-    init(recipe: Recipe) {
-        self.recipe = recipe
-        _tags = State(initialValue: recipe.tags)
-    }
-
-    var body: some View {
-        NavigationStack {
-            ThemedForm {
-                Section {
-                    TagEditor(tags: $tags)
-                } footer: {
-                    Text("Use a slash to nest one, like Dinner/Pasta.")
-                }
-            }
-            .formStyle(.grouped)
-            .scrollDismissesKeyboard(.immediately)
-            .panelTitle("Tags")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { ConfirmButton { dismiss() } }
-            }
-        }
-        .onDisappear(perform: save)
-        #if os(macOS)
-        .sheetFrame(minWidth: 380, minHeight: 320)
-        #endif
-    }
-
-    private func save() {
-        guard tags != recipe.tags else { return }
-        var changed = library.recipe(id: recipe.id) ?? recipe
-        changed.tags = tags
-        Task { await library.save(changed) }
-    }
-}
-
 /// The quiet capsule a tag sits in.
 struct TagChip: ViewModifier {
     func body(content: Content) -> some View {

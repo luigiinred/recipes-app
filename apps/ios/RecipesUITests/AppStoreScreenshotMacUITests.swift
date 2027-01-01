@@ -23,7 +23,7 @@ final class AppStoreScreenshotMacUITests: XCTestCase {
         }
         app.launch()
 
-        let loaded = NSPredicate(format: "label == %@ OR label == 'Today' OR label == 'Tags'", hero)
+        let loaded = NSPredicate(format: "label == %@ OR label == 'Today' OR label == 'Shelves'", hero)
         XCTAssertTrue(app.staticTexts.matching(loaded).firstMatch.waitForExistence(timeout: 40), "library should load")
         print("APP_STORE_WINDOW \(app.windows.firstMatch.frame)")
         sleep(3)

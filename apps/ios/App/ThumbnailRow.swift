@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A list row as the App Store draws one: a rounded square picture, a title over a gray line, and an optional button at its trailing edge.
 struct ThumbnailRow<Thumbnail: View, Subtitle: View, Accessory: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     var thumbnailSize: CGFloat = 64
     @ViewBuilder let thumbnail: Thumbnail
@@ -14,7 +15,7 @@ struct ThumbnailRow<Thumbnail: View, Subtitle: View, Accessory: View>: View {
                 .frame(width: thumbnailSize, height: thumbnailSize)
                 .clipShape(RoundedRectangle(cornerRadius: thumbnailSize * 0.22, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).appFont(.body, weight: .semibold).lineLimit(2)
+                Text(title).appFont(.body, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 subtitle.appFont(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 8)

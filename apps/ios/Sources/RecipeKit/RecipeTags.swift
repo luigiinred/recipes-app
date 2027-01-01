@@ -1,5 +1,27 @@
 import Foundation
 
+/// Something a recipe is, rather than somewhere the cook put it.
+public struct RecipeFact: Hashable, Sendable {
+    public enum Kind: Sendable { case diet, ingredient }
+
+    public let name: String
+    public let kind: Kind
+    /// Worked out from the recipe's words, so it can be wrong.
+    public let isGuess: Bool
+
+    /// The fact as it may be shown: a guess never reads as a statement.
+    public var label: String {
+        guard isGuess else { return name }
+        return kind == .diet ? "Looks \(name.lowercased())" : "Looks like \(name.lowercased())"
+    }
+
+    public init(name: String, kind: Kind, isGuess: Bool) {
+        self.name = name
+        self.kind = kind
+        self.isGuess = isGuess
+    }
+}
+
 /// Tags are the cook's own words. Nothing here invents one; it finds where existing tags fit a recipe,
 /// and which recipes fit a tag that was just made.
 public enum RecipeTags {
@@ -110,6 +132,32 @@ public enum RecipeTags {
     public static func recipes(fitting category: String, among recipes: [Recipe]) -> [Recipe] {
         recipes.filter { fits(Profile($0), tag: category) }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    /// Diets, then main ingredients, in the order they're offered.
+    public static let factNames = ["Vegetarian", "Vegan", "Chicken", "Beef", "Pork", "Turkey", "Lamb", "Fish", "Seafood", "Eggs", "Tofu", "Pasta", "Rice", "Beans"]
+    private static let diets = ["Vegetarian", "Vegan"]
+
+    /// The built-in fact a tag name stands for, whatever its capitals or plural; nil for a name of the cook's own.
+    public static func factName(_ name: String) -> String? {
+        let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return factNames.first { [key, key + "s"].contains($0.lowercased()) || $0.lowercased() + "s" == key }
+    }
+
+    public static func isFactName(_ name: String) -> Bool { factName(name) != nil }
+
+    /// What the recipe is: read from its tags where they say so, and otherwise guessed from its title and ingredients.
+    public static func facts(for recipe: Recipe) -> [RecipeFact] {
+        let profile = Profile(recipe)
+        let words = Set(recipe.tags.flatMap(CategoryTree.components).compactMap(factName))
+        let tagged = words.contains("Vegan") ? words.union(["Vegetarian"]) : words
+        let hasMeat = !tagged.union(profile.mainIngredients).isDisjoint(with: meats)
+        return factNames.compactMap { name in
+            let kind: RecipeFact.Kind = diets.contains(name) ? .diet : .ingredient
+            if tagged.contains(name) { return RecipeFact(name: name, kind: kind, isGuess: false) }
+            guard matches(profile, known: name), !(kind == .diet && hasMeat) else { return nil }
+            return RecipeFact(name: name, kind: kind, isGuess: true)
+        }
     }
 
     /// Writes tags in a consistent form and drops repeats, keeping the capitalization the cook used first.

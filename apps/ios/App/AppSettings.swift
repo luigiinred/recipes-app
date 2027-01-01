@@ -98,6 +98,7 @@ enum AppSettings {
         static let defaultSort = "recipeDefaultSort"
         static let remembersSort = "rememberRecipeSort"
         static let quickChips = "recipeQuickChips"
+        static let tagKinds = "tagKinds"
         static let homeSections = "homeSections"
         static let hiddenHomeSections = "hiddenHomeSections"
         static let hiddenHighlights = "hiddenHighlights"

@@ -19,8 +19,8 @@ private enum CategoryDropZone {
 extension View {
     /// Drag a category to reorder it, onto another to nest it, or drop a recipe on it to file the recipe there.
     @ViewBuilder
-    func categoryDragAndDrop(_ path: String?, axis: Axis = .vertical) -> some View {
-        if let path { modifier(CategoryDragAndDrop(path: path, axis: axis)) } else { self }
+    func categoryDragAndDrop(_ path: String?, axis: Axis = .vertical, cornerRadius: CGFloat = 8) -> some View {
+        if let path { modifier(CategoryDragAndDrop(path: path, axis: axis, cornerRadius: cornerRadius)) } else { self }
     }
 
     /// Drop a category here to take it out of whatever it is nested in.
@@ -32,6 +32,8 @@ private struct CategoryDragAndDrop: ViewModifier {
     @Environment(\.appAccent) private var accent
     let path: String
     let axis: Axis
+    let cornerRadius: CGFloat
+    @StoredTagKinds private var kinds
     @State private var zone: CategoryDropZone?
     @State private var size = CGSize.zero
 
@@ -42,13 +44,15 @@ private struct CategoryDragAndDrop: ViewModifier {
             .draggable(CategoryDragItem(path: path))
             .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
             .overlay { indicator.allowsHitTesting(false) }
-            .onDrop(of: [.data], delegate: CategoryDropDelegate(path: path, axis: axis, size: size, zone: $zone, library: library))
+            .scaleEffect(zone == .into ? 1.04 : 1)
+            .animation(Motion.turn, value: zone)
+            .onDrop(of: [.data], delegate: CategoryDropDelegate(path: path, axis: axis, size: size, zone: $zone, library: library, kinds: $kinds))
     }
 
     @ViewBuilder
     private var indicator: some View {
         switch zone {
-        case .into: RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(accent, lineWidth: 2)
+        case .into: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.primary, lineWidth: 3)
         case .before: edge(alignment: axis == .vertical ? .top : .leading)
         case .after: edge(alignment: axis == .vertical ? .bottom : .trailing)
         case nil: EmptyView()
@@ -69,6 +73,7 @@ private struct CategoryDropDelegate: DropDelegate {
     let size: CGSize
     @Binding var zone: CategoryDropZone?
     let library: RecipeLibrary
+    let kinds: StoredTagKinds
 
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.data]) }
 
@@ -114,6 +119,7 @@ private struct CategoryDropDelegate: DropDelegate {
 
     private func move(_ source: String, _ zone: CategoryDropZone) async {
         let parent = CategoryTree.parent(of: path)
+        if zone != .into { kinds.keepShelf(source, movedTo: parent) }
         switch zone {
         case .into:
             await library.moveCategory(source, toParent: path, before: nil)
@@ -129,13 +135,19 @@ private struct CategoryDropDelegate: DropDelegate {
 private struct CategoryRootDrop: ViewModifier {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.appAccent) private var accent
+    @StoredTagKinds private var kinds
     @State private var targeted = false
 
     func body(content: Content) -> some View {
         content
             .background { if targeted { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(accent.opacity(0.18)) } }
             .dropDestination(for: CategoryDragItem.self) { items, _ in
-                Task { for item in items { await library.moveCategory(item.path, toParent: nil, before: nil) } }
+                Task {
+                    for item in items {
+                        $kinds.keepShelf(item.path, movedTo: nil)
+                        await library.moveCategory(item.path, toParent: nil, before: nil)
+                    }
+                }
                 return !items.isEmpty
             } isTargeted: { targeted = $0 }
     }
