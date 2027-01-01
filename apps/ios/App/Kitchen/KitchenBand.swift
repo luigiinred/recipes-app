@@ -48,7 +48,7 @@ struct KitchenBand<Words: View, Photo: View>: View {
         Group {
             if let food = look.food {
                 GeometryReader { space in
-                    let size = min(max(min(space.size.height * 1.15, 214), 120), space.size.width * 0.7)
+                    let size = min(TallBand.food(in: space.size.height), space.size.width * 0.7)
                     FoodArt(food, size: size, angle: look.tilt)
                         .position(x: space.size.width * (style.isWide ? 0.5 : 0.64), y: space.size.height / 2)
                 }
@@ -149,9 +149,13 @@ private struct TallBand: Layout {
         let words = words(subviews, bounds.width)
         let start = bounds.height - words
         let picture = top == 0 ? start + Self.settle : max(start - top + 8, 60)
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + top), proposal: ProposedViewSize(width: bounds.width, height: picture))
+        // A pale plate behind a pale title can't be read, so the food rises beside the bar button when there's little room.
+        let rise = top == 0 ? 0 : max(top + (picture + Self.food(in: picture)) / 2 - (start + 12), 0)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + top - rise), proposal: ProposedViewSize(width: bounds.width, height: picture))
         subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + start), proposal: ProposedViewSize(width: bounds.width, height: words))
     }
+
+    static func food(in height: CGFloat) -> CGFloat { max(min(height, 214), 104) }
 
     private func words(_ subviews: Subviews, _ width: CGFloat) -> CGFloat {
         subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
