@@ -143,7 +143,8 @@ extension NextMeal {
         now: Date,
         calendar: Calendar = .current
     ) -> NextMeal {
-        let resolver = Resolver(plan: plan.filter { !hiddenMeals.contains($0.meal) }, dishes: dishes, ideas: ideas, cooking: cooking,
+        let plan = plan.filter { !hiddenMeals.contains($0.meal) }
+        let resolver = Resolver(plan: plan, runs: PlanRuns(plan, calendar: calendar), dishes: dishes, ideas: ideas, cooking: cooking,
                  mealtimes: mealtimes, hiddenMeals: hiddenMeals, now: now, calendar: calendar)
         guard let day, !calendar.isDate(day, inSameDayAs: now) else { return resolver.answer() }
         return resolver.answer(on: calendar.startOfDay(for: day))
@@ -152,6 +153,7 @@ extension NextMeal {
 
 private struct Resolver {
     let plan: [MealPlanEntry]
+    let runs: PlanRuns
     let dishes: [UUID: NextMeal.Dish]
     let ideas: [NextMeal.Dish]
     let cooking: NextMeal.Cooking?
@@ -261,19 +263,14 @@ private struct Resolver {
     private func isMade(_ entry: MealPlanEntry) -> Bool { recipe(entry)?.lastMadeDay == entry.day }
 
     private func cookedOn(_ entry: MealPlanEntry) -> Date? {
-        LeftoverRule.cookedOn(entry, in: plan, minutes: recipe(entry)?.minutes, calendar: calendar)
+        runs.cookedEarlier(entry, minutes: recipe(entry)?.minutes, calendar: calendar)
     }
 }
 
-/// The same recipe at the same meal on the day before means it's already cooked, unless it's quick enough to make again.
-enum LeftoverRule {
-    static let quickMinutes = 20
-
-    static func cookedOn(_ entry: MealPlanEntry, in plan: [MealPlanEntry], minutes: Int?, calendar: Calendar) -> Date? {
-        guard let recipe = entry.recipeID, (minutes ?? quickMinutes) >= quickMinutes, let day = DayKey.date(from: entry.day, calendar: calendar) else { return nil }
-        let days = Set(plan.filter { $0.recipeID == recipe && $0.meal == entry.meal }.map(\.day))
-        var first = day
-        while let earlier = calendar.date(byAdding: .day, value: -1, to: first), days.contains(DayKey.string(from: earlier, calendar: calendar)) { first = earlier }
-        return first == day ? nil : first
+extension PlanRuns {
+    /// The day a leftover was cooked. Nil for anything cooked that day, or quick enough to make again.
+    func cookedEarlier(_ entry: MealPlanEntry, minutes: Int?, calendar: Calendar) -> Date? {
+        guard isLeftover(entry), (minutes ?? Self.quickMinutes) >= Self.quickMinutes else { return nil }
+        return self[entry].flatMap { DayKey.date(from: $0.cookedOn, calendar: calendar) }
     }
 }

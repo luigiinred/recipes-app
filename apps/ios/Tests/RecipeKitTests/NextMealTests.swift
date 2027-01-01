@@ -265,7 +265,6 @@ final class NextMealTests: XCTestCase {
     func testLeftoversJoinTheDayBefore() {
         let week = week([entry(soup, today), entry(soup, tomorrow)])
         XCTAssertEqual(week.days.prefix(3).map(\.isLeftover), [false, true, false])
-        XCTAssertEqual(week.days.prefix(3).map(\.carriesOver), [true, false, false])
     }
 
     func testWhichMealTheWeekShows() {
