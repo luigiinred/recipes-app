@@ -84,6 +84,8 @@ public struct MealieCleanup: Sendable {
         guard objects.count == backup.count else { throw MealieError.notMealie }
         var deleted = 0
         for candidate in plan.duplicates {
+            // A sync can fill one in between the plan and now.
+            guard let detail = try? await api.recipe(slug: candidate.slug), MealieRecipeMapping.isUntouchedPlaceholder(detail) else { continue }
             try await api.deleteRecipe(slug: candidate.slug)
             deleted += 1
         }
