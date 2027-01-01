@@ -90,6 +90,8 @@ struct MealBoardView: View {
     /// The meal the arrow keys are on.
     @State private var pickedMeal: UUID?
     @FocusState private var weekFocused: Bool
+    /// A page opened over the week doesn't take its keys, and Delete mustn't remove a meal nobody can see.
+    @State private var weekIsCovered = false
     #endif
 
     init(open: @escaping (UUID) -> Void, showsSmartPlan: Bool = false) {
@@ -185,8 +187,8 @@ struct MealBoardView: View {
             }
         }
         .panel(item: isCompact ? .constant(nil) : $adding) { AddToPlanSheet(destination: $0) }
-        .panel(item: $openNote) { FreeTextSheet(item: .note($0), open: open) }
-        .panel(item: $typedMeal) { FreeTextSheet(item: .entry($0), open: open) }
+        .panel(item: $openNote) { FreeTextSheet(item: .note($0), open: openRecipe) }
+        .panel(item: $typedMeal) { FreeTextSheet(item: .entry($0), open: openRecipe) }
         .panel(isPresented: $smartPlanning) { SmartPlanSheet(weekStart: weekStart) }
         .panel(isPresented: $creatingPlan) {
             PlanCreatorSheet(weekStart: weekStart) {
@@ -341,7 +343,7 @@ struct MealBoardView: View {
             if library.isLoaded || !library.mealPlan.isEmpty {
                 WeekGrid(
                     days: days, metrics: metrics, look: look, calendar: calendar, today: today, chosen: chosen, targeted: targetedColumn,
-                    landingHeight: landingHeight(look, runs: runs), summary: { summary($0, runs: runs) }, choose: { choose($0) }, add: { adding = .day($0, $1) },
+                    landingHeight: landingHeight(look, runs: runs), summary: { summary($0, runs: runs) }, choose: { takeKeys(); choose($0) }, add: { adding = .day($0, $1) },
                     drop: { cards, day, meal, before in
                         let lands = drop(cards, on: day, before: before, meal: meal)
                         if lands { landings += 1 }
@@ -363,7 +365,13 @@ struct MealBoardView: View {
                                   caption: look.isCards ? (isSecondCard ? runs.note(for: entry, minutes: meal.minutes, calendar: calendar).map { $0 == "Again" ? $0 : "Leftovers" } : nil) ?? entry.title : nil,
                                   captionStyle: look.pieceWidth > 96 ? .footnote : .caption)
         let preview = capsule.frame(width: look.pieceWidth, height: piece.height).scaleEffect(1.06).environment(\.appAccent, accent)
-        return mealButton(entry, collapses: false, preview: AnyView(preview), tap: { if isChosen { openMeal(entry) } else { choose(chosenDate(entry)) } }) { capsule }
+        return mealButton(entry, collapses: false, preview: AnyView(preview), tap: {
+            #if os(macOS)
+            pickedMeal = entry.id
+            #endif
+            takeKeys()
+            if isChosen { openMeal(entry) } else { choose(chosenDate(entry)) }
+        }) { capsule }
             .overlay {
                 #if os(macOS)
                 if pickedMeal == entry.id, weekFocused {
@@ -378,8 +386,24 @@ struct MealBoardView: View {
 
     private func chosenDate(_ entry: MealPlanEntry) -> Date { DayKey.date(from: entry.day, calendar: calendar) ?? chosenDay }
 
+    private func openRecipe(_ id: UUID) {
+        #if os(macOS)
+        weekIsCovered = true
+        weekFocused = false
+        #endif
+        open(id)
+    }
+
+    /// A click on the week points the Mac's arrow keys at it.
+    private func takeKeys() {
+        #if os(macOS)
+        weekIsCovered = false
+        weekFocused = true
+        #endif
+    }
+
     private func openMeal(_ entry: MealPlanEntry) {
-        if let id = entry.recipeID, library.recipe(id: id) != nil { open(id) } else { typedMeal = entry }
+        if let id = entry.recipeID, library.recipe(id: id) != nil { openRecipe(id) } else { typedMeal = entry }
     }
 
     /// The day under the week: the strip's on iPhone, the calendar's elsewhere.
@@ -460,18 +484,20 @@ struct MealBoardView: View {
         .focusable()
         .focusEffectDisabled()
         .focused($weekFocused)
+        .onAppear { weekIsCovered = false }
         .onKeyPress(.leftArrow) { stepDay(-1) }
         .onKeyPress(.rightArrow) { stepDay(1) }
         .onKeyPress(.upArrow) { stepMeal(-1) }
         .onKeyPress(.downArrow) { stepMeal(1) }
         .onKeyPress(.return) { onPickedMeal { openMeal($0) } }
-        .onKeyPress(keys: [.delete, .deleteForward]) { _ in onPickedMeal { entry in Task { await library.removeWithUndo(entry) } } }
+        // A Mac's Delete key types U+007F, which `.delete` doesn't match.
+        .onKeyPress(keys: [.delete, .deleteForward, KeyEquivalent("\u{7F}")]) { _ in onPickedMeal { removePicked($0) } }
         #endif
     }
 
     #if os(macOS)
     private func stepDay(_ step: Int) -> KeyPress.Result {
-        guard let day = calendar.date(byAdding: .day, value: step, to: chosenDay) else { return .ignored }
+        guard !weekIsCovered, let day = calendar.date(byAdding: .day, value: step, to: chosenDay) else { return .ignored }
         choose(day)
         pickedMeal = entries(on: day).first?.id
         return .handled
@@ -479,14 +505,21 @@ struct MealBoardView: View {
 
     private func stepMeal(_ step: Int) -> KeyPress.Result {
         let meals = entries(on: chosenDay)
-        guard !meals.isEmpty else { return .ignored }
+        guard !weekIsCovered, !meals.isEmpty else { return .ignored }
         let here = meals.firstIndex { $0.id == pickedMeal }
         pickedMeal = meals[min(max(here.map { $0 + step } ?? 0, 0), meals.count - 1)].id
         return .handled
     }
 
+    private func removePicked(_ entry: MealPlanEntry) {
+        let meals = entries(on: chosenDay)
+        let index = meals.firstIndex { $0.id == entry.id } ?? 0
+        pickedMeal = (meals.dropFirst(index + 1).first ?? meals.prefix(index).last)?.id
+        Task { await library.removeWithUndo(entry) }
+    }
+
     private func onPickedMeal(_ act: (MealPlanEntry) -> Void) -> KeyPress.Result {
-        guard let entry = entries(on: chosenDay).first(where: { $0.id == pickedMeal }) else { return .ignored }
+        guard !weekIsCovered, let entry = entries(on: chosenDay).first(where: { $0.id == pickedMeal }) else { return .ignored }
         act(entry)
         return .handled
     }
@@ -1110,7 +1143,7 @@ struct MealBoardView: View {
     private func upNextCard(_ item: UpNextItem, tile: Bool = false) -> some View {
         switch item {
         case .recipe(let recipe):
-            Button { open(recipe.id) } label: { BoardCardView(recipe: recipe, title: recipe.title, subtitle: nil, tile: tile) }
+            Button { openRecipe(recipe.id) } label: { BoardCardView(recipe: recipe, title: recipe.title, subtitle: nil, tile: tile) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("board.card.\(recipe.title)")
                 .movable(.recipe(recipe.id), dragging: $dragging, collapses: !tile) { BoardCardView(recipe: recipe, title: recipe.title, subtitle: nil).dragPreviewEnvironment(library, accent: accent, appearance: appearance) }
