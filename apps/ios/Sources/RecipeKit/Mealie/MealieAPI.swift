@@ -52,7 +52,7 @@ public struct MealieUser: Sendable, Equatable {
     }
 }
 
-/// The part of Mealie's REST API the sync uses.
+/// The part of Mealie's REST API the sync uses. It can't delete recipes, photos or timeline events, so no sync bug can.
 public protocol MealieAPI: Sendable {
     func currentUser() async throws -> MealieUser
 
@@ -60,10 +60,8 @@ public protocol MealieAPI: Sendable {
     func recipe(slug: String) async throws -> MealieObject
     func createRecipe(name: String) async throws -> String
     func updateRecipe(slug: String, _ body: MealieObject) async throws -> MealieObject
-    func deleteRecipe(slug: String) async throws
     func recipeImage(id: String) async throws -> Data?
     func setRecipeImage(slug: String, data: Data) async throws
-    func deleteRecipeImage(slug: String) async throws
 
     func tags() async throws -> [MealieObject]
     func createTag(name: String) async throws -> MealieObject
@@ -73,7 +71,6 @@ public protocol MealieAPI: Sendable {
 
     func timelineEvents() async throws -> [MealieObject]
     func createTimelineEvent(_ body: MealieObject) async throws -> MealieObject
-    func deleteTimelineEvent(id: String) async throws
     func setLastMade(slug: String, date: Date) async throws
 
     func mealPlanEntries() async throws -> [MealieObject]
@@ -89,7 +86,12 @@ public protocol MealieAPI: Sendable {
     func deleteShoppingItem(id: String) async throws
 }
 
-public struct MealieClient: MealieAPI {
+/// Deletes recipes, for the cleanup a person asks for and confirms. Never hand this to the sync.
+public protocol MealieRecipeDeleting: MealieAPI {
+    func deleteRecipe(slug: String) async throws
+}
+
+public struct MealieClient: MealieRecipeDeleting {
     public let server: URL
     private let token: String
     private let session: URLSession
@@ -285,10 +287,6 @@ public struct MealieClient: MealieAPI {
         _ = try await send("PUT", "recipes/\(slug)/image", body: body, contentType: "multipart/form-data; boundary=\(boundary)")
     }
 
-    public func deleteRecipeImage(slug: String) async throws {
-        _ = try await send("DELETE", "recipes/\(slug)/image", allowing: [404])
-    }
-
     // MARK: - Organizers and ratings
 
     public func tags() async throws -> [MealieObject] { try await paged("organizers/tags") }
@@ -322,10 +320,6 @@ public struct MealieClient: MealieAPI {
 
     public func createTimelineEvent(_ body: MealieObject) async throws -> MealieObject {
         try await object("POST", "recipes/timeline/events", body: body)
-    }
-
-    public func deleteTimelineEvent(id: String) async throws {
-        _ = try await send("DELETE", "recipes/timeline/events/\(id)", allowing: [404])
     }
 
     public func setLastMade(slug: String, date: Date) async throws {

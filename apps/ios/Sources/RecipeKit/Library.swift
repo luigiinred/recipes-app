@@ -31,6 +31,43 @@ public struct Library: Sendable {
         return saved
     }
 
+    public func duplicates() throws -> [RecipeDuplicates.Group] {
+        let recipes = try recipes.list()
+        let photos = Set(recipes.map(\.id).filter { FileManager.default.fileExists(atPath: images.fileURL(for: $0).path) })
+        return RecipeDuplicates.groups(in: recipes, withPhotos: photos)
+    }
+
+    /// Keeps the best copy of each recipe and moves the others' photo and planned meals to it. Returns how many were removed.
+    @discardableResult
+    public func removeDuplicates() throws -> Int {
+        let groups = try duplicates()
+        let plan = try mealPlan.list()
+        for group in groups {
+            let removed = Set(group.removed.map(\.id))
+            if let id = group.photoFrom { try images.save(FileIO.read(images.fileURL(for: id)), for: group.kept.id) }
+            try recipes.save(group.kept)
+            for var entry in plan where entry.recipeID.map(removed.contains) == true {
+                entry.recipeID = group.kept.id
+                entry.updatedAt = Date()
+                try mealPlan.save(entry)
+            }
+            let inUse = Set(group.kept.stepImages.compactMap { $0 })
+            for var copy in group.removed {
+                copy.stepImages.removeAll { $0.map(inUse.contains) ?? true }
+                try deleteRecipe(copy)
+            }
+        }
+        return groups.reduce(0) { $0 + $1.removed.count }
+    }
+
+    /// Deletes every recipe, photo, planned meal, Up Next note and grocery item. Followed feeds stay.
+    public func eraseAll() throws {
+        for directory in [mealPlan.directory, upNextNotes.directory, groceries.directory, recipes.directory, images.directory, stepImages.directory] {
+            guard FileManager.default.fileExists(atPath: directory.path) else { continue }
+            for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) { try FileIO.remove(url) }
+        }
+    }
+
     public func deleteRecipe(_ recipe: Recipe) throws {
         try recipes.delete(recipe)
         try images.delete(for: recipe.id)

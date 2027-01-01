@@ -1016,8 +1016,14 @@ private struct PromptSettingsPage: View {
     }
 }
 
-private struct DataSettingsPage: View {
+struct DataSettingsPage: View {
     @EnvironmentObject private var library: RecipeLibrary
+    @EnvironmentObject private var mealie: MealieSyncController
+    @State private var isFindingDuplicates = false
+    @State private var found: FoundDuplicates?
+    @State private var duplicatesMessage: String?
+    @State private var confirmingErase = false
+    @State private var isErasing = false
     @State private var exportDocument: LibraryExportDocument?
     @State private var isExportPresented = false
     @State private var isExporting = false
@@ -1041,6 +1047,16 @@ private struct DataSettingsPage: View {
                 Text("Removes stray symbols from ingredients, turns labels like “Dressing:” into sections, splits steps that were pasted as one block, and adds tags you already use where a recipe fits.")
             }
             Section {
+                Button { Task { await findDuplicates() } } label: {
+                    Label(isFindingDuplicates ? "Looking for Duplicates…" : "Remove Duplicate Recipes", systemImage: "square.on.square")
+                }
+                .disabled(isFindingDuplicates || isErasing)
+            } footer: {
+                Text(mealie.isConnected
+                    ? "Finds recipes with the same title, ingredients, and steps, and empty copies left in Mealie. You see how many before anything is removed."
+                    : "Finds recipes with the same title, ingredients, and steps. You see how many before anything is removed.")
+            }
+            Section {
                 Button { Task { await prepareExport() } } label: {
                     Label("Export All Data as JSON", systemImage: "square.and.arrow.up")
                 }
@@ -1049,6 +1065,14 @@ private struct DataSettingsPage: View {
                 Text("Your Data")
             } footer: {
                 Text("Saves every recipe, photo, planned meal, and grocery item to one JSON file that you own. Photos are included as base64.")
+            }
+            Section {
+                Button(role: .destructive) { confirmingErase = true } label: {
+                    Label(isErasing ? "Deleting…" : "Delete All Recipes", systemImage: "trash").foregroundStyle(.red)
+                }
+                .disabled(isErasing || isFindingDuplicates)
+            } footer: {
+                Text("Deletes every recipe, photo, planned meal, and grocery item. Settings and the feeds you follow stay.")
             }
             Section("Developer") {
                 NavigationLink { DeveloperToolsView() } label: { Label("Developer Tools", systemImage: "wrench.and.screwdriver") }
@@ -1068,12 +1092,80 @@ private struct DataSettingsPage: View {
         } message: {
             Text(tidyMessage ?? "")
         }
+        .alert("Remove Duplicates?", isPresented: Binding(get: { found != nil }, set: { if !$0 { found = nil } }), presenting: found) { found in
+            Button("Remove", role: .destructive) { Task { await remove(found) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text($0.message) }
+        .alert("Duplicates", isPresented: Binding(get: { duplicatesMessage != nil }, set: { if !$0 { duplicatesMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(duplicatesMessage ?? "")
+        }
+        .alert("Delete All Recipes?", isPresented: $confirmingErase) {
+            Button("Delete Everything", role: .destructive) { Task { await erase() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(eraseMessage)
+        }
         .alert("Couldn't Export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(exportError ?? "")
         }
         .settingsPage("Data & Developer")
+    }
+
+    private struct FoundDuplicates {
+        var here: Int
+        var server: MealieSyncController.ServerDuplicates?
+
+        var message: String {
+            let onServer = server?.count ?? 0
+            var lines: [String] = []
+            if here > 0 { lines.append("\(here) extra \(here == 1 ? "copy" : "copies") in your library. The copy that stays gets their photo, tags, notes, and planned meals.") }
+            if onServer > 0 { lines.append("\(onServer) empty \(onServer == 1 ? "copy" : "copies") in Mealie. All of its recipes are backed up on this device first.") }
+            return lines.joined(separator: "\n\n")
+        }
+    }
+
+    private func findDuplicates() async {
+        isFindingDuplicates = true
+        defer { isFindingDuplicates = false }
+        let here = await library.duplicateCount()
+        do {
+            let server = try await mealie.serverDuplicates()
+            if here + (server?.count ?? 0) > 0 { found = FoundDuplicates(here: here, server: server) } else { duplicatesMessage = "You have no duplicate recipes." }
+        } catch {
+            if here > 0 { found = FoundDuplicates(here: here) } else { duplicatesMessage = "None in your library. Couldn't check Mealie: \(error.localizedDescription)" }
+        }
+    }
+
+    private func remove(_ found: FoundDuplicates) async {
+        isFindingDuplicates = true
+        defer { isFindingDuplicates = false }
+        if found.here > 0 { await library.removeDuplicates() }
+        do {
+            if let server = found.server { _ = try await mealie.remove(server) }
+            duplicatesMessage = "Duplicates removed."
+        } catch {
+            duplicatesMessage = "Some empty copies are still in Mealie: \(error.localizedDescription)"
+        }
+        mealie.request()
+    }
+
+    private var eraseMessage: String {
+        let count = library.recipes.count
+        var lines = ["This deletes \(count) \(count == 1 ? "recipe" : "recipes") with their photos, your planned meals, and your groceries. You can't undo it."]
+        if library.isICloud { lines.append("They're also deleted from your other devices that use iCloud.") }
+        if mealie.isConnected { lines.append("Mealie is disconnected first, so your recipes stay on the server.") }
+        return lines.joined(separator: "\n\n")
+    }
+
+    private func erase() async {
+        isErasing = true
+        defer { isErasing = false }
+        await mealie.detach()
+        await library.eraseAll()
     }
 
     private func prepareExport() async {
