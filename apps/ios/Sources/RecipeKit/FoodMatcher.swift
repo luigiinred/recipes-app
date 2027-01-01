@@ -68,7 +68,7 @@ public enum FoodMatcher {
         var aside = false
         var index = 0
         while index < words.count {
-            if index > 0, asides.contains(words[index]) { aside = true }
+            if index > 0, asides.contains(words[index]), !(words[index] == "no" && index + 1 < words.count && shortcuts.contains(words[index + 1])) { aside = true }
             guard let (length, hit) = phrase(in: words, at: index) else { index += 1; continue }
             let next = index + length
             if let hit, next == words.count || !extracts.contains(words[next]) { found.append((hit, aside, index)) }
@@ -108,6 +108,8 @@ public enum FoodMatcher {
     /// Tools, which are true of any recipe.
     private static let fallback: [Food] = [.pot, .skillet, .whisk, .herbs]
     private static let asides: Set<String> = ["with", "in", "on", "over", "from", "for", "topped", "served", "without", "no"]
+    /// "No knead bread" is still bread.
+    private static let shortcuts: Set<String> = ["knead", "bake", "churn", "cook", "boil", "fuss"]
     /// After a food, these make it a seasoning or a liquid: "chicken stock", "lemon pepper", "coconut milk".
     private static let extracts: Set<String> = [
         "stock", "broth", "bouillon", "powder", "seasoning", "oil", "vinegar", "extract", "flour", "starch", "syrup", "crumbs", "flakes",
@@ -139,6 +141,7 @@ public enum FoodMatcher {
         func add(_ food: Food?, as role: Role = .dish, _ phrases: String) { add(oneOf: food.map { [$0] } ?? [], as: role, phrases) }
 
         add(oneOf: [.soup, .vegetableSoup], "soup")
+        add(.vegetableSoup, "tom kha., tom yum., pozole., posole.")
         add(.soup, "bisque, chowder, borscht., gazpacho, vichyssoise, tomato soup, squash soup, carrot soup, pumpkin soup, lentil soup, potato soup, cauliflower soup")
         add(.vegetableSoup, "minestrone, vegetable soup, veggie soup, chicken soup, bean soup, tortilla soup")
         add(.stew, "stew, goulash, gumbo, pot roast, coq au vin., bourguignon., ragout, cassoulet")
@@ -189,11 +192,11 @@ public enum FoodMatcher {
 
         add(oneOf: [.bread, .loaf], "bread")
         add(.bread, "toast, bagel, english muffin, bruschetta, crostini., cornbread, corn bread, white bread, sandwich bread, dinner roll, hamburger bun, burger bun, hot dog bun")
-        add(.loaf, "sourdough, focaccia, ciabatta, brioche, challah, baguette, french bread, garlic bread, soda bread, rye bread")
+        add(.loaf, "sourdough, focaccia, ciabatta, brioche, challah, baguette, french bread, garlic bread, soda bread, rye bread, knead bread.")
         add(.croissant, "croissant, danish, pain au chocolat.")
         add(.flatbread, "flatbread, naan, pita, pitta, roti, chapati, paratha, tortilla, naan bread, pita bread")
         add(.biscuits, "biscuit, scone, biscuits and gravy.")
-        add(.cinnamonRoll, "cinnamon roll, cinnamon bun, sticky bun")
+        add(.cinnamonRoll, "cinnamon roll, cinnamon bun, sticky bun, orange roll, sweet roll")
         add(.muffin, "muffin")
         add(.cupcake, "cupcake, frosting, buttercream, icing")
         add(oneOf: [.cake, .layerCake], "cake")
@@ -241,6 +244,8 @@ public enum FoodMatcher {
         add(.zucchini, "zucchini noodle, zoodle, zucchini boat")
         add(.squash, "spaghetti squash.")
         add(.eggplant, "eggplant parmesan., eggplant parm.")
+        add(.tofu, "tofu scramble")
+        add(.carrot, "roasted carrot, roast carrot, glazed carrot")
         add(.corn, "popcorn., elote, street corn., creamed corn., corn salad")
         add(.ham, "glazed ham, baked ham")
         add(.nuts, "trail mix")
@@ -260,7 +265,7 @@ public enum FoodMatcher {
         add(.bacon, as: .meat, "bacon., pancetta.")
         add(.sausage, as: .meat, "sausage, chorizo., kielbasa., bratwurst, brat, italian sausage, andouille., black pudding")
         add(.rice, as: .rice, "rice., arroz.")
-        add(.egg, as: .egg, "egg")
+        add(.egg, as: .egg, "egg, scramble")
         add(.cheese, as: .cheese, "cheese, cheddar., mozzarella., burrata., ricotta., parmesan., feta., gruyere., halloumi., paneer., brie., gouda., mascarpone., fondue, nacho")
         add(.tofu, as: .cheese, "tofu., tempeh.")
         add(.beans, as: .vegetable, "bean, black bean, white bean, pinto bean, kidney bean, butter bean, navy bean, cannellini bean, lima bean, garbanzo bean, chickpea, chick pea, lentil, black eyed pea")
