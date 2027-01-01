@@ -27,7 +27,7 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
     }
 
     private func slug(_ name: String) -> String {
-        name.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        name.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: "-")
     }
 
     // MARK: Test access
@@ -153,6 +153,8 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
     func createRecipe(name: String) async throws -> String {
         lock.withLock {
             let id = UUID().uuidString.lowercased()
+            let taken = Set(recipes.values.compactMap { $0.string("name") })
+            let name = taken.contains(name) ? (1...).lazy.map { "\(name) (\($0))" }.first { !taken.contains($0) }! : name
             recipes[id] = [
                 "id": id, "slug": slug(name), "name": name, "description": "", "updatedAt": now(), "createdAt": now(), "extras": MealieObject(),
                 "recipeIngredient": [["note": "1 Cup Flour", "display": "1 Cup Flour", "quantity": 0] as MealieObject],
@@ -167,6 +169,7 @@ final class FakeMealie: MealieAPI, @unchecked Sendable {
         try lock.withLock {
             if failRecipeUpdates { throw MealieError.server(500, "boom") }
             guard let key = recipes.first(where: { $0.value.string("slug") == slug })?.key else { throw MealieError.server(404, "Not found") }
+            guard !recipes.contains(where: { $0.key != key && $0.value.string("name") == body.string("name") }) else { throw MealieError.server(400, "Recipe already exists") }
             var object = body
             object["slug"] = self.slug(body.string("name") ?? "")
             object["updatedAt"] = now()

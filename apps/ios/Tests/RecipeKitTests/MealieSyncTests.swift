@@ -255,6 +255,98 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual(try recipes().first?.ingredients, ["1 lb pasta"])
     }
 
+    // MARK: - Duplicates
+
+    /// A recipe written in Mealie has no app id there, so a device without sync history has to know it another way.
+    func testLosingStateDoesNotDuplicateRecipesThatCameFromMealie() async throws {
+        mealie.add(name: "Eggrolls", ingredients: ["1 lb chicken"], steps: ["Fry."])
+        try await makeSync().sync()
+        for _ in 0..<3 {
+            try FileManager.default.removeItem(at: state)
+            let report = try await makeSync().sync()
+            XCTAssertEqual(report.recipes.sent + report.recipes.received, 0)
+        }
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+        XCTAssertEqual(try recipes().map(\.title), ["Eggrolls"])
+    }
+
+    func testASecondDeviceOnTheSameLibraryDoesNotDuplicateRecipesThatCameFromMealie() async throws {
+        mealie.add(name: "Eggrolls", ingredients: ["1 lb chicken"], steps: ["Fry."])
+        try await makeSync().sync()
+        let second = root.appendingPathComponent("second-state.json")
+        for _ in 0..<2 {
+            try await makeSync(state: second).sync()
+            try await makeSync().sync()
+        }
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+        XCTAssertEqual(try recipes().count, 1)
+    }
+
+    /// What earlier versions left: two copies here, one linked to the recipe and one to an empty "(1)" it couldn't fill.
+    private func leaveDuplicate() async throws -> (linked: Recipe, stranded: Recipe) {
+        mealie.add(name: "Eggrolls", ingredients: ["1 lb chicken"], steps: ["Fry."])
+        try await makeSync().sync()
+        let linked = try XCTUnwrap(recipes().first)
+        let stranded = try save(Recipe(title: "Eggrolls", ingredients: ["1 lb chicken"], steps: ["Fry."]))
+        let slug = try await mealie.createRecipe(name: "Eggrolls")
+        let id = try await mealie.recipe(slug: slug).string("id")!
+        var saved = try JSONDecoder().decode(MealieSync.State.self, from: Data(contentsOf: state))
+        saved.recipes[stranded.id.uuidString] = .init(remoteID: id, slug: slug, localHash: "", remoteStamp: 0)
+        try JSONEncoder().encode(saved).write(to: state)
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls", "Eggrolls (1)"])
+        return (linked, stranded)
+    }
+
+    func testAnEmptyCopyLeftInMealieIsRemovedAndNotMadeAgain() async throws {
+        _ = try await leaveDuplicate()
+        for _ in 0..<3 {
+            let report = try await makeSync().sync()
+            XCTAssertEqual(report.problems.count, 1)
+        }
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+        XCTAssertEqual(try recipes().count, 2)
+    }
+
+    func testRemovingEitherDuplicateHereKeepsTheRecipeInMealie() async throws {
+        for removesLinked in [true, false] {
+            try tearDownWithError()
+            try setUpWithError()
+            let copies = try await leaveDuplicate()
+            try library.deleteRecipe(removesLinked ? copies.linked : copies.stranded)
+            for _ in 0..<2 { try await makeSync().sync() }
+            XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+            XCTAssertEqual(try recipes().count, 1)
+        }
+    }
+
+    func testDifferentRecipesWithTheSameTitleBothReachMealie() async throws {
+        try save(Recipe(title: "Chili", ingredients: ["beef"], steps: ["Simmer."]))
+        try save(Recipe(title: "Chili", ingredients: ["beans"], steps: ["Simmer."]))
+        let report = try await makeSync().sync()
+        XCTAssertEqual(report.problems, [])
+        XCTAssertEqual(mealie.recipeNames, ["Chili", "Chili (1)"])
+        let quiet = try await makeSync().sync()
+        XCTAssertFalse(quiet.changedAnything, "\(quiet)")
+        XCTAssertEqual(try recipes().count, 2)
+    }
+
+    func testAnUnreadableRecipeFileIsNotTakenForADeletion() async throws {
+        let pasta = try save(Recipe(title: "Pasta"))
+        try await makeSync().sync()
+        try Data("{".utf8).write(to: library.recipes.fileURL(for: pasta.id))
+        let report = try await makeSync().sync()
+        XCTAssertEqual(report.recipes.deletedInMealie, 0)
+        XCTAssertEqual(mealie.recipeNames, ["Pasta"])
+    }
+
+    func testSyncHistorySurvivesTheAppContainerMoving() throws {
+        func url(container: String) -> URL {
+            MealieSync.stateURL(library: URL(fileURLWithPath: "/var/\(container)/Library/Recipes"), server: server, home: "/var/\(container)", base: root)
+        }
+        XCTAssertEqual(url(container: "A"), url(container: "B"))
+        XCTAssertNotEqual(url(container: "A"), MealieSync.stateURL(library: URL(fileURLWithPath: "/shared/Recipes"), server: server, home: "/var/A", base: root))
+    }
+
     func testAPlaceholderWithNoMatchingRecipeIsNotCopiedIntoTheLibrary() async throws {
         mealie.add(name: "Orphan", ingredients: ["1 Cup Flour"], steps: ["Recipe steps as well as other fields"])
         _ = try await makeSync().sync()

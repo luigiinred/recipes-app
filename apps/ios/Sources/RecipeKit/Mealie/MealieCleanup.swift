@@ -60,26 +60,19 @@ public struct MealieCleanup: Sendable {
     static func plan(from fetched: [Fetched]) -> Plan {
         var originals: [String: String] = [:]
         for item in fetched where !item.placeholder {
-            let key = baseName(item.name)
+            let key = RecipeDuplicates.baseTitle(item.name)
             if originals[key] == nil || item.slug.count < originals[key]!.count { originals[key] = item.slug }
         }
         var plan = Plan()
         plan.total = fetched.count
         for item in fetched.sorted(by: { $0.slug < $1.slug }) where item.placeholder {
-            if let original = originals[baseName(item.name)] {
+            if let original = originals[RecipeDuplicates.baseTitle(item.name)] {
                 plan.duplicates.append(Candidate(id: item.id, slug: item.slug, name: item.name, originalSlug: original))
             } else {
                 plan.unmatchedPlaceholders.append(item.slug)
             }
         }
         return plan
-    }
-
-    /// The name without Mealie's trailing "(2)" style suffixes, lowercased.
-    static func baseName(_ name: String) -> String {
-        var text = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        while let range = text.range(of: #"\s*\(\d+\)$"#, options: .regularExpression) { text.removeSubrange(range) }
-        return text
     }
 
     /// Writes every recipe, then deletes the planned duplicates. Returns how many were deleted.
