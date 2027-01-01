@@ -75,6 +75,15 @@ enum MealieRecipeMapping {
         return try? extrasDecoder.decode(LocalExtras.self, from: data)
     }
 
+    /// Whether syncing would change nothing on either side. Times don't count.
+    static func matches(_ mine: Recipe, _ remote: MealieObject, rating: MealieRating?) -> Bool {
+        var theirs = recipe(from: remote, rating: rating, existing: mine, id: mine.id)
+        theirs.updatedAt = mine.updatedAt
+        // Without extras, Mealie has never been told these.
+        let isTold = extras(in: remote) != nil || (!mine.wantToCook && mine.queuedAt == nil && mine.imageURL == nil && mine.stepTimestamps.isEmpty)
+        return isTold && theirs == mine
+    }
+
     static func appID(in remote: MealieObject) -> UUID? { extras(in: remote)?.id }
 
     /// Mealie's default content for a recipe created by name and never filled in.

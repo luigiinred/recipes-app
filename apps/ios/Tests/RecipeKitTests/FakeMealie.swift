@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 @testable import RecipeKit
 
 /// Mealie in memory, with the behaviors the sync depends on: a new recipe starts with placeholder content, renaming changes
@@ -18,6 +19,8 @@ final class FakeMealie: MealieRecipeDeleting, @unchecked Sendable {
     private var items: [String: [String: MealieObject]] = [:]
     var userID = "user-1"
     var failRecipeUpdates = false
+    /// Mealie keeps its own recompressed copy of a photo, never the bytes it was sent.
+    var recompressesPhotos = false
 
     private func now() -> String {
         clock.addTimeInterval(1)
@@ -193,10 +196,18 @@ final class FakeMealie: MealieRecipeDeleting, @unchecked Sendable {
     func setRecipeImage(slug: String, data: Data) async throws {
         lock.withLock {
             guard let key = recipes.first(where: { $0.value.string("slug") == slug })?.key else { return }
-            images[key] = data
+            images[key] = recompressesPhotos ? Self.recompressed(data) : data
             recipes[key]?["image"] = UUID().uuidString.prefix(4).lowercased()
             recipes[key]?["updatedAt"] = now()
         }
+    }
+
+    private static func recompressed(_ data: Data) -> Data {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return data }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else { return data }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: Double.random(in: 0.5...0.7)] as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? output as Data : data
     }
 
     func tags() async throws -> [MealieObject] { lock.withLock { tagObjects } }

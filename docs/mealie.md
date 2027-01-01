@@ -68,7 +68,9 @@ Mealie has no change feed or ETags, so each device keeps the state both sides ha
 - Planned meals and groceries do follow: one removed on one side and unchanged on the other is removed there too.
 - Pushing re-reads the recipe from Mealie and changes only the fields above, so Mealie's nutrition, tools, structured ingredients (food, unit, quantity) and anything else it holds are left as they were.
 - A pass that would remove more than half of the synced planned meals or groceries (and more than 10) stops and asks first.
-- Losing the state file is safe: recipes are matched again by the id in `extras`, so nothing is duplicated.
+- Losing the state file is safe: recipes are matched again by Mealie's own id, then the id in `extras`, then by title, ingredients and steps, so nothing is duplicated.
+- Devices that share an iCloud library each keep their own state file. A recipe Mealie already knows by either id is never sent as a new one, and a copy of a recipe already in the library is never brought in.
+- A pass only writes what really differs. Rewriting an identical recipe or photo would look like an edit to the other devices, and they would keep answering each other.
 
 ## Limits
 

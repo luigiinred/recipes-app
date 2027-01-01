@@ -11,6 +11,8 @@ public enum RecipeDuplicates {
 
     /// Equal for recipes with the same title, ingredients and steps. Ideas have neither, so their other words count too.
     static func contentKey(_ recipe: Recipe) -> String {
+        // Saving standardizes a recipe and syncing one in doesn't, so the same recipe can be on disk either way.
+        let recipe = recipe.standardized()
         var fields = [baseTitle(recipe.title), recipe.ingredients.map(normalized).joined(separator: "\n"), recipe.steps.map(normalized).joined(separator: "\n")]
         if recipe.isIdea { fields += [normalized(recipe.summary), normalized(recipe.notes), recipe.sourceURL ?? ""] }
         return fields.joined(separator: "\u{1F}")
