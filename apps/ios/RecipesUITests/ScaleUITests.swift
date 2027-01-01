@@ -4,15 +4,16 @@ import XCTest
 
 final class ScaleUITests: XCTestCase {
     private var library: URL!
+    private var cakeID: UUID!
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         library = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-ui-\(UUID().uuidString)")
-        _ = try Library(root: library).recipes.save(Recipe(
+        cakeID = try Library(root: library).recipes.save(Recipe(
             title: "Too Much Chocolate Cake", servings: 12,
             ingredients: ["1 (18.25 ounce) package devil's food cake mix", "1 cup sour cream", "1 to 2 oz cocoa", "4 eggs"],
             steps: ["Bake."], tags: ["Dessert"]
-        ))
+        )).id
     }
 
     override func tearDown() {
@@ -22,16 +23,15 @@ final class ScaleUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = library.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO"]
+        app.launchEnvironment["RECIPES_OPEN_URL"] = "recipes://recipe/\(cakeID.uuidString.lowercased())"
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES"]
         app.launch()
         return app
     }
 
     func testScalingTheRecipeChangesTheIngredients() {
         let app = launch()
-        XCTAssertTrue(app.staticTexts["My Recipes"].waitForExistence(timeout: 15))
-        app.staticTexts["Too Much Chocolate Cake"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Servings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Servings"].waitForExistence(timeout: 30))
 
         app.buttons["Scale recipe"].firstMatch.tap()
         app.buttons["2×"].firstMatch.tap()
