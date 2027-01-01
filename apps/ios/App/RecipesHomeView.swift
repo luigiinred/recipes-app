@@ -1520,18 +1520,7 @@ struct HomePages: View {
     }
 
     private func tile(_ page: HomeSection) -> some View {
-        let (food, paper) = art(page)
-        return PaperTile(title: page == .recipesPage ? "Recipes" : page.title, food: food, paper: paper, height: verticalSize == .compact ? 84 : 108)
-    }
-
-    private func art(_ page: HomeSection) -> (Food, Paper) {
-        switch page {
-        case .discoverPage: (.kiwi, .sky)
-        case .planPage: (.egg, .lemon)
-        case .groceriesPage: (.radish, .pea)
-        case .drinksPage: (.glass, .berry)
-        default: (.farfalle, .tomato)
-        }
+        PaperTile(title: page == .recipesPage ? "Recipes" : page.title, icon: page.icon ?? .recipes, height: verticalSize == .compact ? 84 : 108)
     }
 
     private func detail(_ page: HomeSection) -> String {

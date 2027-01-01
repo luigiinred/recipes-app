@@ -49,22 +49,6 @@ extension Color {
 }
 
 extension Food {
-    /// The paper this food stands out on.
-    var paper: Paper {
-        switch self {
-        case .tomato, .strawberry, .bread, .soap: .sky
-        case .chili, .broccoli, .bowl: .lemon
-        case .mushroom, .corn, .drumstick: .basil
-        case .carrot, .lemon, .cheese, .pancakes, .glass: .berry
-        case .peas, .kiwi, .cucumber, .basil, .cookie: .radish
-        case .radish, .onion, .steak, .clam: .pea
-        case .egg, .farfalle: .tomato
-        case .garlic, .cake: .plum
-        case .avocado, .fish: .carrot
-        case .pepper, .berry, .jar: .oat
-        }
-    }
-
     /// The slight turn a cut-out lies at, within 14° either way and the same each time for one recipe.
     static func tilt(for id: UUID) -> Angle { .degrees(Double(FoodMatcher.stableHash(id) >> 8 % 29) - 14) }
 }
