@@ -808,6 +808,19 @@ final class RecipeLibrary: ObservableObject {
         }
     }
 
+    func duplicateCount() async -> Int {
+        guard let library = await openedLibrary() else { return 0 }
+        return await Task.detached { (try? library.duplicates().reduce(0) { $0 + $1.removed.count }) ?? 0 }.value
+    }
+
+    func removeDuplicates() async {
+        await perform { try $0.removeDuplicates() }
+    }
+
+    func eraseAll() async {
+        await perform { try $0.eraseAll() }
+    }
+
     func exportJSON() async throws -> Data {
         guard let library = await openedLibrary() else { throw RecipeError.invalid("The library isn't ready yet.") }
         return try await Task.detached { try library.export().jsonData() }.value
