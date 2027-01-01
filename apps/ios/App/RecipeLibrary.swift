@@ -597,11 +597,11 @@ final class RecipeLibrary: ObservableObject {
         guard queue.count > 1 else { return }
         var ordered = queue
         ordered.move(fromOffsets: source, toOffset: destination)
-        let base = queue.map(\.queuedAt).min() ?? Date()
+        let newest = queue.map(\.queuedAt).max() ?? Date()
         var recipes: [Recipe] = []
         var notes: [UpNextNote] = []
         for (index, item) in ordered.enumerated() {
-            let time = base.addingTimeInterval(Double(index))
+            let time = newest.addingTimeInterval(-Double(index))
             guard item.queuedAt != time else { continue }
             switch item {
             case .recipe(var recipe): recipe.queuedAt = time; recipes.append(recipe)
@@ -620,7 +620,7 @@ final class RecipeLibrary: ObservableObject {
         await moveQueued(from: IndexSet(integer: from), to: index)
     }
 
-    /// Takes a meal off the calendar and puts its recipe, or its words, back at the end of Up Next.
+    /// Takes a meal off the calendar and puts its recipe, or its words, back at the top of Up Next.
     func unplan(_ entry: MealPlanEntry) async {
         if let recipe = recipe(id: entry.recipeID) {
             var queued = recipe
@@ -660,6 +660,28 @@ final class RecipeLibrary: ObservableObject {
         await perform { [queued] library in
             try library.recipes.save(queued)
             try library.upNextNotes.delete(note)
+        }
+    }
+
+    func removeFromUpNext(_ item: UpNextItem) async {
+        switch item {
+        case .recipe(let recipe): await setQueued(recipe, false)
+        case .note(let note): await remove(note)
+        }
+    }
+
+    /// Puts a removed item back in the place it had.
+    func restoreToUpNext(_ item: UpNextItem) async {
+        switch item {
+        case .recipe(let recipe):
+            guard var current = self.recipe(id: recipe.id) else { return }
+            current.wantToCook = true
+            current.queuedAt = recipe.queuedAt
+            show(recipes: [current])
+            await save(current)
+        case .note(let note):
+            show(notes: [note])
+            await perform { try $0.upNextNotes.save(note) }
         }
     }
 

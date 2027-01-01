@@ -72,6 +72,7 @@ struct MealBoardView: View {
     @State private var sheetHeight: CGFloat = 0
     @State private var bottomInset: CGFloat = 0
     @State private var plannerHeight: CGFloat = 0
+    @State private var sheetHeaderHeight: CGFloat = 0
 
     init(open: @escaping (UUID) -> Void, showsSmartPlan: Bool = false) {
         self.open = open
@@ -192,38 +193,46 @@ struct MealBoardView: View {
 
     private var upNextColumn: some View {
         let queue = library.upNext
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Label("Up Next", systemImage: "text.line.first.and.arrowtriangle.forward").appFont(.headline).foregroundStyle(accent)
-                Text("\(queue.count)").appFont(.subheadline).foregroundStyle(.secondary)
-            }
-            addButton("Add to Up Next", to: .upNext, identifier: "board.add.upNext")
-            ScrollView { upNextGrid }
+        return ScrollView { upNextGrid.padding(.horizontal, 16) }
             .scrollIndicators(.never)
-        }
-        .padding(16)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background { accent.opacity(targetedColumn == "upNext" ? 0.1 : 0) }
-        .background(.bar)
-        .dropDestination(for: BoardCard.self) { cards, _ in
-            drop(cards, inUpNextAt: nil)
-        } isTargeted: { target("upNext", $0) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("board.upNext")
-        .animation(.snappy, value: queue.map(\.id))
-        .animation(.snappy, value: targetedColumn)
-        .animation(.snappy, value: upNextHover)
+            .contentMargins(.bottom, 16, for: .scrollContent)
+            .safeAreaBar(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Label("Up Next", systemImage: "text.line.first.and.arrowtriangle.forward").appFont(.headline).foregroundStyle(accent)
+                        Text("\(queue.count)").appFont(.subheadline).foregroundStyle(.secondary)
+                    }
+                    addButton("Add to Up Next", to: .upNext, identifier: "board.add.upNext")
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollEdgeEffectStyle(.hard, for: .top)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background { accent.opacity(targetedColumn == "upNext" ? 0.1 : 0) }
+            .background(.bar)
+            .dropDestination(for: BoardCard.self) { cards, _ in
+                drop(cards, inUpNextAt: nil)
+            } isTargeted: { target("upNext", $0) }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("board.upNext")
+            .animation(.snappy, value: queue.map(\.id))
+            .animation(.snappy, value: targetedColumn)
+            .animation(.snappy, value: upNextHover)
     }
 
-    /// Every Up Next card as a mini photo card, a drop on one landing just before it.
     /// Every Up Next item as a row; a drop on one lands just before it, with a gap opening there.
     private var upNextGrid: some View {
         let queue = library.upNext
         return LazyVStack(spacing: 0) {
+            if targetedColumn == "upNext" { DropSlot().padding(.vertical, 4) }
             ForEach(Array(queue.enumerated()), id: \.element.id) { index, item in
                 VStack(spacing: 0) {
                     if upNextHover == index { DropSlot().padding(.vertical, 4) }
-                    upNextCard(item)
+                    HStack(spacing: 0) {
+                        upNextCard(item)
+                        removeButton(item)
+                    }
                     if index < queue.count - 1 { Divider().padding(.leading, 70) }
                 }
                 .transition(.asymmetric(
@@ -234,12 +243,31 @@ struct MealBoardView: View {
                     drop(cards, inUpNextAt: index)
                 } isTargeted: { upNextHover = $0 ? index : (upNextHover == index ? nil : upNextHover) }
             }
-            if targetedColumn == "upNext" { DropSlot().padding(.vertical, 4) }
             if queue.isEmpty, targetedColumn != "upNext" {
                 Text("Drag recipes here, or add one with +, to cook them soon.").appFont(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 60)
             }
         }
+    }
+
+    private func remove(_ item: UpNextItem) async {
+        await library.removeFromUpNext(item)
+        ToastCenter.shared.show("Removed “\(item.title)” from Up Next", symbol: "minus.circle.fill") { await library.restoreToUpNext(item) }
+    }
+
+    private func removeButton(_ item: UpNextItem) -> some View {
+        Button { Task { await remove(item) } } label: {
+            Image(systemName: "xmark")
+                .appFont(.footnote, weight: .semibold)
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, -12)
+        .help("Remove from Up Next")
+        .accessibilityLabel("Remove \(item.title) from Up Next")
+        .accessibilityIdentifier("board.remove.\(item.title)")
     }
 
     /// Opens the Add search for a day or Up Next, named for where the pick will go.
@@ -399,13 +427,11 @@ struct MealBoardView: View {
     }
 
     private var compactPlanner: some View {
-        VStack(spacing: 0) {
-            dayStrip
-            // The days run on under the glass sheet; their scrolling stops short of it so the last meal can still be reached.
-            Group {
-                if showsList { weekList } else { dayPager.environment(\.boardBottomClearance, sheetClearance) }
-            }
+        // The days run on under the glass sheet; their scrolling stops short of it so the last meal can still be reached.
+        Group {
+            if showsList { weekList } else { dayPager.environment(\.boardBottomClearance, sheetClearance) }
         }
+        .safeAreaBar(edge: .top, spacing: 0) { dayStrip }
         .overlay(alignment: .bottom) { upNextSheet }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { plannerHeight = $0 }
@@ -650,12 +676,25 @@ struct MealBoardView: View {
 
     // MARK: Up Next
 
-    /// Up Next sits under the plan as a shelf to drag from, unlike the days above it.
     /// Up Next on iPhone: a glass sheet over the bottom of the plan, like Find My's. Low, it shows a row of cards;
     /// pulled up, all of them. Cards drag both ways between it and the days.
     private var upNextSheet: some View {
         let queue = library.upNext
-        return VStack(alignment: .leading, spacing: 10) {
+        // Down to the bottom of the screen, like Maps: the cards scroll to the sheet's edge and come to rest above the home indicator.
+        // Closed with only the home indicator below, the sheet stays slim and lets the indicator overlap it, as Maps does.
+        let bottomPadding = sheetStep == .title && bottomInset < 50 ? 0 : max(bottomInset, 12)
+        // The header moves the sheet, so a card can still be pressed and dragged out; pulling past the top of the cards lowers it.
+        return ScrollView {
+            if sheetStep != .title { upNextGrid.padding(.horizontal, 20).transition(.opacity) }
+        }
+        .scrollIndicators(.never)
+        .scrollDisabled(sheetStep == .title)
+        .scrollDismissesKeyboard(.immediately)
+        .contentMargins(.bottom, bottomPadding, for: .scrollContent)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < -40 } action: { _, pulled in
+            if pulled { moveSheet(-1) }
+        }
+        .safeAreaBar(edge: .top, spacing: 0) {
             VStack(spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("Up Next").appFont(.title2, weight: .bold)
@@ -679,36 +718,25 @@ struct MealBoardView: View {
             }
             // The grabber floats over the top edge, so closed, the title sits in the middle of the sheet.
             .padding(.top, sheetStep == .title ? 18 : 22)
-            .padding(.bottom, sheetStep == .title ? 18 : 0)
+            .padding(.bottom, sheetStep == .title ? 18 : 10)
+            .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .top) {
                 Capsule().fill(.secondary.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 7)
             }
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(.snappy) { sheetStep = sheetStep == .title ? .cards : .title } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheetHeaderHeight = $0 }
             .gesture(DragGesture(minimumDistance: 12).onEnded { value in
                 withAnimation(.snappy) {
                     if value.translation.height < -30 { moveSheet(1) } else if value.translation.height > 30 { moveSheet(-1) }
                 }
             })
-            if sheetStep != .title {
-                // The header moves the sheet, so a card can still be pressed and dragged out; pulling past the top of the cards lowers it.
-                ScrollView { upNextGrid }
-                    .scrollIndicators(.never)
-                    .scrollDismissesKeyboard(.immediately)
-                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < -40 } action: { _, pulled in
-                        if pulled { moveSheet(-1) }
-                    }
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .transition(.opacity)
-            }
         }
+        .scrollEdgeEffectStyle(.hard, for: .top)
         // Each step has its own height, as a Maps sheet does; the cards fill whatever the step gives them.
-        .frame(height: sheetContentHeight, alignment: .top)
-        .padding(.horizontal, 20)
-        // Down to the bottom of the screen, like Maps: the content clears the home indicator, or the tab bar, which then sits inside the sheet.
-        // Closed with only the home indicator below, the sheet stays slim and lets the indicator overlap it, as Maps does.
-        .padding(.bottom, sheetStep == .title && bottomInset < 50 ? 0 : max(bottomInset, 12))
+        .frame(height: (sheetContentHeight ?? sheetHeaderHeight) + bottomPadding, alignment: .top)
+        .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
         .background {
             ZStack {
                 Color.clear.contentShape(Rectangle()).onTapGesture(perform: dismissKeyboard)
@@ -743,7 +771,7 @@ struct MealBoardView: View {
                     Menu("Plan for", systemImage: "calendar.badge.plus") { dayButtons { day in Task { await library.plan(recipe, on: day, meal: AppSettings.defaultMeal()) } } }
                     Button("Made It", systemImage: "checkmark.circle") { Task { await library.logMade(recipe) } }
                     Divider()
-                    Button("Remove from Up Next", systemImage: "minus.circle", role: .destructive) { Task { await library.setQueued(recipe, false) } }
+                    Button("Remove from Up Next", systemImage: "minus.circle", role: .destructive) { Task { await remove(item) } }
                 }
         case .note(let note):
             Button { openNote = note } label: { BoardCardView(recipe: nil, title: note.title, subtitle: "No recipe yet", tile: tile) }
@@ -754,7 +782,7 @@ struct MealBoardView: View {
                     Menu("Plan for", systemImage: "calendar.badge.plus") { dayButtons { day in Task { await library.plan(note, on: day, meal: AppSettings.defaultMeal()) } } }
                     Button("Make It an Idea", systemImage: "lightbulb") { Task { await library.makeIdea(from: note) } }
                     Divider()
-                    Button("Remove from Up Next", systemImage: "minus.circle", role: .destructive) { Task { await library.remove(note) } }
+                    Button("Remove from Up Next", systemImage: "minus.circle", role: .destructive) { Task { await remove(item) } }
                 }
         }
     }
