@@ -19,7 +19,7 @@ struct MonthBarPiece: View {
         shape.fill(paper.fill)
             .frame(height: Self.height)
             .padding(.leading, starts ? 3 : 0)
-            .padding(.trailing, ends ? 3 : -1.5)
+            .padding(.trailing, ends ? 3 : 0)
             .contentShape(Rectangle())
     }
 }

@@ -588,6 +588,18 @@ struct MealBoardView: View {
                 PlanColumns(count: week.count, height: .infinity) {
                     ForEach(Array(week.enumerated()), id: \.element) { column, day in monthCell(day, at: column, in: row, runs: runs, width: cellWidth).planColumns(column...column) }
                     ForEach(row.bars) { bar in
+                        // Cells end between pixels, so parts that only touch show a line; these cover where they meet.
+                        ForEach(Array(zip(bar.entries, bar.entries.dropFirst()).enumerated()), id: \.element.0.id) { index, pair in
+                            if dragging != .meal(pair.0.id), dragging != .meal(pair.1.id) {
+                                Rectangle().fill(look(of: pair.0).paper.fill)
+                                    .frame(height: MonthBarPiece.height)
+                                    .padding(.top, MonthBarPiece.top(bar.slot))
+                                    .frame(maxHeight: .infinity, alignment: .top)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                                    .planColumns((bar.column + index)...(bar.column + index + 1), anchor: .centers)
+                            }
+                        }
                         MonthBarLabel(look: look(of: bar.entries[0])).padding(.top, MonthBarPiece.top(bar.slot))
                             .planColumns(bar.column...(bar.column + bar.entries.count - 1))
                     }
