@@ -110,6 +110,15 @@ public enum CategoryTree {
         return ([normalized(destination)] + rest).joined(separator: String(separator))
     }
 
+    /// Where `path` ends up with another name, or nil for no name or the same one. A category already there keeps its own spelling.
+    public static func destination(renaming path: String, to name: String, in nodes: [CategoryNode]) -> String? {
+        guard !components(name).isEmpty else { return nil }
+        let typed = normalized([parent(of: path) ?? "", name].joined(separator: String(separator)))
+        let old = normalized(path)
+        if typed.caseInsensitiveCompare(old) == .orderedSame { return typed == old ? nil : typed }
+        return node(at: typed, in: nodes)?.path ?? typed
+    }
+
     /// The tags and display order after moving a category under `parent`, ahead of its sibling `before` (or last).
     public static func moved(
         _ path: String, toParent parent: String?, before sibling: String?, tags: [String], order: [String]

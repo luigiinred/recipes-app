@@ -79,4 +79,38 @@ struct BrowseTests {
         let papers = { (styles: [String: ShelfStyle]) in row.map { styles[$0.path.lowercased()]!.paper } }(ShelfStyle.assign(to: row, recipes: same))
         #expect(zip(papers, papers.dropFirst()).allSatisfy { $0 != $1 })
     }
+
+    @Test("filters and quick chips follow a renamed tag")
+    func renamed() {
+        var filter = HomeFilter()
+        filter.scope = .category("Mains/Pasta")
+        filter.tags = ["Mains", "Breakfast"]
+        filter.guessed = ["Pasta"]
+        filter.rename("Mains", to: "Dinner")
+        #expect(filter.scope == .category("Dinner/Pasta"))
+        #expect(filter.tags == ["Dinner", "Breakfast"])
+        #expect(filter.guessed == ["Pasta"])
+        #expect(QuickChip.renaming("Mains", to: "Dinner", in: "liked\ntag:Mains\ntag:Dinner\ntag:Mains/Soups") == "liked\ntag:Dinner\ntag:Dinner/Soups")
+    }
+
+    @Test("a rename on screen reaches the files, and undo puts them back")
+    func renameRoundTrip() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = Library(root: root)
+        for recipe in recipes { try files.recipes.save(recipe) }
+        let model = RecipeLibrary(opening: files)
+        await model.reload()
+        // Another device's edit that this one hasn't read yet.
+        var edited = try files.recipes.find("Beef Chili")
+        edited.notes = "Needs salt"
+        try files.recipes.save(edited)
+
+        let undo = try #require(await model.renameCategory("Dinner", to: "Supper"))
+        #expect(model.categoryTree.map(\.name) == ["Breakfast", "Supper", "Vegetarian"])
+        #expect(try files.recipes.find("Beef Chili").notes == "Needs salt")
+        await undo()
+        #expect(try files.recipes.list().count == 3)
+        #expect(try files.recipes.find("Tomato Soup").tags == ["Dinner/Soups", "Vegetarian"])
+    }
 }

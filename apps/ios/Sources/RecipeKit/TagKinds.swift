@@ -33,10 +33,12 @@ public struct TagKinds: RawRepresentable, Equatable, Sendable {
         if asFact { facts.insert(key) } else { shelves.insert(key) }
     }
 
-    public mutating func rename(_ name: String, to new: String) {
-        let key = name.lowercased()
-        if facts.remove(key) != nil { facts.insert(new.lowercased()) }
-        if shelves.remove(key) != nil { shelves.insert(new.lowercased()) }
+    /// A renamed shelf stays a shelf and a fact a fact, whatever the new name sounds like.
+    public mutating func rename(_ node: CategoryNode, to new: String) {
+        let wasFact = isFact(node)
+        facts.remove(node.name.lowercased())
+        shelves.remove(node.name.lowercased())
+        show(new, asFact: wasFact)
     }
 
     public func shelves(in tree: [CategoryNode]) -> [CategoryNode] { tree.filter { !isFact($0) } }

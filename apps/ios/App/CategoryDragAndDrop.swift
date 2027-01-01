@@ -33,6 +33,7 @@ private struct CategoryDragAndDrop: ViewModifier {
     let path: String
     let axis: Axis
     let cornerRadius: CGFloat
+    @StoredTagKinds private var kinds
     @State private var zone: CategoryDropZone?
     @State private var size = CGSize.zero
 
@@ -45,7 +46,7 @@ private struct CategoryDragAndDrop: ViewModifier {
             .overlay { indicator.allowsHitTesting(false) }
             .scaleEffect(zone == .into ? 1.04 : 1)
             .animation(Motion.turn, value: zone)
-            .onDrop(of: [.data], delegate: CategoryDropDelegate(path: path, axis: axis, size: size, zone: $zone, library: library))
+            .onDrop(of: [.data], delegate: CategoryDropDelegate(path: path, axis: axis, size: size, zone: $zone, library: library, kinds: $kinds))
     }
 
     @ViewBuilder
@@ -72,6 +73,7 @@ private struct CategoryDropDelegate: DropDelegate {
     let size: CGSize
     @Binding var zone: CategoryDropZone?
     let library: RecipeLibrary
+    let kinds: StoredTagKinds
 
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.data]) }
 
@@ -117,6 +119,7 @@ private struct CategoryDropDelegate: DropDelegate {
 
     private func move(_ source: String, _ zone: CategoryDropZone) async {
         let parent = CategoryTree.parent(of: path)
+        if zone != .into { kinds.keepShelf(source, movedTo: parent) }
         switch zone {
         case .into:
             await library.moveCategory(source, toParent: path, before: nil)
@@ -132,13 +135,19 @@ private struct CategoryDropDelegate: DropDelegate {
 private struct CategoryRootDrop: ViewModifier {
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.appAccent) private var accent
+    @StoredTagKinds private var kinds
     @State private var targeted = false
 
     func body(content: Content) -> some View {
         content
             .background { if targeted { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(accent.opacity(0.18)) } }
             .dropDestination(for: CategoryDragItem.self) { items, _ in
-                Task { for item in items { await library.moveCategory(item.path, toParent: nil, before: nil) } }
+                Task {
+                    for item in items {
+                        $kinds.keepShelf(item.path, movedTo: nil)
+                        await library.moveCategory(item.path, toParent: nil, before: nil)
+                    }
+                }
                 return !items.isEmpty
             } isTargeted: { targeted = $0 }
     }

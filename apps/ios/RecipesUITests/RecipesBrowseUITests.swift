@@ -130,6 +130,54 @@ final class RecipesBrowseUITests: XCTestCase {
         XCTAssertEqual(try tags(of: "Oatmeal Cookies"), ["Dessert/Cookies", "Dinner"])
     }
 
+    private func rename(_ app: XCUIApplication, _ old: String, to new: String) {
+        app.buttons["More"].firstMatch.tap()
+        tile(app, "Rename \(old)").tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
+        // The alert moves up as the keyboard arrives, out from under a tap.
+        let button = app.alerts.buttons["Rename"]
+        for _ in 0..<5 where app.alerts.textFields.firstMatch.exists {
+            button.tap()
+            if field.waitForNonExistence(timeout: 2) { break }
+        }
+    }
+
+    private func waitForTags(_ expected: [String], of title: String) throws {
+        let deadline = Date().addingTimeInterval(10)
+        while try tags(of: title) != expected, Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertEqual(try tags(of: title), expected, title)
+    }
+
+    func testRenamingAShelfAsksBeforeCombiningAndCanBeUndone() throws {
+        let app = openAllRecipes()
+        tile(app, "Dessert, 3 recipes").tap()
+        XCTAssertTrue(app.staticTexts["Apple Pie"].waitForExistence(timeout: 5))
+        rename(app, "Dessert", to: "Pasta")
+        try waitForTags(["Pasta/Cookies"], of: "Oatmeal Cookies")
+        try waitForTags(["Pasta"], of: "Apple Pie")
+        XCTAssertTrue(app.staticTexts["Pasta"].waitForExistence(timeout: 5), "the page follows the new name")
+        shot(app, "11-renamed")
+
+        rename(app, "Pasta", to: "dinner")
+        let combine = app.alerts.buttons["Combine"]
+        XCTAssertTrue(combine.waitForExistence(timeout: 5), "a name in use asks first")
+        shot(app, "12-combine")
+        XCTAssertEqual(try tags(of: "Apple Pie"), ["Pasta"])
+        combine.tap()
+        try waitForTags(["Dinner"], of: "Apple Pie")
+        try waitForTags(["Dinner/Cookies"], of: "Oatmeal Cookies")
+        XCTAssertTrue(app.staticTexts["4 recipes"].waitForExistence(timeout: 5))
+        shot(app, "13-combined")
+
+        app.buttons["Undo"].firstMatch.tap()
+        try waitForTags(["Pasta"], of: "Apple Pie")
+        try waitForTags(["Pasta/Cookies"], of: "Oatmeal Cookies")
+        try waitForTags(["Vegetarian", "Dinner"], of: "Black Bean Chili")
+        XCTAssertTrue(app.staticTexts["3 recipes"].waitForExistence(timeout: 5))
+    }
+
     func testRecipeLinkOpensTheRecipe() {
         let app = openAllRecipes()
 

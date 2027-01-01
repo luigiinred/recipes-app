@@ -30,6 +30,8 @@ struct ShelfPage: View {
     @State private var scanning = false
     @State private var renaming = false
     @State private var newName = ""
+    /// The tag that already has the new name, while asking whether to combine the two.
+    @State private var joining: String?
 
     init(path: String, selection: Binding<Recipe.ID?>) {
         _selection = selection
@@ -44,6 +46,8 @@ struct ShelfPage: View {
         false
         #endif
     }
+
+    private var isBeside: Bool { isShort && !typeSize.isAccessibilitySize }
 
     private var isRegular: Bool {
         #if os(iOS)
@@ -73,7 +77,7 @@ struct ShelfPage: View {
                 EmptyLibraryView()
             } else {
                 GeometryReader { space in
-                    if isShort, !typeSize.isAccessibilitySize { sideBySide(space) } else { stacked(space) }
+                    if isBeside { sideBySide(space) } else { stacked(space) }
                 }
             }
         }
@@ -101,6 +105,12 @@ struct ShelfPage: View {
         } message: {
             Text("Every recipe in \(sectionName) moves with it.")
         }
+        .alert("You already have \(joining.map(CategoryTree.displayName) ?? "")", isPresented: Binding(get: { joining != nil }, set: { if !$0 { joining = nil } }), presenting: joining) { destination in
+            Button("Cancel", role: .cancel) {}
+            Button("Combine") { rename(to: destination, joins: true) }
+        } message: { _ in
+            Text("Every recipe in \(sectionName) moves there, and \(sectionName) goes away.")
+        }
     }
 
     // MARK: Layouts
@@ -125,7 +135,7 @@ struct ShelfPage: View {
                     }
                 VStack(alignment: .leading, spacing: 20) {
                     sectionRows
-                    if isRegular { cards(minimum: 260) } else { rows }
+                    if isRegular, !typeSize.isAccessibilitySize { cards(minimum: 260) } else { rows }
                 }
                 .padding(.top, 24)
                 .padding(.bottom, KitchenSpace.section)
@@ -197,35 +207,41 @@ struct ShelfPage: View {
         .shelfRootDrop(scope == nil)
     }
 
-    /// A row of sections, and one more for each section picked that has its own.
+    /// A row of sections, and one more for each section picked that has its own. Beside the band they wrap, having no full width to scroll across.
     @ViewBuilder
     private var sectionRows: some View {
         let rows = levels
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(rows, id: \.path) { parent in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            chip("All", path: parent.path, isOn: section.caseInsensitiveCompare(parent.path) == .orderedSame)
-                                .accessibilityLabel("All of \(parent.name)")
-                            ForEach(parent.children) { node in
-                                chip(node.name, path: node.path, isOn: CategoryTree.tag(section, isIn: node.path))
-                                    .categoryDragAndDrop(scope == nil ? node.path : nil, axis: .horizontal, cornerRadius: 18)
-                                    .contextMenu {
-                                        if scope == nil {
-                                            Button("Make It a Shelf", systemImage: "square.grid.2x2") {
-                                                turn { section = shelf }
-                                                Task { await library.moveCategory(node.path, toParent: nil, before: nil) }
-                                            }
-                                        }
-                                    }
-                            }
-                        }
+                    if isBeside {
+                        ChipFlow { chips(parent) }.padding(.horizontal, margin)
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { chips(parent) } }
+                            .contentMargins(.horizontal, margin, for: .scrollContent)
+                            .scrollClipDisabled()
                     }
-                    .contentMargins(.horizontal, margin, for: .scrollContent)
-                    .scrollClipDisabled()
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func chips(_ parent: CategoryNode) -> some View {
+        chip("All", path: parent.path, isOn: section.caseInsensitiveCompare(parent.path) == .orderedSame)
+            .accessibilityLabel("All of \(parent.name)")
+        ForEach(parent.children) { node in
+            chip(node.name, path: node.path, isOn: CategoryTree.tag(section, isIn: node.path))
+                .categoryDragAndDrop(scope == nil ? node.path : nil, axis: .horizontal, cornerRadius: 18)
+                .contextMenu {
+                    if scope == nil {
+                        Button("Make It a Shelf", systemImage: "square.grid.2x2") {
+                            turn { section = shelf }
+                            $kinds.keepShelf(node.path, movedTo: nil)
+                            Task { await library.moveCategory(node.path, toParent: nil, before: nil) }
+                        }
+                    }
+                }
         }
     }
 
@@ -352,19 +368,36 @@ struct ShelfPage: View {
     }
 
     private func rename() {
-        let old = section
+        let tree = library.categoryTree
+        guard let destination = CategoryTree.destination(renaming: section, to: newName, in: tree) else { return }
+        let isRecased = destination.caseInsensitiveCompare(section) == .orderedSame
+        if !isRecased, CategoryTree.node(at: destination, in: tree) != nil { joining = destination } else { rename(to: destination, joins: false) }
+    }
+
+    private func rename(to new: String, joins: Bool) {
+        let old = section, oldName = sectionName, oldChips = quickChipsRaw, oldKinds = kinds
+        let node = CategoryTree.node(at: old, in: library.categoryTree)
         Task {
-            guard let new = await library.renameCategory(old, to: newName) else { return }
-            quickChipsRaw = QuickChip.raw(QuickChip.parse(quickChipsRaw).map { chip in
-                guard case .tag(let path) = chip else { return chip }
-                return .tag(CategoryTree.rename(path, from: old, to: new))
-            })
-            if old == shelf {
-                kinds.rename(old, to: new)
-                shelf = CategoryTree.components(new).first ?? new
+            guard let undo = await library.renameCategory(old, to: new) else { return }
+            let newChips = QuickChip.renaming(old, to: new, in: oldChips)
+            if newChips != oldChips { quickChipsRaw = newChips }
+            if !joins, let node, CategoryTree.parent(of: old) == nil, CategoryTree.parent(of: new) == nil { kinds.rename(node, to: new) }
+            browsing?.filter.rename(old, to: new)
+            browsing?.browseFilter.rename(old, to: new)
+            show(new)
+            let newName = CategoryTree.displayName(new), newKinds = kinds
+            ToastCenter.shared.show(joins ? "“\(oldName)” is now part of “\(newName)”" : "“\(oldName)” is now “\(newName)”") {
+                await undo()
+                if quickChipsRaw == newChips { quickChipsRaw = oldChips }
+                if kinds == newKinds { kinds = oldKinds }
+                show(old)
             }
-            section = new
         }
+    }
+
+    private func show(_ path: String) {
+        shelf = CategoryTree.components(path).first ?? path
+        section = path
     }
 }
 

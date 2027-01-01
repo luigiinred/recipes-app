@@ -103,6 +103,13 @@ struct StoredTagKinds: DynamicProperty {
 }
 
 extension StoredTagKinds {
+    /// A section taken off its shelf becomes one, even under a name like Pasta.
+    @MainActor
+    func keepShelf(_ path: String, movedTo parent: String?) {
+        guard parent == nil, CategoryTree.parent(of: path) != nil, let name = CategoryTree.components(path).last else { return }
+        kinds.show(name, asFact: false)
+    }
+
     @MainActor
     func show(_ name: String, asFact: Bool) {
         let before = kinds

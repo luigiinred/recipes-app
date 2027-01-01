@@ -107,6 +107,16 @@ enum QuickChip: Hashable {
 
     static func raw(_ chips: [QuickChip]) -> String { chips.map(\.token).joined(separator: "\n") }
 
+    /// The chips with a tag's new name. Two that become the same are kept once.
+    static func renaming(_ path: String, to destination: String, in raw: String) -> String {
+        var chips: [QuickChip] = []
+        for chip in parse(raw) {
+            let renamed = if case .tag(let tag) = chip { QuickChip.tag(CategoryTree.rename(tag, from: path, to: destination)) } else { chip }
+            if !chips.contains(renamed) { chips.append(renamed) }
+        }
+        return Self.raw(chips)
+    }
+
     init?(token: String) {
         if token.hasPrefix("tag:") { self = .tag(String(token.dropFirst(4))) }
         else if let filter = QuickFilter(rawValue: token) { self = .filter(filter) }
@@ -189,6 +199,13 @@ struct HomeFilter: Equatable {
 
     mutating func toggleFact(_ name: String) {
         if guessed.contains(name) { guessed.remove(name) } else { guessed.insert(name) }
+    }
+
+    /// Follows a tag that was renamed, so a filter doesn't go on looking for the old name.
+    mutating func rename(_ path: String, to destination: String) {
+        if case .category(let scoped) = scope { scope = .category(CategoryTree.rename(scoped, from: path, to: destination)) }
+        tags = Set(tags.map { CategoryTree.rename($0, from: path, to: destination) })
+        guessed = Set(guessed.map { RecipeTags.isFactName($0) ? $0 : CategoryTree.rename($0, from: path, to: destination) })
     }
 
     func fitsTime(_ recipe: Recipe) -> Bool {
@@ -602,8 +619,8 @@ struct RecipesHomeView: View {
     }
 
     private func cards(_ items: [Recipe]) -> some View {
-        let asRows = isBrowsing && (isShort || !isRegular), shelfNames = shelfNames
-        return GridSection(title: nil, minimum: asRows ? 320 : 260, spacing: asRows ? 16 : isRegular ? 24 : 32) {
+        let asRows = isBrowsing && (isShort || !isRegular || typeSize.isAccessibilitySize), shelfNames = shelfNames
+        return GridSection(title: nil, minimum: asRows ? (isRegular && typeSize.isAccessibilitySize ? 420 : 320) : 260, spacing: asRows ? 16 : isRegular ? 24 : 32) {
             ForEach(items) { recipe in
                 Button { selection = recipe.id } label: {
                     if asRows { RecipeRow(recipe: recipe) } else { RecipeCard(recipe: recipe) }

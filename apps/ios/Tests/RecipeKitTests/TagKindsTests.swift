@@ -21,11 +21,21 @@ final class TagKindsTests: XCTestCase {
         XCTAssertEqual(stored.shelves(in: tree("Fish", "Weeknight", "Beef")).map(\.name), ["Fish"])
         XCTAssertEqual(stored.factNames(in: tree("Fish", "Weeknight")).last, "Weeknight")
         XCTAssertFalse(stored.factNames(in: tree("Fish")).contains("Fish"))
-        kinds.rename("weeknight", to: "Quick")
+        kinds.rename(tree("weeknight")[0], to: "Quick")
         XCTAssertTrue(kinds.isFact(tree("Quick")[0]))
         kinds.show("Fish", asFact: true)
         kinds.show("Quick", asFact: false)
         XCTAssertEqual(kinds.rawValue, "")
+    }
+
+    func testARenamedShelfStaysAShelf() {
+        var kinds = TagKinds()
+        kinds.rename(tree("Weeknight")[0], to: "Pasta")
+        XCTAssertFalse(kinds.isFact(tree("Pasta")[0]))
+        kinds.rename(tree("Pasta")[0], to: "Weeknight")
+        XCTAssertEqual(kinds, TagKinds())
+        kinds.rename(tree("Beef")[0], to: "Red Meat")
+        XCTAssertTrue(kinds.isFact(tree("Red Meat")[0]))
     }
 
     func testFactsSayWhatIsTaggedAndWhatIsGuessed() {

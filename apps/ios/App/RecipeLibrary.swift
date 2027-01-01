@@ -505,23 +505,17 @@ final class RecipeLibrary: ObservableObject {
         }
     }
 
-    /// Gives a category another name, carrying everything beneath it along. A name already in use joins the two.
-    func renameCategory(_ path: String, to name: String) async -> String? {
-        let destination = CategoryTree.normalized([CategoryTree.parent(of: path) ?? "", name].joined(separator: "/"))
-        guard !CategoryTree.normalized(name).isEmpty, destination != path else { return nil }
-        let changed = recipes.compactMap { recipe -> Recipe? in
-            let tags = RecipeTags.standardized(recipe.tags.map { CategoryTree.rename($0, from: path, to: destination) })
-            guard recipe.tags.contains(where: { CategoryTree.tag($0, isIn: path) }), tags != recipe.tags else { return nil }
-            var renamed = recipe
-            renamed.tags = tags
-            return renamed
+    /// Gives a category another path, carrying everything beneath it along, and returns what puts it back. Nil when it couldn't be saved.
+    func renameCategory(_ path: String, to destination: String) async -> (() async -> Void)? {
+        guard let library = await openedLibrary() else { return nil }
+        let result = await Task.detached { Result { try library.renameCategory(path, to: destination) } }.value
+        await reload()
+        switch result {
+        case .success(let rename): return { [self] in await perform { try $0.undo(rename) } }
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+            return nil
         }
-        let order = RecipeTags.standardized(categoryOrder.map { CategoryTree.rename($0, from: path, to: destination) })
-        await perform { library in
-            for recipe in changed { try library.recipes.save(recipe) }
-            try library.categoryOrder.save(order)
-        }
-        return destination
     }
 
     /// Takes a recipe out of a category by dropping its tags in that category and beneath it.
