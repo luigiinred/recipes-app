@@ -5,8 +5,10 @@ import SwiftUI
 struct RecipeImageView: View {
     @EnvironmentObject private var library: RecipeLibrary
     let recipe: Recipe
-    /// The food's size where the picture leads the page, and where it lands as the page opens.
+    /// The food's largest size where the picture leads the page, and where it lands as the page opens.
     var heroFoodSize: CGFloat?
+    /// The parts of the picture that bars, a sidebar or a button cover; the food is centered clear of them.
+    var heroInsets = EdgeInsets()
 
     @State private var loaded: CGImage?
     /// Stays true while a photo just added loads, so it fades in over the paper.
@@ -38,7 +40,14 @@ struct RecipeImageView: View {
     private var paper: some View {
         let food = FoodMatcher.match(recipe)
         if let heroFoodSize {
-            Rectangle().fill(food.paper.fill).overlay { FoodArt(food, size: heroFoodSize, angle: Food.tilt(for: recipe.id)).lands() }
+            Rectangle().fill(food.paper.fill).overlay {
+                GeometryReader { space in
+                    FoodArt(food, size: min(heroFoodSize, space.size.width, space.size.height), angle: Food.tilt(for: recipe.id))
+                        .lands()
+                        .frame(width: space.size.width, height: space.size.height)
+                }
+                .padding(heroInsets)
+            }
         } else {
             PaperPicture(food: food, angle: Food.tilt(for: recipe.id))
         }
