@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// Writes the cut-paper app icons and their picker pictures from app-store/design/templates/app-icons.mjs. Needs rsvg-convert (brew install librsvg).
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { iconLayer, icons } from '../app-store/design/templates/app-icons.mjs';
+
+const app = path.join(import.meta.dirname, '../App');
+const appearances = { 'art.svg': '', 'art-dark.svg': 'dark', 'art-tinted.svg': 'tinted' };
+
+for (const [name, { ground, pieces }] of Object.entries(icons)) {
+  const bundle = path.join(app, name === 'Pot' ? 'AppIcon.icon' : `AppIcons/${name}.icon`);
+  for (const [file, mode] of Object.entries(appearances)) fs.writeFileSync(path.join(bundle, 'Assets', file), iconLayer(pieces(), mode));
+  const fill = [0, 2, 4].map(i => (parseInt(ground.slice(i, i + 2), 16) / 255).toFixed(5)).join(',');
+  fs.writeFileSync(path.join(bundle, 'icon.json'), JSON.stringify({
+    fill: { solid: `srgb:${fill},1.00000` },
+    groups: [{
+      layers: [{
+        glass: false,
+        'image-name-specializations': Object.entries(appearances).map(([value, appearance]) => appearance ? { appearance, value } : { value }),
+        name: 'art',
+      }],
+      shadow: { kind: 'none', opacity: 0.5 },
+      translucency: { enabled: false, value: 0.5 },
+    }],
+    'supported-platforms': { circles: ['watchOS'], squares: 'shared' },
+  }, null, 2) + '\n');
+  const picture = path.join(app, `AppIcons/AppIconPreviews.xcassets/${name}Preview.imageset/${name}.png`);
+  execFileSync('rsvg-convert', ['-w', '512', '-h', '512', '-b', `#${ground}`, '-o', picture], { input: iconLayer(pieces()) });
+}
+console.log(`${Object.keys(icons).length} icons`);

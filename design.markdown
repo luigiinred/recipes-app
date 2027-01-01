@@ -42,16 +42,18 @@ Anything the app draws itself is flat paper with a cut-out food: a recipe with n
 
 ### App icon and brand
 
-The default icon is a red pot on yellow, cut from flat paper shapes with a cream edge. It has one opaque, non-glass layer (`art.svg`) over a solid fill, so it stays crisp when small.
+The default icon is a red lidded pot on yellow, cut from the same paper as the foods: scissor curves, a small shadow under each sheet and a hairline of white paper at its edge. It has one opaque, non-glass layer over a solid fill, so it stays crisp when small.
 
 | Role | Hex |
 |---|---|
 | Background | `#FFC42E` |
-| Pot, lid and shadow | `#E23D28`, `#F4543C`, `#B92A18` |
-| Paper edge | `#FFF6E6` |
+| Pot, lid and rim | `#D5341F`, `#F4543C`, `#A3281B` |
+| Paper edge | `#FFFBF1` |
 | Knob | `#33190B` |
 
-`apps/ios/App/AppIcon.icon` is the source of truth. The other choices in Settings → Appearance are in `apps/ios/App/AppIcons/`, each with its own background color, plus `Classic.icon`, the earlier fork, spoon and book. A new choice needs its `.icon` file, a preview in `AppIconPreviews.xcassets`, a case in `AppIconChoice` and its name in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. `Design/AppIcon/` holds an older, brown version and isn't used.
+The layer has three drawings: `art.svg`, `art-dark.svg`, where the darkest papers turn brown so they show on black, and `art-tinted.svg`, a light gray version for tinted and clear icons.
+
+The source of truth is `apps/ios/app-store/design/templates/app-icons.mjs`; `apps/ios/bin/export-app-icons` writes `apps/ios/App/AppIcon.icon`, the other icons and the picker pictures from it. The other choices in Settings → Appearance are in `apps/ios/App/AppIcons/`, each with its own background color, plus `Classic.icon`, the earlier fork, spoon and book. A new choice needs its drawing, its `.icon` file, a preview in `AppIconPreviews.xcassets`, a case in `AppIconChoice` and its name in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. `Design/AppIcon/` holds an older, brown version and isn't used.
 
 ### Marketing and App Store art
 
