@@ -13,7 +13,7 @@ The system SHALL store each subscription as a feed with `id`, `url`, `title` and
 - **THEN** a feed with its feed URL and title is saved
 
 ### Requirement: Discover page
-Discover SHALL list the newest posts of everything followed, newest day first, each with its maker's name, its age and a save button. The newest post with a photo leads. A row of names filters the page to one site or one cookbook; those with something new come first, and the order holds until the page is left or refreshed. Posts viewed before the visit are hidden unless Show Viewed Posts is on. Mark All as Viewed can be undone. A wide screen shows columns; iPhone landscape and an unfolded iPhone Duo keep the lead beside the rest. Anyone who chose One at a Time keeps it, and the menu offers Show as List.
+Discover SHALL list the newest posts of everything followed, newest first under Today, Yesterday, Past Week and then each month, each with its maker's name, its age and a save button. The newest post with a photo leads. A row of names filters the page to one site or one cookbook; those with something new come first, and the order holds until the page is left or refreshed. Posts viewed before the visit are hidden unless Show Viewed Posts is on. Mark All as Viewed can be undone. A wide screen shows columns; iPhone landscape has the names across the full width with the lead beside the newest posts, and an unfolded iPhone Duo keeps the lead on its left page. Anyone who chose One at a Time keeps it, and the menu offers Show as List.
 
 #### Scenario: Nobody followed
 - **WHEN** someone who follows nothing opens Discover
@@ -62,7 +62,7 @@ The system SHALL accept either a feed URL or a site URL, prefixing "https://" wh
 - **THEN** the linked feed is saved with the feed's own title
 
 ### Requirement: Parsing RSS and Atom
-The system SHALL read RSS, Atom and RDF feeds into posts with a title, link (resolved against the feed URL), optional published date, a plain-text summary of at most 240 characters, and an optional image taken from an image enclosure, a media thumbnail or content, or the first `<img>` in the summary. Posts without a title or link are dropped, and a document that is not a feed is rejected with "That address isn't an RSS or Atom feed."
+The system SHALL read RSS, Atom and RDF feeds into posts with a title, link (resolved against the feed URL), optional published date, a plain-text summary of at most 240 characters, and an optional image taken from an image enclosure, a media thumbnail or content, or the first `<img>` in the summary. Posts without a title or a web link are dropped, and a document that is not a feed is rejected with "That address isn't an RSS or Atom feed."
 
 #### Scenario: Atom entry
 - **WHEN** an Atom feed titled "Atom Eats" with an entry "Tart" linking to https://example.com/tart is parsed
