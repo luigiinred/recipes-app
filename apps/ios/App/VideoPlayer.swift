@@ -13,7 +13,8 @@ final class VideoPlayerController: ObservableObject {
     @Published fileprivate(set) var canPictureInPicture = false
     @Published fileprivate(set) var isPictureInPicture = false
     private(set) var startSeconds = 0
-    fileprivate weak var webView: WKWebView?
+    /// Kept while the page lays itself out differently, as when the phone turns, so the video plays on.
+    fileprivate var webView: WKWebView?
     fileprivate var isReady = false
     fileprivate var videoFrame: WKFrameInfo?
     fileprivate var video: RecipeVideo?
@@ -52,6 +53,25 @@ final class VideoPlayerController: ObservableObject {
         }
     }
 
+    func resume() {
+        if case .facebook = video {
+            runInVideoFrame("document.querySelector('video').play(); 0")
+        } else {
+            webView?.evaluateJavaScript("if (player && player.playVideo) { player.playVideo(); }")
+        }
+    }
+
+    /// Puts the poster back.
+    func close() {
+        pause()
+        isShown = false
+        isPlaying = false
+        isReady = false
+        canPictureInPicture = false
+        videoFrame = nil
+        webView = nil
+    }
+
     fileprivate func seek(to seconds: Int) {
         if case .facebook = video {
             runInVideoFrame("var v = document.querySelector('video'); v.muted = false; v.currentTime = \(seconds); v.play(); 0")
@@ -79,7 +99,21 @@ struct VideoPlayerWebView: PlatformViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(controller) }
 
+    private func makeContainer(_ context: Context) -> PlatformView {
+        let container = PlatformView()
+        let webView = makeWebView(context)
+        webView.frame = container.bounds
+        #if os(iOS)
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        #else
+        webView.autoresizingMask = [.width, .height]
+        #endif
+        container.addSubview(webView)
+        return container
+    }
+
     private func makeWebView(_ context: Context) -> WKWebView {
+        if let webView = controller.webView, controller.video == video { return webView }
         let configuration = WKWebViewConfiguration()
         #if os(iOS)
         configuration.allowsInlineMediaPlayback = true
@@ -106,11 +140,11 @@ struct VideoPlayerWebView: PlatformViewRepresentable {
     }
 
     #if os(iOS)
-    func makeUIView(context: Context) -> WKWebView { makeWebView(context) }
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func makeUIView(context: Context) -> UIView { makeContainer(context) }
+    func updateUIView(_ view: UIView, context: Context) {}
     #else
-    func makeNSView(context: Context) -> WKWebView { makeWebView(context) }
-    func updateNSView(_ view: WKWebView, context: Context) {}
+    func makeNSView(context: Context) -> NSView { makeContainer(context) }
+    func updateNSView(_ view: NSView, context: Context) {}
     #endif
 
     // YouTube rejects embeds that don't identify the host app (errors 152/153), so use the bundle ID as the origin.
@@ -180,13 +214,14 @@ struct VideoPlayerWebView: PlatformViewRepresentable {
     """
 
     final class Coordinator: NSObject, WKScriptMessageHandler {
-        let controller: VideoPlayerController
+        weak var controller: VideoPlayerController?
         init(_ controller: VideoPlayerController) { self.controller = controller }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? String else { return }
             let frame = message.frameInfo
             Task { @MainActor in
+                guard let controller else { return }
                 if body == "ready" {
                     controller.isReady = true
                 } else if body == "frame:ready" {
@@ -212,8 +247,10 @@ struct VideoPlayerWebView: PlatformViewRepresentable {
 
 #if os(iOS)
 typealias PlatformViewRepresentable = UIViewRepresentable
+typealias PlatformView = UIView
 #else
 typealias PlatformViewRepresentable = NSViewRepresentable
+typealias PlatformView = NSView
 #endif
 
 struct VideoEmbed: View {
@@ -229,10 +266,30 @@ struct VideoEmbed: View {
     var viewportHeight: CGFloat = 0
     /// A small player without the "Open in" row.
     var isCompact = false
+    /// Square corners, for a player that runs to the screen edges.
+    var isEdgeToEdge = false
+    /// How far the page runs on past the video's trailing edge, so a trailing corner is the page's rather than the video's.
+    var trailingReach: CGFloat = 0
+    var showsOpenLink = true
+    /// For a player the page doesn't scroll: swiping it down pops it out into a corner.
+    var popOut: PopOut?
+    /// Brings the page back to where the video sits at full size.
+    var onExpand: () -> Void = {}
     @State private var width: CGFloat = 0
     @State private var aspect: Double = 16 / 9
-    @State private var corner = MiniCorner.topTrailing
+    @AppStorage("videoMiniCorner") private var corner = MiniCorner.topTrailing
+    @AppStorage("videoMiniZoom") private var zoom = 1.0
     @State private var drag = CGSize.zero
+    @GestureState private var pinch = 1.0
+    /// Closed in its corner, the poster stays in the page until the video plays again.
+    @State private var isClosed = false
+
+    struct PopOut {
+        @Binding var isPopped: Bool
+        /// Where the popped video's top can go and its bottom can reach, from the held player's top.
+        let top: CGFloat
+        let bottom: CGFloat
+    }
 
     private static let maxHeight: CGFloat = 560
     private static let compactMaxHeight: CGFloat = 150
@@ -242,17 +299,32 @@ struct VideoEmbed: View {
 
     private var miniScale: CGFloat {
         guard width > 0 else { return 1 }
-        return min(1, (width < 500 ? 168 : 280) / width)
+        let base: CGFloat = width < 500 ? 168 : 280
+        return min(1, 0.92, max(132, base * zoom * pinch) / width)
+    }
+
+    private var miniHeight: CGFloat { min(width / aspect, Self.maxHeight) * miniScale }
+
+    private func dockOffset(_ progress: CGFloat) -> CGFloat {
+        if let popOut { return (corner.isBottom ? popOut.bottom - miniHeight : popOut.top) * progress }
+        guard !isClosed else { return 0 }
+        return max(0, scrolled - Self.pinMargin + (corner.isBottom ? (bottomDock + Self.pinMargin) * progress : 0))
+    }
+
+    private var sideOffset: CGFloat {
+        let margin: CGFloat = isEdgeToEdge ? 12 : 0
+        return corner.isLeading ? margin : trailingReach - margin
     }
 
     /// How far the pinned video sits below the top edge once it has docked at the bottom of the screen.
     private var bottomDock: CGFloat {
         guard viewportHeight > 0, width > 0 else { return 0 }
-        return viewportHeight - min(width / aspect, Self.maxHeight) * miniScale - 2 * Self.pinMargin - Self.pageInset
+        return viewportHeight - miniHeight - 2 * Self.pinMargin - Self.pageInset
     }
 
     var body: some View {
-        let progress = min(1, max(0, scrolled / Self.shrinkDistance))
+        let progress: CGFloat = if let popOut { popOut.isPopped ? 1 : 0 } else { isClosed ? 0 : min(1, max(0, scrolled / Self.shrinkDistance)) }
+        let isMini = progress >= 1 && !isCompact
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
                 if controller.isShown {
@@ -264,23 +336,30 @@ struct VideoEmbed: View {
             .aspectRatio(aspect, contentMode: .fit)
             .frame(maxHeight: isCompact ? Self.compactMaxHeight : Self.maxHeight)
             .background(.black)
-            .clipShape(RoundedRectangle(cornerRadius: isCompact ? 12 : 16 - 8 * progress))
+            .clipShape(RoundedRectangle(cornerRadius: isCompact ? 12 : (isEdgeToEdge ? 0 : 16) * (1 - progress) + 12 / miniScale * progress, style: .continuous))
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .task(id: video) { aspect = await Self.ratio(for: video) }
-            .overlay(alignment: .top) { if progress >= 1, !isCompact { dragHandle } }
+            .overlay { if isMini { miniControls } }
+            .overlay {
+                if isMini { RoundedRectangle(cornerRadius: 12 / miniScale, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 1 / miniScale).allowsHitTesting(false) }
+            }
+            #if os(iOS)
+            .gesture(VideoPan(isEnabled: isMini || (popOut != nil && controller.isShown), onlyDown: !isMini) { drag = $0 } ended: { panEnded($0, isMini: isMini) })
+            #endif
             .overlay(alignment: .topLeading) {
-                if controller.canPictureInPicture, !controller.isPictureInPicture { pictureInPictureButton }
+                if !isMini, controller.canPictureInPicture, !controller.isPictureInPicture { pictureInPictureButton }
             }
             .scaleEffect(1 - (1 - miniScale) * progress, anchor: corner.isLeading ? .topLeading : .topTrailing)
-            .offset(y: max(0, scrolled - Self.pinMargin + (corner.isBottom ? (bottomDock + Self.pinMargin) * progress : 0)))
+            .offset(x: sideOffset * progress, y: dockOffset(progress))
             .offset(drag)
             .shadow(color: .black.opacity(isCompact ? 0.25 : 0.3 * progress), radius: isCompact ? 8 : 10 * progress, y: 4)
+            .onChange(of: controller.isShown) { _, shown in if shown { isClosed = false } }
 
             if let message = controller.errorMessage {
                 WarningLabel(message: message, tint: .orange).appFont(.footnote)
             }
-            if !isCompact, let url = URL(string: video.link(at: controller.startSeconds)) {
+            if !isCompact, showsOpenLink, let url = URL(string: video.link(at: controller.startSeconds)) {
                 Link(destination: url) { Label("Open in \(video.siteName)", systemImage: "arrow.up.right.square") }
                     .appFont(.footnote)
                     .foregroundStyle(Theme.accent)
@@ -288,27 +367,75 @@ struct VideoEmbed: View {
         }
     }
 
-    /// Web views swallow touches, so the pinned video is moved by a handle along its top edge.
-    private var dragHandle: some View {
-        Color.clear
-            .frame(height: 56)
-            .overlay(alignment: .top) {
-                Capsule().fill(.white.opacity(0.7)).frame(width: 56, height: 6).padding(.top, 10)
-                    .shadow(color: .black.opacity(0.4), radius: 2)
-            }
+    /// Covers the web view, which would swallow the touches that move, resize and expand the small player.
+    private var miniControls: some View {
+        Color.black.opacity(0.001)
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(coordinateSpace: .global)
-                    .onChanged { drag = $0.translation }
-                    .onEnded { value in
-                        let end = value.predictedEndTranslation
-                        withAnimation(.spring(duration: 0.35)) {
-                            corner = corner.moved(by: end)
-                            drag = .zero
-                        }
-                    }
+            .onTapGesture(perform: expand)
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .updating($pinch) { value, pinch, _ in pinch = value.magnification }
+                    .onEnded { value in zoom = min(2, max(0.75, zoom * value.magnification)) }
             )
-            .accessibilityLabel("Move video")
+            #if os(macOS)
+            .gesture(DragGesture(coordinateSpace: .global).onChanged { drag = $0.translation }.onEnded { panEnded($0.predictedEndTranslation, isMini: true) })
+            #endif
+            .accessibilityElement()
+            .accessibilityLabel("Small video player")
+            .accessibilityHint("Expands the video")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, expand)
+            .accessibilityAction(named: "Move to Next Corner") { withAnimation(.snappy) { corner = corner.next } }
+            .accessibilityAction(named: zoom > 1 ? "Make Smaller" : "Make Larger") { withAnimation(.snappy) { zoom = zoom > 1 ? 1 : 1.6 } }
+            .accessibilityIdentifier("video.mini")
+            .overlay(alignment: .topTrailing) {
+                miniButton("Close Video", symbol: "xmark") {
+                    withAnimation(.snappy) {
+                        isClosed = true
+                        popOut?.isPopped = false
+                        controller.close()
+                    }
+                }
+                .scaleEffect(1 / miniScale, anchor: .topTrailing)
+            }
+            .overlay(alignment: .bottomLeading) {
+                if controller.isShown {
+                    miniButton(controller.isPlaying ? "Pause" : "Play", symbol: controller.isPlaying ? "pause.fill" : "play.fill") {
+                        if controller.isPlaying { controller.pause() } else { controller.resume() }
+                    }
+                    .scaleEffect(1 / miniScale, anchor: .bottomLeading)
+                }
+            }
+    }
+
+    private func miniButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(Color(white: 0.22).opacity(0.92), in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.25)) }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
+    private func expand() {
+        if let popOut { withAnimation(.smooth) { popOut.isPopped = false } } else { onExpand() }
+    }
+
+    private func panEnded(_ end: CGSize, isMini: Bool) {
+        withAnimation(.spring(duration: 0.35)) {
+            if isMini {
+                corner = corner.moved(by: end)
+            } else if end.height > 120 {
+                popOut?.isPopped = true
+            }
+            drag = .zero
+        }
     }
 
     private var pictureInPictureButton: some View {
@@ -368,8 +495,18 @@ struct VideoEmbed: View {
 }
 
 /// Where the pinned video docks while the page scrolls.
-private enum MiniCorner {
+private enum MiniCorner: String {
     case topLeading, topTrailing, bottomLeading, bottomTrailing
+
+    /// Clockwise.
+    var next: MiniCorner {
+        switch self {
+        case .topLeading: .topTrailing
+        case .topTrailing: .bottomTrailing
+        case .bottomTrailing: .bottomLeading
+        case .bottomLeading: .topLeading
+        }
+    }
 
     var isLeading: Bool { self == .topLeading || self == .bottomLeading }
     var isBottom: Bool { self == .bottomLeading || self == .bottomTrailing }
@@ -386,3 +523,76 @@ private enum MiniCorner {
         }
     }
 }
+
+#if os(iOS)
+/// Moves the video from anywhere on it, beside the web view's own touches.
+private struct VideoPan: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    /// Only a downward pan starts, leaving sideways ones to the player's scrubber.
+    let onlyDown: Bool
+    let changed: (CGSize) -> Void
+    let ended: (CGSize) -> Void
+
+    init(isEnabled: Bool, onlyDown: Bool, changed: @escaping (CGSize) -> Void, ended: @escaping (CGSize) -> Void) {
+        self.isEnabled = isEnabled
+        self.onlyDown = onlyDown
+        self.changed = changed
+        self.ended = ended
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        pan.isEnabled = isEnabled
+        context.coordinator.onlyDown = onlyDown
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let moved = pan.translation(in: pan.view?.window)
+        switch pan.state {
+        case .changed: changed(CGSize(width: onlyDown ? 0 : moved.x, height: onlyDown ? max(0, moved.y) : moved.y))
+        case .ended:
+            let speed = pan.velocity(in: pan.view?.window)
+            ended(CGSize(width: moved.x + speed.x * 0.2, height: moved.y + speed.y * 0.2))
+        case .cancelled, .failed: ended(.zero)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onlyDown = false
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard onlyDown, let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return velocity.y > abs(velocity.x)
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            !isPagePan(other)
+        }
+
+        // The page's scroll and its swipe down to close both wait until this pan has passed on the touch.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            isPagePan(other)
+        }
+
+        private func isPagePan(_ other: UIGestureRecognizer) -> Bool {
+            guard other is UIPanGestureRecognizer else { return false }
+            var view = other.view
+            while let current = view {
+                if current is WKWebView { return false }
+                view = current.superview
+            }
+            return true
+        }
+    }
+}
+#endif
