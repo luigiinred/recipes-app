@@ -158,6 +158,17 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual(mealie.recipeNames.count, 0)
     }
 
+    func testAnEmptiedLibraryIsNotSentToMealieAsDeletions() async throws {
+        for title in ["Pasta", "Stew"] { try save(Recipe(title: title)) }
+        try await makeSync().sync()
+        try library.eraseAll()
+        do {
+            try await makeSync().sync()
+            XCTFail("Expected the safeguard to stop the pass")
+        } catch MealieError.tooManyDeletions {}
+        XCTAssertEqual(mealie.recipeNames, ["Pasta", "Stew"])
+    }
+
     func testLosingTheSyncStateAdoptsRecipesInsteadOfDuplicatingThem() async throws {
         try save(Recipe(title: "Pasta", ingredients: ["pasta"], steps: ["Boil."]))
         try await makeSync().sync()
