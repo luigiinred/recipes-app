@@ -154,13 +154,7 @@ struct CleanupSuggestionCard: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Not Now")
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 14)
-        .padding(.vertical, 12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
-        .frame(maxWidth: 560)
+        .bottomCard()
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .panel(isPresented: $reviewing) { CleanupReviewSheet(recipe: recipe, cleanup: cleanup) }
     }
