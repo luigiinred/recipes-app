@@ -195,7 +195,7 @@ public enum FoodMatcher {
         add(.loaf, "sourdough, focaccia, ciabatta, brioche, challah, baguette, french bread, garlic bread, soda bread, rye bread, knead bread.")
         add(.croissant, "croissant, danish, pain au chocolat.")
         add(.flatbread, "flatbread, naan, pita, pitta, roti, chapati, paratha, tortilla, naan bread, pita bread")
-        add(.biscuits, "biscuit, scone, biscuits and gravy.")
+        add(.biscuits, "yorkshire pudding, biscuit, scone, biscuits and gravy.")
         add(.cinnamonRoll, "cinnamon roll, cinnamon bun, sticky bun, orange roll, sweet roll")
         add(.muffin, "muffin")
         add(.cupcake, "cupcake, frosting, buttercream, icing")

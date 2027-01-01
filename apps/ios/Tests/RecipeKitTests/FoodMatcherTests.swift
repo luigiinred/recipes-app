@@ -64,6 +64,7 @@ struct FoodMatcherTests {
         ("Peanut Butter Cookies", .cookie),
         ("Vegan Chocolate Cake", .chocolateCake),
         ("Carrot Cake", .cake),
+        ("Yorkshire Puddings", .biscuits),
         ("Orange Rolls", .cinnamonRoll),
         ("Curry Roasted Carrots", .carrot),
         ("Tom Kha Gai", .vegetableSoup),
