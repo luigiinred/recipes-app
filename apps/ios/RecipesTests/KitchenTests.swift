@@ -157,4 +157,19 @@ struct KitchenTests {
         back.restore(saved)
         #expect(CookSession(restoringFrom: defaults).cooking(timers: [])?.step == 2)
     }
+
+    @Test("a look at the first step isn't cooking, unless a timer was started")
+    func aLookIsNotCooking() {
+        let session = CookSession(), recipe = Recipe(title: "Soup", steps: ["One", "Two"])
+        session.start(recipe)
+        #expect(session.cooking(timers: []) != nil)
+        session.isPresented = false
+        #expect(session.cooking(timers: []) == nil)
+        let timer = CookTimer(label: "Soup", recipeID: recipe.id, duration: 600, endsAt: Date(timeIntervalSinceNow: 600))
+        #expect(session.cooking(timers: [timer]) != nil)
+        session.isPresented = true
+        session.stepIndex[recipe.id] = 1
+        session.isPresented = false
+        #expect(session.cooking(timers: [])?.step == 1)
+    }
 }

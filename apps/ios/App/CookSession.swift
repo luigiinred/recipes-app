@@ -85,8 +85,10 @@ final class CookSession: ObservableObject {
     /// The session as `NextMeal` reads it, kept alive by the last timer still running.
     func cooking(timers: [CookTimer]) -> NextMeal.Cooking? {
         guard let current, let lastActive else { return nil }
-        return NextMeal.Cooking(recipeID: current, step: stepIndex[current] ?? 0, lastActive: lastActive,
-                                timerEndsAt: timers.filter { $0.recipeID == current }.map(\.endsAt).max())
+        let step = stepIndex[current] ?? 0, timerEndsAt = timers.filter { $0.recipeID == current }.map(\.endsAt).max()
+        // A look at the first step isn't cooking, and would hide the next meal for hours.
+        guard isPresented || step > 0 || timerEndsAt != nil else { return nil }
+        return NextMeal.Cooking(recipeID: current, step: step, lastActive: lastActive, timerEndsAt: timerEndsAt)
     }
 
     private var saved: Saved? {
