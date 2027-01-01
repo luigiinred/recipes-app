@@ -14,6 +14,7 @@ struct CookModeView: View {
     @Environment(\.appearance) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingIngredients = false
+    @State private var openTimer: CookTimer?
     @State private var recipeColor: RecipeColor?
     private var palette = RecipePalette()
     @State private var risen = false
@@ -55,6 +56,7 @@ struct CookModeView: View {
     #endif
     /// Room at the bottom of a step so its last line can scroll clear of the floating buttons.
     private static let floatingControlsClearance: CGFloat = 96
+    private static let stepWidth: CGFloat = 820
     private static let timerScheme = "recipes-timer"
 
     var body: some View {
@@ -73,7 +75,6 @@ struct CookModeView: View {
                         if beside {
                             HStack(spacing: 0) {
                                 IngredientChecklist(recipe: recipe)
-                                    .contentMargins(.bottom, timers.timers.isEmpty ? 0 : Self.floatingControlsClearance, for: .scrollContent)
                                     .contentMargins(.top, hasBand ? 12 : 0, for: .scrollContent)
                                     .padding(.top, videoHeight)
                                     .frame(width: listWidth)
@@ -120,7 +121,7 @@ struct CookModeView: View {
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    if let recipe { controls(recipe, wide: wide) }
+                    if let recipe { controls(recipe, wide: wide, stepsStart: beside ? fold?.maxX ?? listWidth : 0, short: short) }
                 }
                 #if os(iOS)
                 .toolbar { toolbarContent }
@@ -155,6 +156,7 @@ struct CookModeView: View {
         .sheet(isPresented: $showingIngredients) {
             if let recipe { IngredientsSheet(recipe: recipe) }
         }
+        .sheet(item: $openTimer) { TimerSheet(timer: $0).recipeTinted(tint) }
         #if os(macOS)
         .frame(minWidth: 760, minHeight: 600)
         #endif
@@ -279,7 +281,7 @@ struct CookModeView: View {
                               let seconds = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                                 .queryItems?.first(where: { $0.name == "seconds" })?.value.flatMap(Int.init)
                         else { return .systemAction }
-                        timers.start(label: "\(recipe.title) · step \(index + 1)", recipeID: recipe.id, seconds: seconds)
+                        openTimer = timers.start(label: "\(recipe.title) · step \(index + 1)", recipeID: recipe.id, seconds: seconds)
                         return .handled
                     })
                 CookStepIngredients(recipe: recipe, step: index)
@@ -288,7 +290,7 @@ struct CookModeView: View {
             .padding(.horizontal, Self.margin)
             .padding(.top, 12)
             .padding(.bottom, Self.floatingControlsClearance)
-            .frame(maxWidth: 820, alignment: .leading)
+            .frame(maxWidth: Self.stepWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
     }
@@ -328,12 +330,13 @@ struct CookModeView: View {
     }
 
     @ViewBuilder
-    private func controls(_ recipe: Recipe, wide: Bool) -> some View {
+    private func controls(_ recipe: Recipe, wide: Bool, stepsStart: CGFloat, short: Bool) -> some View {
         let showsTimers = !timers.timers.isEmpty
         if showsTimers || !wide {
             ZStack(alignment: .bottomTrailing) {
                 if showsTimers {
-                    TimerStrip().padding(.trailing, wide ? 0 : 72)
+                    TimerStrip(recipe: recipe, alignment: short ? .trailing : .leading) { openTimer = $0 }
+                        .padding(.trailing, wide ? 0 : 72)
                 }
                 if !wide {
                     Button { showingIngredients = true } label: {
@@ -348,6 +351,9 @@ struct CookModeView: View {
             }
             .frame(maxWidth: .infinity, alignment: .bottomTrailing)
             .padding(.horizontal, Self.margin)
+            .frame(maxWidth: Self.stepWidth)
+            .frame(maxWidth: .infinity)
+            .padding(.leading, stepsStart)
             .padding(.bottom, 8)
         }
     }
@@ -489,46 +495,105 @@ struct CookVideo: View {
 struct TimerStrip: View {
     @EnvironmentObject private var timers: TimerCenter
     @Environment(\.referenceDate) private var referenceDate
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let recipe: Recipe
+    /// Trailing on a phone on its side, where chips at the leading edge would cover the start of each line.
+    let alignment: UnitPoint
+    let open: (CookTimer) -> Void
+    private static let fade: CGFloat = 16
+
+    /// A ringing timer leads, so it can't be the one scrolled out of sight.
+    private var soonestFirst: [CookTimer] { timers.timers.sorted { $0.endsAt < $1.endsAt } }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(timers.timers) { timer in
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        TimerChip(timer: timer, remaining: timer.remaining(at: referenceDate ?? context.date)) {
+                ForEach(soonestFirst) { timer in
+                    let isForThisRecipe = timer.recipeID == nil || timer.recipeID == recipe.id
+                    TimelineView(.periodic(from: timer.ticksFrom, by: 1)) { context in
+                        TimerChip(
+                            timer: timer, detail: isForThisRecipe ? timer.step ?? timer.dish : timer.dish,
+                            remaining: timer.remaining(at: referenceDate ?? context.date), isCompact: timers.timers.count > 1
+                        ) {
+                            open(timer)
+                        } cancel: {
                             timers.cancel(timer)
                         }
                     }
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, 8)
+            .padding(.trailing, Self.fade)
+            .animation(reduceMotion ? nil : .snappy, value: soonestFirst.map(\.id))
         }
+        .defaultScrollAnchor(alignment, for: .alignment)
+        .mask {
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Self.fade)
+            }
+        }
+        .padding(.vertical, -8)
     }
 }
 
 private struct TimerChip: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.appearance) private var appearance
+    @Environment(\.self) private var environment
     let timer: CookTimer
+    let detail: String
     let remaining: Int
-    let dismiss: () -> Void
+    /// Stacks the time over its step so more timers fit side by side.
+    let isCompact: Bool
+    let open: () -> Void
+    let cancel: () -> Void
+
+    /// Tints the glass, which alone lets the words behind a chip run into its own.
+    private var surface: Color {
+        #if os(iOS)
+        appearance.surface ?? Color(uiColor: .secondarySystemGroupedBackground)
+        #else
+        appearance.surface ?? Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
 
     var body: some View {
         let done = remaining == 0
-        HStack(spacing: 8) {
-            Text(done ? "Done" : formatTimer(remaining))
-                .appFont(.headline, weight: .semibold).monospacedDigit()
-            Text(timer.label)
-                .appFont(.caption).lineLimit(1)
-                .foregroundStyle(done ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.secondary))
-                .frame(maxWidth: 120, alignment: .leading)
-            Button(action: dismiss) { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.plain)
-                .opacity(0.7)
-                .accessibilityLabel(done ? "Dismiss timer" : "Cancel timer")
+        let label = accent.label(in: environment)
+        Button(action: open) {
+            HStack(spacing: isCompact ? 8 : 10) {
+                if done {
+                    Image(systemName: "bell.fill").appFont(.headline).frame(width: 36, height: 36)
+                } else {
+                    Circle().fill(.well)
+                        .overlay { TimerWedge(fraction: Double(remaining) / Double(max(timer.duration, 1))).fill(accent) }
+                        .frame(width: 36, height: 36)
+                }
+                let layout = isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: -2)) : AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    Text(done ? "Done" : formatTimer(remaining))
+                        .appFont(.title3, weight: .heavy).monospacedDigit()
+                    Text(detail)
+                        .appFont(isCompact ? .footnote : .subheadline)
+                        .foregroundStyle(done ? AnyShapeStyle(label) : AnyShapeStyle(.secondary))
+                        .frame(maxWidth: 140, alignment: .leading)
+                }
+                .lineLimit(1)
+                .fixedSize()
+            }
+            .foregroundStyle(done ? AnyShapeStyle(label) : AnyShapeStyle(.primary))
+            .padding(.leading, 8).padding(.trailing, isCompact ? 14 : 18)
+            .frame(minHeight: 52)
+            .contentShape(Capsule())
         }
-        .foregroundStyle(done ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.primary))
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .glassEffect(done ? .regular.tint(accent) : .regular, in: Capsule())
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(done ? accent : surface.opacity(0.7)).interactive(), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Timer, \(timer.stepAndDish)")
+        .accessibilityValue(done ? "Done" : Duration.seconds(remaining).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
+        .accessibilityHint("Opens the dial")
+        .accessibilityAction(named: done ? "Stop" : "Cancel Timer", cancel)
     }
 }
 

@@ -27,14 +27,18 @@ enum TimerAlarms {
             tintColor: accent
         )
         let configuration = AlarmManager.AlarmConfiguration<TimerAlarmMetadata>.timer(
-            duration: Double(timer.duration),
+            duration: timer.ringsIn,
             attributes: attributes,
             secondaryIntent: timer.recipeID.map { OpenCookModeIntent(recipeID: $0) }
         )
         return (try? await manager.schedule(id: timer.id, configuration: configuration)) != nil
     }
 
+    static var isDenied: Bool { AlarmManager.shared.authorizationState == .denied }
+
     static func cancel(_ id: UUID) {
+        // A ringing alarm has to be stopped; only a waiting one can be cancelled.
+        try? AlarmManager.shared.stop(id: id)
         try? AlarmManager.shared.cancel(id: id)
     }
 
