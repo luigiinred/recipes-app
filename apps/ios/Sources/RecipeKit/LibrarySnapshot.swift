@@ -79,33 +79,62 @@ public struct LocalLibraryCache: Sendable {
         pruneThumbnails(keeping: Set(snapshot.imageStamps.keys).union(snapshot.stepImageStamps.keys))
     }
 
-    /// The cached thumbnail, only while it was made from the photo with this modification stamp.
-    public func thumbnail(for id: UUID, stamp: Date) -> CGImage? {
-        let url = thumbnailURL(for: id)
-        guard let cached = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-              abs(cached.timeIntervalSince(stamp)) < 1,
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    /// The cached thumbnail, decoded and ready to draw, only while it was made from the photo with this modification stamp.
+    /// A missing small one is made from the large one.
+    public func thumbnail(for id: UUID, stamp: Date, size: PhotoSize = .large) -> CGImage? {
+        if let image = decoded(thumbnailURL(for: id, size: size), stamp: stamp) { return image }
+        guard size == .small, let image = decoded(thumbnailURL(for: id, size: .large), stamp: stamp, maxPixelSize: size.maxPixelSize) else { return nil }
+        write(image, to: thumbnailURL(for: id, size: .small), stamp: stamp)
+        return image
     }
 
     public func saveThumbnail(_ image: CGImage, for id: UUID, stamp: Date) {
-        let url = thumbnailURL(for: id)
-        try? FileManager.default.createDirectory(at: thumbnailDirectory, withIntermediateDirectories: true)
-        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return }
+        write(image, to: thumbnailURL(for: id, size: .large), stamp: stamp)
+    }
+
+    public func hasThumbnails(for id: UUID, stamp: Date) -> Bool {
+        PhotoSize.allCases.allSatisfy { isCurrent(thumbnailURL(for: id, size: $0), stamp: stamp) }
+    }
+
+    private func isCurrent(_ url: URL, stamp: Date) -> Bool {
+        guard let cached = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { return false }
+        return abs(cached.timeIntervalSince(stamp)) < 0.01
+    }
+
+    private func decoded(_ url: URL, stamp: Date, maxPixelSize: Int? = nil) -> CGImage? {
+        guard isCurrent(url, stamp: stamp), let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        // Without this the decoding waits until the photo is drawn, on the main thread.
+        var options: [CFString: Any] = [kCGImageSourceShouldCacheImmediately: true]
+        guard let maxPixelSize else { return CGImageSourceCreateImageAtIndex(source, 0, options as CFDictionary) }
+        options[kCGImageSourceCreateThumbnailFromImageAlways] = true
+        options[kCGImageSourceThumbnailMaxPixelSize] = maxPixelSize
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private func write(_ image: CGImage, to url: URL, stamp: Date) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { return }
+        guard CGImageDestinationFinalize(destination), (try? data.write(to: url, options: .atomic)) != nil else { return }
         try? FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
     }
 
-    private func thumbnailURL(for id: UUID) -> URL {
-        thumbnailDirectory.appendingPathComponent("\(id.uuidString.lowercased()).jpg")
+    private func thumbnailDirectory(_ size: PhotoSize) -> URL {
+        size == .large ? thumbnailDirectory : thumbnailDirectory.appendingPathComponent("Small")
+    }
+
+    private func thumbnailURL(for id: UUID, size: PhotoSize) -> URL {
+        thumbnailDirectory(size).appendingPathComponent("\(id.uuidString.lowercased()).jpg")
     }
 
     private func pruneThumbnails(keeping ids: Set<UUID>) {
-        let urls = (try? FileManager.default.contentsOfDirectory(at: thumbnailDirectory, includingPropertiesForKeys: nil)) ?? []
-        for url in urls {
-            guard let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent), !ids.contains(id) else { continue }
-            try? FileManager.default.removeItem(at: url)
+        for size in PhotoSize.allCases {
+            let urls = (try? FileManager.default.contentsOfDirectory(at: thumbnailDirectory(size), includingPropertiesForKeys: nil)) ?? []
+            for url in urls {
+                guard let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent), !ids.contains(id) else { continue }
+                try? FileManager.default.removeItem(at: url)
+            }
         }
     }
 }

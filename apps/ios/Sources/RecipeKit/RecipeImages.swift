@@ -23,6 +23,12 @@ public struct RecipeImageStore: Sendable {
         try? FileIO.read(fileURL(for: id))
     }
 
+    /// True while the photo is only in iCloud, after asking for its download.
+    func startDownloadIfNotLocal(_ id: UUID) -> Bool { FileIO.startDownloadIfNotLocal(fileURL(for: id)) }
+
+    /// Nil instead of waiting for iCloud when the photo isn't on this device.
+    func localData(for id: UUID) -> Data? { FileIO.readIfLocal(fileURL(for: id)) }
+
     public func delete(for id: UUID) throws {
         try FileIO.remove(fileURL(for: id))
     }
@@ -66,6 +72,7 @@ public enum RecipeImageProcessing {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCacheImmediately: true,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map(trimmingLetterbox)
     }
