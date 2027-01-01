@@ -69,6 +69,7 @@ struct MealBoardView: View {
     /// The iPhone strip's centered day, which is the one shown.
     @State private var centered: String?
     @State private var stripWeek: Int?
+    @State private var stripIsMoving = false
     /// How far the pager has scrolled; a day's width of it is a pill's width of the strip, so the strip moves with it rather than after it.
     @State private var pagerX: CGFloat = 0
     // At rest the picked day is the truth; the offset can be left over from before a rotation.
@@ -327,7 +328,7 @@ struct MealBoardView: View {
     private func metrics(for days: [Date], look: WeekGridLook, runs: PlanRuns) -> LaneMetrics {
         LaneMetrics(
             days: days.map { DayKey.string(from: $0, calendar: calendar) }, entries: library.mealPlan, runs: runs, hidden: AppSettings.hiddenMeals(hiddenMeals),
-            size: look.isCards ? .card(text: cardLine * (look.pieceWidth > 96 ? 2 : 3)) : .capsule(width: look.pieceWidth),
+            size: look.isCards ? .card(text: cardLine * (look.pieceWidth > 96 ? 2 : 3)) : .capsule(width: look.pieceWidth, emptyLane: look.isShort ? 48 : 62),
             label: look.gutter > 0 ? 0 : laneLabel + 2, gap: look.isShort ? 6 : 10, margin: look.isShort ? 3 : 8
         ) { library.recipe(id: $0.recipeID)?.totalMinutes }
     }
@@ -710,10 +711,16 @@ struct MealBoardView: View {
     private var compactDays: some View {
         GeometryReader { proxy in
             // The days run on under the glass sheet; their scrolling stops short of it so the last meal can still be reached.
-            Group {
-                if showsList { weekList } else { dayPager.environment(\.boardBottomClearance, sheetClearance) }
+            if showsList {
+                // Above the list, not over it, so the day it scrolls to starts below the strip.
+                VStack(spacing: 0) {
+                    dayStrip(width: proxy.size.width)
+                    weekList
+                }
+            } else {
+                dayPager.environment(\.boardBottomClearance, sheetClearance)
+                    .safeAreaBar(edge: .top, spacing: 0) { dayStrip(width: proxy.size.width) }
             }
-            .safeAreaBar(edge: .top, spacing: 0) { dayStrip(width: proxy.size.width) }
         }
     }
 
@@ -805,11 +812,12 @@ struct MealBoardView: View {
                     .frame(height: height, alignment: .top)
                 }
                 .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $stripWeek)
+                .scrollPosition(id: stripPosition)
                 .scrollIndicators(.hidden)
                 .fixedSize(horizontal: false, vertical: true)
                 .id(width)
                 .onScrollPhaseChange { old, new in
+                    stripIsMoving = new == .interacting || new == .decelerating
                     // Paging to another week shows the same weekday in it, as Calendar does.
                     guard new == .idle, old == .interacting || old == .decelerating,
                           let week = stripWeek, let index = stripIndex(of: selectedPage), index / 7 != week else { return }
@@ -818,6 +826,8 @@ struct MealBoardView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // On its side a phone has room beside the strip, where the week before would show.
+        .clipShape(Rectangle())
         .onChange(of: width) { stripWeek = stripIndex(of: selectedPage).map { $0 / 7 } }
         .padding(.top, isShort ? 0 : 4)
         .padding(.bottom, isShort ? 0 : 8)
@@ -832,6 +842,11 @@ struct MealBoardView: View {
             let week = stripIndex(of: key).map { $0 / 7 }
             if week != stripWeek { withAnimation(.snappy) { stripWeek = week } }
         }
+    }
+
+    /// Only a finger turns the week from here: a strip being resized reports weeks it merely passed over.
+    private var stripPosition: Binding<Int?> {
+        Binding { stripWeek } set: { if stripIsMoving { stripWeek = $0 } }
     }
 
     private func stripPill(_ day: Date, index: Int) -> some View {

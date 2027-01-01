@@ -14,8 +14,8 @@ public struct PieceSize: Hashable, Sendable {
     public let overflow: CGFloat
 
     /// A food alone, as in the phone's week. `width` is also the height of the shortest, which makes it a disc.
-    public static func capsule(width: CGFloat = 44) -> PieceSize {
-        PieceSize(shortest: width, stretch: width * 56 / 44, emptyLane: max(62, width), joint: width / 2, overflow: width)
+    public static func capsule(width: CGFloat = 44, emptyLane: CGFloat = 62) -> PieceSize {
+        PieceSize(shortest: width, stretch: width * 56 / 44, emptyLane: max(emptyLane, width), joint: width / 2, overflow: width)
     }
 
     /// A food over its words, `text` tall. Cards that say their time in words can all be one height instead.

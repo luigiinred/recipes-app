@@ -142,9 +142,10 @@ struct WeekGrid<Piece: View>: View {
         let pieces = metrics.pieces.filter { $0.column == index }
         let overflows = metrics.overflows.filter { $0.column == index }
         return ZStack(alignment: .top) {
-            ForEach(metrics.lanes, id: \.meal) { lane in
+            ForEach(Array(metrics.lanes.enumerated()), id: \.element.meal) { index, lane in
                 let foot = pieces.last { $0.entry.meal == lane.meal }.map { $0.y + $0.height + LaneMetrics.stackGap } ?? lane.y
-                space(day, key, lane, isEmpty: !pieces.contains { $0.entry.meal == lane.meal }, landing: foot)
+                space(day, key, lane, isEmpty: !pieces.contains { $0.entry.meal == lane.meal }, landing: foot,
+                      from: index == 0 ? 0 : lane.top, to: index + 1 < metrics.lanes.count ? metrics.lanes[index + 1].top : metrics.height)
             }
             ForEach(pieces) { piece in
                 self.piece(piece)
@@ -172,8 +173,8 @@ struct WeekGrid<Piece: View>: View {
         .accessibilityIdentifier("board.day.\(key)")
     }
 
-    /// A meal's place on a day, whether or not something's there. It's the whole lane high, so a drag is easy to land.
-    private func space(_ day: Date, _ key: String, _ lane: LaneMetrics.Lane, isEmpty: Bool, landing: CGFloat) -> some View {
+    /// A meal's place on a day, whether or not something's there. The spaces meet, so a drag anywhere on a day lands.
+    private func space(_ day: Date, _ key: String, _ lane: LaneMetrics.Lane, isEmpty: Bool, landing: CGFloat, from top: CGFloat, to bottom: CGFloat) -> some View {
         let id = PlanSpace.key(key, lane.meal)
         let isTargeted = targeted == id
         let offers = isEmpty && (offersEverySpace || chosen == key)
@@ -183,21 +184,23 @@ struct WeekGrid<Piece: View>: View {
                 .overlay {
                     if offers, !isTargeted { Image(systemName: "plus").appFont(.headline).foregroundStyle(accent).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
                 }
+                .padding(.top, lane.y - top)
+                .padding(.bottom, max(0, bottom - lane.bottom))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(height: lane.height)
+        .frame(height: bottom - top)
         .overlay(alignment: .top) {
             if isTargeted, isEmpty {
                 RoundedRectangle(cornerRadius: look.isCards ? MealCapsule.cardRadius : look.pieceWidth / 2, style: .continuous)
                     .strokeBorder(accent, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
                     .frame(width: look.pieceWidth, height: min(landingHeight, lane.height))
-                    .padding(.top, landing - lane.y)
+                    .padding(.top, landing - top)
                     .allowsHitTesting(false)
             }
         }
         .dropDestination(for: BoardCard.self) { cards, _ in drop(cards, day, lane.meal, nil) } isTargeted: { target(id, $0) }
-        .padding(.top, lane.y)
+        .padding(.top, top)
         .accessibilityLabel("Add \(lane.meal.title)")
         .accessibilityHidden(!offers)
         .accessibilityIdentifier("board.space.\(id)")
