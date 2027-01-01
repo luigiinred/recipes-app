@@ -437,12 +437,12 @@ struct RecipeDetailView: View {
     private func tint(_ edge: HeroTint.Edge) -> Color { palette.band(pageColor) }
 
     private var pageColor: RecipeColor {
-        if needsPhoto { return food.paper.recipeColor }
+        if showsPaper { return food.paper.recipeColor }
         return recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) ?? .cocoa
     }
 
     /// The photo's or the paper's color for everything under it; nil where there's neither.
-    private var pageTint: Color? { tintedHero || needsPhoto ? palette.tint(pageColor) : nil }
+    private var pageTint: Color? { tintedHero || showsPaper ? palette.tint(pageColor) : nil }
 
     private var food: Food { FoodMatcher.match(recipe) }
 
@@ -699,7 +699,9 @@ struct RecipeDetailView: View {
         return previewSave != nil ? previewImage != nil : true
     }
 
-    private var needsPhoto: Bool { recipe.video == nil && previewSave == nil && library.isLoaded && !reservesArtwork && !library.hasImage(recipe.id) }
+    private var needsPhoto: Bool { previewSave == nil && library.isLoaded && !reservesArtwork && !library.hasImage(recipe.id) }
+
+    private var showsPaper: Bool { needsPhoto && recipe.video == nil }
 
     private var artwork: some View { artwork() }
 
@@ -729,7 +731,7 @@ struct RecipeDetailView: View {
 
     /// In dark mode the bar's white marks would vanish against a light paper.
     private var barScheme: ColorScheme? {
-        colorScheme == .dark && needsPhoto && !titleScrolledAway && !food.paper.isDark ? .light : nil
+        colorScheme == .dark && showsPaper && !titleScrolledAway && !food.paper.isDark ? .light : nil
     }
 
     private var addPhotoButton: some View {
