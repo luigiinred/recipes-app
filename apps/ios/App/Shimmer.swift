@@ -27,6 +27,7 @@ private struct Shimmer: ViewModifier {
                         .frame(width: geometry.size.width * 3)
                         .offset(x: sweeping ? 0 : -geometry.size.width * 2)
                     }
+                    .ignoresSafeArea()
                 }
                 .onAppear { withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) { sweeping = true } }
         }
