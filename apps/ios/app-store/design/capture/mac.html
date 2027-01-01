@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><style>
+body,#stage{width:2560px;height:1600px;background:#fff}#stage>*{position:absolute}
+</style><div id="stage"></div><script src="../config.js"></script><script src="lib.js"></script><script>
+// The Mac window as the app draws it. The sidebar, its highlight and the window buttons are drawn by macOS, so they are laid over it here.
+window.READY = (async () => {
+  const q = new URLSearchParams(location.search), scene = q.get('scene'), raw = f => `../screens/real/raw/${f}.mac.png`;
+  const row = { home: 0, library: 0, feeds: 1, plan: 2, smartplan: 2, groceries: 3 }[scene];
+  html(`<img src="${raw(scene)}" style="left:0;top:0;width:2560px">`);
+  if (row !== undefined) {
+    html('<div style="left:0;top:0;width:380px;height:1600px;background:#F4F0EE"></div>');
+    html(`<div style="left:20px;top:${130 + row * 64}px;width:340px;height:64px;border-radius:18px;background:#E3DCD9"></div>`);
+    html(`<img src="${raw('sidebar-rows')}" style="left:0;top:104px">`);
+    html('<svg style="left:292px;top:16px" width="72" height="72" fill="none" stroke="#4b4644" stroke-width="3.4"><circle cx="36" cy="36" r="35" fill="#fff" stroke="#ddd6d2" stroke-width="1.5"/><rect x="18" y="23" width="36" height="27" rx="6"/><path d="M31 23V50M22.500 30H26.500M22.500 35H26.500M22.500 40H26.500"/></svg>');
+  }
+  if (scene === 'cook') {
+    html('<div style="left:36px;top:1512px;width:290px;height:72px;border-radius:36px;background:#FBE3DF"></div>');
+    html(`<div style="left:60px;top:1524px;width:236px;height:50px;mix-blend-mode:multiply;background:url(${raw('cook')}) -60px -1524px"></div>`);
+  }
+  ['#FF5F57', '#FEBC2E', '#28C840'].forEach((c, i) => html(`<div style="left:${37 + i * 46}px;top:37px;width:30px;height:30px;border-radius:50%;background:${c};box-shadow:inset 0 0 0 1.500px rgba(0,0,0,.12)"></div>`));
+  await decodeAll();
+})();
+</script>

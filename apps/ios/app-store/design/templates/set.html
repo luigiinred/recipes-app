@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><style>
+body,#stage,.fill{width:var(--W);height:var(--H)}
+.sub{position:absolute;font-family:Figtree;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.h{position:absolute;font-family:Bricolage;font-weight:800;letter-spacing:-.045em;line-height:.87;white-space:pre}
+.dev{position:absolute;background:#0c0b0b;box-shadow:0 0 0 5px #3a3634,0 0 0 9px #77706b,0 50px 110px rgba(20,5,0,.34)}
+.dev.win{background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.22),0 60px 130px rgba(20,5,0,.42)}
+.dev img{display:block;width:100%}
+.tiles{position:absolute;display:flex;align-items:center}.tiles .t{background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
+</style><div id="stage"></div><script src="../config.js"></script><script src="../devices.js"></script><script src="lib.js"></script><script src="shapes.js"></script><script>
+window.READY = (async () => {
+  await ready(['800 200px Bricolage', '600 60px Figtree', '600 17px SF']);
+  const q = new URLSearchParams(location.search), D = DEVICES[q.get('device')], pages = q.get('page') ? [q.get('page')] : D.pages, N = Number(q.get('frame') || 1) - 1;
+  const p = { ...PAGES[pages[N]], ...D.override?.[pages[N]] }, { w: W, h: H, dev, pad } = D, col = C.colors, ink = p.bg === 'lemon' ? col.ink : col.cream;
+  document.body.style.setProperty('--W', W + 'px'); document.body.style.setProperty('--H', H + 'px'); stage.style.background = col[p.bg];
+  // Two foods sit on each seam, shared by the frames on both sides, so they line up in the App Store.
+  const [a, b] = D.ys, s = D.s, at = (n, y, k = 1, r = 0) => x => F(n, x, y, k * s, r);
+  const seams = [
+    x => lemon(x, a, 400 * s, 100) + F('strawberry', x, b, .8 * s, 14),
+    x => tomato(x, a, 390 * s, { rot: 12 }) + F('garlic', x, b, .9 * s, 14),
+    x => leaf(x, a + 60, 520 * s, -122) + leaf(x - 8, a + 76, 500 * s, -42) + leaf(x - 8, a + 50, 470 * s, -166, '#1F8451') + F('chili', x, b, .9 * s, 24),
+    x => berry(x - 8, a - 150 * s, 105 * s, 10) + berry(x + 60 * s, a + 40 * s, 132 * s, 70, 8) + berry(x - 26 * s, a + 220 * s, 84 * s, 30, 11) + F('peas', x, b, .85 * s, -38),
+    x => F('mushroom', x, a, 1.05 * s, 16) + F('radish', x, b, .8 * s, -24),
+    x => F('carrot', x, a, 1.05 * s, 24) + F('kiwi', x, b, .8 * s),
+    x => F('avocado', x, a, 1.05 * s, -18) + F('pepper', x, b, .82 * s, 20),
+    x => F('onion', x, a, 1.1 * s) + F('cucumber', x, b, .9 * s),
+    x => F('egg', x, a, 1.05 * s, 10) + F('broccoli', x, b, .85 * s, -12),
+  ];
+  const left = N > 0 ? seams[N - 1](0) : '', right = N < D.pages.length - 1 && !q.get('page') ? seams[N](W) : '';
+  const end = p.closing ? F('cheese', W - 60, a - 160 * s, .9 * s, 12) + F('corn', W - 30, a + 330 * s, .85 * s, 28) + F('bread', W - 330 * s, H - 40, .95 * s, 14) : '';
+  const first = N === 0 ? F('egg', -4000, 0) : '';
+  html(`<svg class="fill" viewBox="0 0 ${W} ${H}">${left}${right}${end}${first}</svg>`);
+
+  const type = { f: 'Bricolage', weight: 800, ls: -.045 }, lines = D.stack ? p.title : [p.title.join(' ')];
+  const room = W - 2 * pad - (p.pair && !D.stack ? 770 : 0);
+  const size = Math.min(D.title, ...lines.map(t => fit(t, type, room)));
+  const top = D.stack ? 74 : 96;
+  html(`<div class="h" style="left:${pad - size * .04}px;top:${top}px;font-size:${size}px;color:${ink}">${lines.join('\n')}</div>`);
+  const subY = top + size * .87 * lines.length + (D.stack ? 34 : 50);
+  const sub = html(`<div class="sub" style="left:${pad}px;top:${subY}px;font-size:${D.sub}px;color:${ink}">${p.sub}</div>`);
+  if (sub.offsetWidth > W - 2 * pad) { sub.style.whiteSpace = 'normal'; sub.style.width = W - 2 * pad + 'px'; sub.style.lineHeight = 1.2; }
+
+  // The simulator's 9:41 status bar, which the screen renders leave empty.
+  const PT = { ipad: 1376, 'iphone-duo-open': 951, 'iphone-duo': 466 }[q.get('device')], top0 = { ipad: 21, 'iphone-duo-open': 24, 'iphone-duo': 29 }[q.get('device')];
+  const bar = (w, screen) => { const k = w / PT, c = ['recipe', 'save'].includes(screen) && D.stack ? '#fff' : '#000', m = D.stack ? 34 : 26; return `<svg style="position:absolute;left:${dev.bezel}px;top:${dev.bezel}px;width:${w}px" viewBox="0 0 ${PT} 50" fill="${c}"><text x="${m}" y="${top0}" style="font:600 ${D.stack ? 16 : 13}px SF">9:41</text><g transform="translate(${PT - m - (D.stack ? 70 : 60)} ${top0 - (D.stack ? 40 : 38.5)}) scale(${D.stack ? 1 : .86}) translate(-306 0)">${/<rect x="306"[^]*?<\/g>/.exec(statusBar(c, true))[0].replace('</g>', '')}</g></svg>`; };
+  if (p.screen) {
+    const x = (W - dev.w) / 2, y = dev.y, win = !dev.bezel;
+    html(`<div class="dev ${win ? 'win' : ''}" style="left:${x}px;top:${y}px;width:${dev.w}px;padding:${dev.bezel}px;border-radius:${dev.r}px"><div style="overflow:hidden;border-radius:${dev.r - dev.bezel}px"><img src="../screens/${q.get('device')}/${p.screen}.jpg">${win ? '' : bar(dev.w - 2 * dev.bezel, p.screen)}</div></div>`);
+  }
+  const tile = (src, k, bg, z) => `<div class="t" style="width:${z}px;height:${z}px;border-radius:${z * .225}px;background:${bg};box-shadow:0 18px 44px rgba(10,10,40,.3)"><img src="../${src}" style="width:${z * k}px;height:${z * k}px;object-fit:contain"></div>`;
+  if (p.logos) {
+    const z = D.stack ? 104 : 132;
+    const row = html(`<div class="tiles" style="gap:${z * .2}px">${C.logos.map(l => l === 'web' ? `<div class="t" style="width:${z}px;height:${z}px;border-radius:${z * .26}px"><div style="width:${z * .62}px">${globe}</div></div>` : `<div class="t" style="width:${z}px;height:${z}px;border-radius:${z * .26}px"><img src="../logos/${l}.png" style="width:${z * .68}px;height:${z * .68}px;object-fit:contain"></div>`).join('')}</div>`);
+    if (D.stack) { row.style.left = pad + 'px'; row.style.top = subY + D.sub + 34 + 'px'; const d = document.querySelector('.dev'); d.style.top = dev.y + 110 + 'px'; }
+    else { row.style.right = pad + 'px'; row.style.top = subY - (z - D.sub) / 2 + 26 + 'px'; }
+  }
+  if (p.pair) {
+    const z = D.stack ? 210 : 230, arrows = `<svg viewBox="0 0 230 190" style="width:${z * .72}px;margin:0 ${z * .13}px;flex:none" fill="none" stroke="#FFF6E6" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><path d="M16 52H214M174 14L214 52L174 90M214 138H16M56 100L16 138L56 176"/></svg>`;
+    const row = html(`<div class="tiles">${tile('logos/mealie.png', .74, '#fff', z)}${arrows}${tile('icons/n-pot.png', 1, '#FFC42E', z)}</div>`);
+    if (D.stack) { row.style.left = pad + 'px'; row.style.top = subY + D.sub + 40 + 'px'; document.querySelector('.dev').style.top = dev.y + 230 + 'px'; }
+    else { row.style.right = pad + 'px'; row.style.top = top + 28 + 'px'; }
+  }
+  if (p.closing) {
+    const z = D.stack ? 520 : Math.min(860, H - dev.y - 170), k = D.stack ? 200 : z * .29, y = D.stack ? 760 : dev.y + 60, g = k * .2, x = D.stack ? (W - z) / 2 : pad;
+    const put = (id, l, t, w) => html(`<img src="../icons/${id}.png" style="position:absolute;left:${l}px;top:${t}px;width:${w}px;height:${w}px;border-radius:${w * .225}px;box-shadow:0 24px 60px rgba(10,10,50,.35)">`);
+    put('n-pot', x, y, z);
+    const ids = ['l-pan-edge', 't-shakshuka', 'u-pizza', 'v-ramen', 'x-pancakes', 'y-cherry-pie', 'z-salad', 'a-tomato-slice', 'b-tomato-bookmark'];
+    ids.slice(0, D.stack ? 8 : 9).forEach((id, i) => D.stack ? put(id, (W - 4 * k - 3 * g) / 2 + (i % 4) * (k + g), y + z + 70 + Math.floor(i / 4) * (k + g), k)
+      : put(id, x + z + 130 + (i % 3) * (k + (z - 3 * k) / 2), y + Math.floor(i / 3) * (k + (z - 3 * k) / 2), k));
+  }
+  await decodeAll();
+})();
+</script>

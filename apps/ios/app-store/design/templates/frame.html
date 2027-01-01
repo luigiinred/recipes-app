@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><style>
+.sub{position:absolute;left:84px;font:600 62px/1.22 Figtree;white-space:pre-line;letter-spacing:-.01em}
+</style><div id="stage"></div><script src="../config.js"></script><script src="lib.js"></script><script src="shapes.js"></script><script>
+window.READY = (async () => {
+  await ready(['800 200px Bricolage', '600 60px Figtree', '600 17px SF']);
+  const q = new URLSearchParams(location.search), N = Number(q.get('frame')) - 1, f = C.frames[N], col = C.colors;
+  stage.style.background = col[f.bg];
+  const strip = front => html(`<svg class="fill" viewBox="${N * 1320} 0 1320 2868">${food(front, N + 1)}</svg>`);
+  strip(false);
+  if (f.screen) phone(f.screen, f.phone);
+  strip(true);
+  (f.callouts || []).forEach(callout);
+  const type = { f: 'Bricolage', weight: 800, ls: -.045 }, size = Math.min(f.size, ...f.title.map(t => fit(t, type, 1150)));
+  const lh = size * .87, y = 116 + size * .72;
+  f.title.forEach((t, i) => lettering({ t, ...type, s: size, x: 82, y: y + i * lh, c: col[f.ink] }));
+  const top = y + lh * (f.title.length - 1) + size * .24 + 22;
+  html(`<div class="sub" style="top:${top}px;color:${col[f.ink]}">${f.sub}</div>`);
+  if (f.closing) closing();
+  if (f.pair) pair(f.pair);
+  if (f.logos) logos(top + 116);
+  await decodeAll();
+})();
+</script>

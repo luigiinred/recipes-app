@@ -32,7 +32,7 @@ struct SettingsView: View {
         #endif
         #if os(macOS)
         .panelHost(sidebar: .constant(.detailOnly))
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: inSheet ? 760 : nil, minHeight: inSheet ? 520 : nil)
         #endif
     }
 
@@ -73,9 +73,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var rows: some View {
         Section {
-            #if os(iOS)
             NavigationLink(value: SettingsPage.layout) { Label("Layout", systemImage: "square.grid.3x1.below.line.grid.1x2") }
-            #endif
             NavigationLink(value: SettingsPage.theme) { Label("Appearance", systemImage: "paintpalette") }
         }
         Section {
@@ -93,7 +91,13 @@ struct SettingsView: View {
         }
         Section {
             if let writeReview {
-                Link(destination: writeReview) { Label("Leave a Review", systemImage: "star.bubble") }
+                Link(destination: writeReview) {
+                    #if os(iOS)
+                    Label { Text("Leave a Review").foregroundStyle(Color.primary) } icon: { Image(systemName: "star.bubble").foregroundStyle(.tint) }
+                    #else
+                    Label("Leave a Review", systemImage: "star.bubble").foregroundStyle(Color.primary)
+                    #endif
+                }
             }
             NavigationLink(value: SettingsPage.about) { Label("About & Feedback", systemImage: "info.circle") }
         } footer: {
@@ -105,11 +109,7 @@ struct SettingsView: View {
     private func destination(_ page: SettingsPage) -> some View {
         switch page {
         case .layout:
-            #if os(iOS)
             TabsSettingsPage()
-            #else
-            EmptyView()
-            #endif
         case .recipes: RecipesSettingsPage()
         case .planner: PlannerSettingsPage()
         case .groceries: GroceriesSettingsPage()
@@ -189,8 +189,8 @@ private struct AboutSettingsPage: View {
                 }
             }
             Section {
-                Link(destination: FeedbackLink.url(for: .bug)) { Label("Report a Bug", systemImage: "ladybug") }
-                Link(destination: FeedbackLink.url(for: .feature)) { Label("Suggest a Change", systemImage: "lightbulb") }
+                Link(destination: FeedbackLink.url(for: .bug)) { Label("Report a Bug", systemImage: "ladybug").foregroundStyle(.tint) }
+                Link(destination: FeedbackLink.url(for: .feature)) { Label("Suggest a Change", systemImage: "lightbulb").foregroundStyle(.tint) }
             } header: {
                 Text("Feedback")
             } footer: {
@@ -199,7 +199,7 @@ private struct AboutSettingsPage: View {
             Section {
                 Button(action: showTour) { Label("Show Welcome Tour", systemImage: "sparkles") }
                 Link(destination: URL(string: "https://github.com/luigiinred/recipes-app")!) {
-                    Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right").foregroundStyle(.tint)
                 }
             }
         }
@@ -213,10 +213,8 @@ private struct RecipesSettingsPage: View {
     @AppStorage(AppSettings.Key.showDeleteSwipe) private var showDeleteSwipe = false
     @AppStorage(AppSettings.Key.recipeDetails) private var recipeDetailsRaw = RecipeDetail.raw(RecipeDetail.defaults)
     @AppStorage(AppSettings.Key.keepAwake) private var keepAwake = true
-    #if os(iOS)
     @AppStorage(AppSettings.Key.remembersSort) private var remembersSort = true
     @AppStorage(AppSettings.Key.defaultSort) private var defaultSort = RecipeSort.recent
-    #endif
 
     var body: some View {
         ThemedForm {
@@ -257,6 +255,7 @@ private struct RecipesSettingsPage: View {
             } footer: {
                 Text("The buttons above the search bar. Choose which filters and tags they show and in what order.")
             }
+            #endif
             Section {
                 Toggle("Remember Last Sort", isOn: $remembersSort)
                 if !remembersSort {
@@ -271,7 +270,6 @@ private struct RecipesSettingsPage: View {
                      ? "The Recipes home keeps the last sort you chose."
                      : "The Recipes home opens sorted this way each time, and a sort you choose lasts until you leave the app.")
             }
-            #endif
             Section {
                 Toggle("Show Delete", isOn: $showDeleteSwipe)
             } header: {
@@ -292,7 +290,6 @@ private struct RecipesSettingsPage: View {
     }
 }
 
-#if os(iOS)
 /// Which sections the Home page shows, in order.
 struct HomeSettingsPage: View {
     var title = "Kitchen"
@@ -359,11 +356,14 @@ struct HomeSettingsPage: View {
                 .disabled(dismissedCardsRaw.isEmpty && !homeTipDismissed)
             }
         }
+        #if os(iOS)
         .environment(\.editMode, .constant(.active))
+        #endif
         .settingsPage(title)
     }
 }
 
+#if os(iOS)
 /// Which quick filter chips the Search tab shows, in order: the built-in filters and any tags.
 private struct QuickFiltersSettingsPage: View {
     @EnvironmentObject private var library: RecipeLibrary
@@ -1121,7 +1121,7 @@ struct TabVisibilitySection: View {
                 get: { !AppSettings.hiddenTabs(hiddenRaw).contains(tab) },
                 set: { hiddenRaw = AppSettings.showing(tab, $0, hidden: hiddenRaw) }
             )) {
-                Label(sizeClass == .regular ? "Show \(tab.title) Tab" : "Show \(tab.title) in the Kitchen", systemImage: tab.symbol)
+                Label(sizeClass == .regular ? "Show \(tab.title) in the Sidebar" : "Show \(tab.title) in the Kitchen", systemImage: tab.symbol)
             }
         } footer: {
             Text("Hiding a page keeps everything in it. Turn it back on any time.")
@@ -1140,13 +1140,18 @@ extension View {
     }
 }
 
-#if os(iOS)
 /// The tab bar as a list to reorder, with the tabs that aren't in it below to add.
 struct TabsSettingsPage: View {
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var onHome: Bool { sizeClass != .regular }
+    private var onHome: Bool {
+        #if os(iOS)
+        sizeClass != .regular
+        #else
+        false
+        #endif
+    }
     private var shown: [TabItem] { AppSettings.tabs(tabOrderRaw) }
 
     @ViewBuilder
@@ -1160,8 +1165,26 @@ struct TabsSettingsPage: View {
         return ThemedForm {
             Section {
                 ForEach(shown) { item in
-                    Label(item.title, systemImage: item.symbol)
-                        .deleteDisabled(item.isLibrary && shown.filter(\.isLibrary).count == 1)
+                    let staysShown = item.isLibrary && shown.filter(\.isLibrary).count == 1
+                    #if os(iOS)
+                    Label(item.title, systemImage: item.symbol).deleteDisabled(staysShown)
+                    #else
+                    HStack {
+                        Label(item.title, systemImage: item.symbol)
+                        Spacer()
+                        if !staysShown {
+                            Button {
+                                tabOrderRaw = AppSettings.encode(shown.filter { $0 != item })
+                            } label: {
+                                Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                                    .padding(6).contentShape(Rectangle()).padding(-6)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Remove \(item.title)")
+                            .help("Remove from the sidebar")
+                        }
+                    }
+                    #endif
                 }
                 .onMove { from, to in
                     var list = shown
@@ -1179,7 +1202,7 @@ struct TabsSettingsPage: View {
                 Text("Drag to reorder. Keep Kitchen, Recipes, or both. Settings is always in the sidebar.")
             }
             Section {
-                NavigationLink { HomeSettingsPage() } label: { Label("Home Sections", systemImage: "house") }
+                NavigationLink { HomeSettingsPage() } label: { Label("Kitchen Sections", systemImage: "house") }
             } footer: {
                 Text("What the Kitchen shows, and in what order.")
             }
@@ -1194,15 +1217,20 @@ struct TabsSettingsPage: View {
                                 Spacer()
                                 Image(systemName: "plus.circle.fill").foregroundStyle(.green)
                             }
+                            .contentShape(Rectangle())
                         }
+                        #if os(macOS)
+                        .buttonStyle(.plain)
+                        #endif
                         .accessibilityLabel("Add \(item.title)")
                     }
                 }
             }
         }
         .formStyle(.grouped)
+        #if os(iOS)
         .environment(\.editMode, .constant(.active))
+        #endif
         .settingsPage("Layout")
     }
 }
-#endif

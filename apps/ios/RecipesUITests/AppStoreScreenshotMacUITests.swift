@@ -26,8 +26,6 @@ final class AppStoreScreenshotMacUITests: XCTestCase {
         let loaded = NSPredicate(format: "label == %@ OR label == 'Today' OR label == 'Tags'", hero)
         XCTAssertTrue(app.staticTexts.matching(loaded).firstMatch.waitForExistence(timeout: 40), "library should load")
         print("APP_STORE_WINDOW \(app.windows.firstMatch.frame)")
-        // Folded category groups keep the sidebar from running into its footer.
-        for triangle in app.disclosureTriangles.allElementsBoundByIndex.reversed() where triangle.isHittable { triangle.click() }
         sleep(3)
 
         switch scene {

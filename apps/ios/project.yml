@@ -15,8 +15,8 @@ settings:
     RECIPES_ICLOUD_CONTAINER: ${RECIPES_ICLOUD_CONTAINER}
     RECIPES_APP_GROUP: group.${RECIPES_BUNDLE_ID}
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.5"
-    CURRENT_PROJECT_VERSION: "40"
+    MARKETING_VERSION: "1.6"
+    CURRENT_PROJECT_VERSION: "41"
 targets:
   Recipes:
     type: application
@@ -24,6 +24,8 @@ targets:
     sources:
       - App
       - path: DrinksData
+        type: folder
+      - path: ScreenshotData
         type: folder
     dependencies:
       - package: RecipeKit
@@ -77,11 +79,13 @@ targets:
             NSUbiquitousContainerSupportedFolderLevels: Any
     settings:
       base:
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME[sdk=macosx*]": AccentColor
         PRODUCT_BUNDLE_IDENTIFIER: ${RECIPES_BUNDLE_ID}
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: App/Recipes-macOS.entitlements
         CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: App/Recipes-iOS.entitlements
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: FryingPan EggsInSauce Pizza Ramen Pancakes CherryPie Salad Tomato SavedTomato Classic
   ShareExtension:
     type: app-extension
     supportedDestinations: [iOS, macOS]

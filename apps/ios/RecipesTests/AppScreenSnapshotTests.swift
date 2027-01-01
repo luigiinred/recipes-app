@@ -45,8 +45,15 @@ struct AppScreenSnapshotTests {
         )
     }
 
-    @Test("iPad: Plan, My Week")
+    @Test("iPad: Plan, the month")
     func iPadPlan() {
+        assertPageSnapshots(of: RootView(tab: .plan), inNavigationStack: false, coverage: .iPad)
+    }
+
+    @Test("iPad: Plan, the week's columns")
+    func iPadPlanWeek() {
+        SampleData.defaults.set(false, forKey: "planShowsMonth")
+        defer { SampleData.defaults.removeObject(forKey: "planShowsMonth") }
         assertPageSnapshots(of: RootView(tab: .plan), inNavigationStack: false, coverage: .iPad)
     }
 
@@ -57,7 +64,7 @@ struct AppScreenSnapshotTests {
 
     @Test("Plan tab: My Week")
     func planWeek() {
-        assertPageSnapshots(of: RootView(tab: .plan), inNavigationStack: false, coverage: .adaptive)
+        assertPageSnapshots(of: MealBoardView(open: { _ in }), coverage: .adaptive)
     }
 
     @Test("Plan tab: an empty week offers to create a plan")
@@ -82,7 +89,7 @@ struct AppScreenSnapshotTests {
     #else
     @Test("Recipes: all, with a recipe open")
     func recipes() {
-        assertPageSnapshots(of: RootView(section: .recipes(.all), selection: SampleData.shakshuka.id), inNavigationStack: false)
+        assertPageSnapshots(of: RootView(section: .recipes, selection: SampleData.shakshuka.id), inNavigationStack: false)
     }
 
     @Test("Plan: Up Next with a recipe open")

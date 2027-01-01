@@ -572,7 +572,7 @@ struct RecipeDetailView: View {
             section("Notes") { Text(recipe.notes).foregroundStyle(.secondary) }
         }
         if sourceLink == nil, recipe.video == nil, let source = recipe.sourceURL, let url = URL(string: source) {
-            Link(destination: url) { Label(url.host ?? source, systemImage: "link") }
+            Link(destination: url) { Label(url.host ?? source, systemImage: "link").foregroundStyle(.tint) }
         }
     }
 

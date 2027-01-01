@@ -21,21 +21,19 @@ final class CategoryDragUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-homeCustomizeTipDismissed", "YES", "-ApplePersistenceIgnoreState", "YES", "-hiddenHomeSections", "today,upNext,favorites,feeds"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Sweets"].waitForExistence(timeout: 15), "sidebar should list the categories")
+        XCTAssertTrue(item(app, "Sweets").waitForExistence(timeout: 15), "the Kitchen should show the tags")
         return app
     }
 
     private func item(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        let text = app.staticTexts[label].firstMatch
-        if text.exists { return text }
-        return app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", label, label)).firstMatch
     }
 
-    private func drag(_ app: XCUIApplication, _ source: String, onto target: String, at offset: CGFloat) {
+    private func drag(_ app: XCUIApplication, _ source: String, onto target: String, dx: CGFloat = 0.5) {
         let from = item(app, source).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let to = item(app, target).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: offset))
+        let to = item(app, target).coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5))
         from.click(forDuration: 0.5, thenDragTo: to)
     }
 
@@ -45,16 +43,16 @@ final class CategoryDragUITests: XCTestCase {
 
     func testDroppingACategoryOnAnotherNestsIt() throws {
         let app = launch()
-        drag(app, "Sweets", onto: "Breakfast", at: 0.5)
+        drag(app, "Sweets", onto: "Breakfast")
         let deadline = Date().addingTimeInterval(10)
         while try tags()["Brownies"] != ["Breakfast/Sweets"], Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
         XCTAssertEqual(try tags()["Brownies"], ["Breakfast/Sweets"])
         XCTAssertEqual(try tags()["Pancakes"], ["Breakfast"])
     }
 
-    func testDroppingACategoryAboveAnotherReordersIt() throws {
+    func testDroppingACategoryBeforeAnotherReordersIt() throws {
         let app = launch()
-        drag(app, "Sweets", onto: "Breakfast", at: 0.05)
+        drag(app, "Sweets", onto: "Breakfast", dx: 0.05)
         let store = Library(root: root).categoryOrder
         let deadline = Date().addingTimeInterval(10)
         while store.load().first != "Sweets", Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
@@ -65,16 +63,17 @@ final class CategoryDragUITests: XCTestCase {
     func testDroppingARecipeOnACategoryFilesItThere() throws {
         let app = launch()
         XCTAssertTrue(item(app, "Brownies").waitForExistence(timeout: 10))
-        drag(app, "Brownies", onto: "Breakfast", at: 0.5)
+        drag(app, "Brownies", onto: "Breakfast")
         let deadline = Date().addingTimeInterval(10)
         while try tags()["Brownies"] != ["Sweets", "Breakfast"], Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
         XCTAssertEqual(try tags()["Brownies"], ["Sweets", "Breakfast"])
     }
 
-    func testDroppingASubcategoryOnRecipesTakesItOutOfItsParent() throws {
+    func testDroppingASubtagOnTheTagsHeadingTakesItOutOfItsParent() throws {
         let app = launch()
+        item(app, "Dinner").click()
         XCTAssertTrue(item(app, "Pasta").waitForExistence(timeout: 10))
-        drag(app, "Pasta", onto: "Recipes", at: 0.5)
+        drag(app, "Pasta", onto: "Tags")
         let deadline = Date().addingTimeInterval(10)
         while try tags()["Carbonara"] != ["Pasta"], Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
         XCTAssertEqual(try tags()["Carbonara"], ["Pasta"])

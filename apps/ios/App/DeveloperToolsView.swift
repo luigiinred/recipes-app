@@ -36,16 +36,21 @@ struct DeveloperToolsView: View {
     @State private var statuses: [String: Status] = [:]
     @State private var isImportingAll = false
     @State private var addedSamples = false
+    @State private var addedScreenshotLibrary = false
+    @State private var screenshotLibraryError: String?
 
     var body: some View {
         ThemedForm {
             Section {
                 Button { addSamples() } label: { Label("Add Sample Recipes, Plan and Groceries", systemImage: "square.stack.3d.up") }
                     .sensoryFeedback(.success, trigger: addedSamples)
+                Button { addScreenshotLibrary() } label: { Label("Add Screenshot Recipes, Plan and Groceries", systemImage: "photo.on.rectangle.angled") }
+                    .sensoryFeedback(.success, trigger: addedScreenshotLibrary)
+                if let screenshotLibraryError { WarningLabel(message: screenshotLibraryError) }
             } header: {
                 Text("Built-in samples")
             } footer: {
-                Text("Seven recipes with photos and step photos, a week of planned meals, and a grocery list. Adding them again replaces them rather than duplicating.")
+                Text("The sample set has seven recipes with drawn photos. The screenshot set has the recipes, week plan and grocery list from the App Store screenshots. Adding either again replaces it rather than duplicating.")
             }
             Section {
                 Button { importAll() } label: {
@@ -99,6 +104,18 @@ struct DeveloperToolsView: View {
                 plan: SampleData.mealPlan, groceries: SampleData.groceries
             )
             addedSamples.toggle()
+        }
+    }
+
+    private func addScreenshotLibrary() {
+        Task {
+            do {
+                let set = try await Task.detached { try ScreenshotLibrary() }.value
+                await library.addSamples(recipes: set.recipes, images: set.images, stepImages: set.stepImages, plan: set.plan, groceries: set.groceries)
+                addedScreenshotLibrary.toggle()
+            } catch {
+                screenshotLibraryError = error.localizedDescription
+            }
         }
     }
 

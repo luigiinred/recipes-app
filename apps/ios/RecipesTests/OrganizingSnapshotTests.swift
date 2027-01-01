@@ -51,11 +51,11 @@ struct OrganizingSnapshotTests {
     }
 
     #if os(macOS)
-    @Test("sidebar: collections and feeds")
+    @Test("sidebar: the app's pages")
     func sidebar() {
         assertPageSnapshots(
-            of: SidebarView(section: .constant(.recipes(.favorites))),
-            inNavigationStack: false, macSize: CGSize(width: 260, height: 700)
+            of: AppSidebar(section: .constant(.home)),
+            inNavigationStack: false, macSize: CGSize(width: 190, height: 500)
         )
     }
     #endif

@@ -9,4 +9,4 @@ incompetech.com under CC BY 4.0, so the credit above has to appear wherever the 
 unless a no-attribution license is bought from incompetech.com.
 
 The track is exactly 100.0 bpm. The excerpt starts on a downbeat (beat 39, 23.761 s into the file) and runs 11 bars, so its bars line up with the
-film's bars. It is trimmed and faded in `tools/package.py`; nothing else is changed.
+film's bars. It is trimmed and faded in `build.sh`; nothing else is changed.

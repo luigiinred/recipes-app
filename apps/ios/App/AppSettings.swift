@@ -113,6 +113,7 @@ enum AppSettings {
         static let mealieSyncPlan = "mealieSyncMealPlan"
         static let mealieSyncGroceries = "mealieSyncGroceries"
         static let appearance = "appearance"
+        static let macAppIcon = "macAppIcon"
         static let colorTheme = "colorTheme"
         static let darkColorTheme = "colorThemeDark"
         static let fontStyle = "fontStyle"

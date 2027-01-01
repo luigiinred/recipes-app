@@ -6,7 +6,7 @@ Turns a recipe web page into a recipe draft by reading the page's schema.org Rec
 ## Requirements
 
 ### Requirement: Import sheet
-The app SHALL offer "Import from Web or YouTube…" in the Add Recipe menu, opening a sheet titled "Import from Web or YouTube" with one address field and an Import button that is disabled while the field is empty or an import is running. An address without `://` is treated as `https://`. An address with no host shows "That doesn't look like a web address." and nothing is fetched. A YouTube video link is handed to youtube-import.
+The app SHALL offer "Import from Web or YouTube…" in the Add Recipe menu, opening a sheet titled "Import from Web or YouTube" with one address field and an Import button that is disabled while the field is empty or an import is running. An address without `://` is treated as `https://`. An address with no host shows "That doesn't look like a web address." and nothing is fetched. A YouTube video link is handed to youtube-import. Public Facebook, Instagram and TikTok posts are read for a recipe in their text, then in their captions; a Pinterest pin imports the recipe page it links to, or its own text when it links to none.
 
 #### Scenario: Bare domain
 - **WHEN** the user types `example.com/pancakes` and taps Import

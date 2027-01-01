@@ -31,26 +31,27 @@ Notes:
 
 ### App icon and brand
 
+The default icon is a red pot on yellow, cut from flat paper shapes with a cream edge. It has one opaque, non-glass layer (`art.svg`) over a solid fill, so it stays crisp when small.
+
 | Role | Hex |
 |---|---|
-| Background | A display-P3 gradient from peach (`1.000, 0.834, 0.656`) at the top to terracotta (`0.750, 0.358, 0.247`) at the bottom |
-| Spoon and fork | Orange glass (`1.000, 0.553, 0.157` to `0.422, 0.257, 0.119`) |
-| Book | Translucent cream glass (`0.843, 0.805, 0.805` to `1.000, 0.834, 0.671`) |
+| Background | `#FFC42E` |
+| Pot, lid and shadow | `#E23D28`, `#F4543C`, `#B92A18` |
+| Paper edge | `#FFF6E6` |
+| Knob | `#33190B` |
 
-The layered icon is `apps/ios/App/AppIcon.icon`, the source of truth. `Design/AppIcon/` holds the earlier, brown version and is no longer current.
-
-**Known mismatch:** the icon is peach, terracotta and orange, while the app's accent is a tomato red. They are close in warmth but not the same hue. Pick one direction before the next visual pass. Marketing art (see below) keeps its dark warm brown ground with the icon's orange, so the icon stands out against it.
+`apps/ios/App/AppIcon.icon` is the source of truth. The other choices in Settings → Appearance are in `apps/ios/App/AppIcons/`, each with its own background color, plus `Classic.icon`, the earlier fork, spoon and book. A new choice needs its `.icon` file, a preview in `AppIconPreviews.xcassets`, a case in `AppIconChoice` and its name in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. `Design/AppIcon/` holds an older, brown version and isn't used.
 
 ### Marketing and App Store art
 
-Not used inside the app. Defined here so store art stays consistent.
+Not used inside the app. Defined here so store art stays consistent. The source is [`apps/ios/app-store/design`](apps/ios/app-store/design).
 
 | Role | Value |
 |---|---|
-| Canvas | `#2B2320` to `#1F1815`, a slight diagonal gradient, with a soft `#FF8A4C` glow at the top at 14% |
-| Headline | White, serif |
-| Headline highlight | Gradient `#FFC48A` to `#FF8A4C` on the emphasized words |
-| Light variant | `#FFFFFF` to `#FFF1E0`, text `#2B2320`, highlight `#E8672A` to `#C9402F` |
+| Backgrounds | Tomato `#E23D28`, basil `#14714A`, blueberry `#3448B8`, lemon `#FFC42E` |
+| Text | Cream `#FFF6E6`, or ink `#33190B` on lemon |
+| Type | Bricolage Grotesque ExtraBold headlines, Figtree SemiBold for the line below |
+| Art | Cut-paper foods with a cream edge, each used once per set and shared by two neighboring frames |
 
 ## Typography
 
