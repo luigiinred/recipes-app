@@ -65,6 +65,7 @@ public enum RecipeDuplicates {
         kept.prepMinutes = kept.prepMinutes ?? other.prepMinutes
         kept.cookMinutes = kept.cookMinutes ?? other.cookMinutes
         kept.sourceURL = kept.sourceURL ?? other.sourceURL
+        if kept.sourceURL == other.sourceURL { kept.sourceName = kept.sourceName ?? other.sourceName }
         kept.imageURL = kept.imageURL ?? other.imageURL
         kept.rating = kept.rating ?? other.rating
         kept.isFavorite = kept.isFavorite || other.isFavorite

@@ -71,22 +71,41 @@ struct YouTubeChannelSearch: View {
     }
 }
 
-/// Saves a video as an idea right away, then looks for its recipe in the background and fills the idea in when it finds one.
+/// Fills in videos that were saved before their recipe could be read.
 @MainActor
 enum VideoRecipeFinder {
-    static func isVideo(_ link: URL) -> Bool { YouTubeImporter.videoID(from: link) != nil }
+    private static let waitingKey = "videosAwaitingRecipe"
+    private static let tries = 5
+    private static let pause: TimeInterval = 6 * 60 * 60
 
-    static func saveForLater(title: String, link: URL, imageURL: URL?, library: RecipeLibrary) async {
-        let address = link.absoluteString
-        if let existing = library.recipes.first(where: { $0.sourceURL == address }) {
-            ToastCenter.shared.show("“\(existing.title)” is already in My Recipes", symbol: "checkmark.circle.fill")
-            return
+    nonisolated static func isVideo(_ link: URL) -> Bool { YouTubeImporter.videoID(from: link) != nil }
+
+    /// Looks again later, as the app opens, a few times.
+    static func keepLooking(for id: Recipe.ID, in defaults: UserDefaults = .standard, now: Date = Date()) {
+        var waiting = waiting(in: defaults)
+        waiting[id.uuidString] = [now.timeIntervalSinceReferenceDate]
+        defaults.set(waiting, forKey: waitingKey)
+    }
+
+    static func lookAgain(in library: RecipeLibrary, defaults: UserDefaults = .standard, now: Date = Date()) async {
+        guard library.isLoaded else { return }
+        for (key, looked) in waiting(in: defaults) {
+            guard let id = UUID(uuidString: key), let idea = library.recipe(id: id), idea.isIdea, looked.count <= tries else {
+                setLooks(nil, for: key, in: defaults)
+                continue
+            }
+            guard now.timeIntervalSinceReferenceDate - (looked.last ?? 0) > pause else { continue }
+            setLooks(looked + [now.timeIntervalSinceReferenceDate], for: key, in: defaults)
+            if await findRecipe(for: idea, in: library, quietly: true) { setLooks(nil, for: key, in: defaults) }
         }
-        let idea = Recipe(title: title, sourceURL: address)
-        let photo = await RecipeImageProcessing.download(imageURL?.absoluteString)
-        await library.save(idea, image: photo.map(ImageChange.set) ?? .unchanged)
-        ToastCenter.shared.show("Saved “\(title)”. Looking for its recipe…", symbol: "play.rectangle.fill") { await library.delete(idea) }
-        Task { await findRecipe(for: idea, in: library, quietly: true) }
+    }
+
+    private static func waiting(in defaults: UserDefaults) -> [String: [Double]] { defaults.dictionary(forKey: waitingKey) as? [String: [Double]] ?? [:] }
+
+    private static func setLooks(_ looks: [Double]?, for key: String, in defaults: UserDefaults) {
+        var waiting = waiting(in: defaults)
+        waiting[key] = looks
+        defaults.set(waiting, forKey: waitingKey)
     }
 
     /// Writes the video's recipe into the idea, keeping its ID, favorite and tags. Returns whether one was found.
@@ -102,6 +121,8 @@ enum VideoRecipeFinder {
         var recipe = result.recipe
         recipe.id = current.id
         recipe.createdAt = current.createdAt
+        recipe.sourceURL = current.sourceURL
+        recipe.sourceName = current.sourceName ?? recipe.sourceName
         recipe.isFavorite = current.isFavorite
         recipe.rating = current.rating
         recipe.wantToCook = current.wantToCook

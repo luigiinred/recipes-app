@@ -217,6 +217,12 @@ public struct MealieClient: MealieRecipeDeleting {
         return (server, parts[index + 1])
     }
 
+    /// Whether a Mealie server is at this address. Needs no token.
+    public func answers() async -> Bool {
+        guard let about = try? await object("GET", "app/about") else { return false }
+        return about["version"] != nil || about["defaultGroupSlug"] != nil
+    }
+
     /// The group a bare address browses: the server's default group, or Mealie's own default name.
     public func defaultGroup() async -> String {
         let about = try? await object("GET", "app/about")

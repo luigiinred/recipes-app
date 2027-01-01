@@ -52,7 +52,7 @@ struct FreeTextSheet: View {
                 }
                 Section {
                     NavigationLink {
-                        DiscoverSearchResults(query: item.title).navigationTitle("“\(item.title)”")
+                        RecipeSearchResults(query: item.title).navigationTitle("“\(item.title)”")
                     } label: {
                         Label("Find a Recipe Online", systemImage: "magnifyingglass")
                     }

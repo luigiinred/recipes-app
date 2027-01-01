@@ -4,7 +4,9 @@ import SwiftUI
 /// Set inside Discover, where the Recipes tab's views show a shared server's recipes read-only and offer to add them to yours.
 struct DiscoverScope {
     let catalog: DiscoverCatalog
-    let add: @MainActor (Recipe.ID) -> Void
+    let mine: RecipeLibrary
+
+    func found(_ recipe: Recipe) -> FoundRecipe { FoundRecipe(recipe: recipe, in: catalog.source) }
 }
 
 private struct DiscoverScopeKey: EnvironmentKey {
@@ -50,19 +52,12 @@ private struct DiscoverCatalogPage: View {
     var body: some View {
         content
             .environmentObject(catalog.library)
-            .environment(\.discover, DiscoverScope(catalog: catalog) { [library, catalog] id in
-                Task { await catalog.add(id, to: library) }
-            })
+            .environment(\.discover, DiscoverScope(catalog: catalog, mine: library))
             .task { await catalog.load() }
             .onChange(of: selection) { _, id in
                 guard let id else { return }
                 open(id)
                 selection = nil
-            }
-            .alert("Couldn't Add Recipe", isPresented: Binding(get: { catalog.problem != nil }, set: { if !$0 { catalog.problem = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(catalog.problem ?? "")
             }
     }
 
@@ -74,42 +69,11 @@ private struct DiscoverCatalogPage: View {
         case .collection(let collection):
             RecipeListView(collection: .constant(collection), selection: $selection)
         case .recipe(let id):
-            DiscoverRecipePage(catalog: catalog, id: id)
-        }
-    }
-}
-
-private struct DiscoverRecipePage: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @Environment(\.discover) private var scope
-    @ObservedObject var catalog: DiscoverCatalog
-    let id: UUID
-    @State private var photo: Data?
-    @State private var loaded = false
-    @State private var failure: String?
-
-    var body: some View {
-        Group {
-            if loaded, let recipe = library.recipe(id: id), catalog.detailed.contains(id) {
-                RecipeDetailView(
-                    recipe: recipe, previewSave: { scope?.add(id) }, previewImage: photo,
-                    previewSaveTitle: "Add to My Recipes", previewSaved: catalog.added.contains(id)
-                )
-                .transition(.opacity)
-            } else if let failure {
-                EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load recipe", message: failure)
+            if let recipe = catalog.library.recipe(id: id) {
+                FoundRecipePage(found: FoundRecipe(recipe: recipe, in: catalog.source)).environmentObject(library)
             } else {
-                RecipeDetailSkeleton(hasPhoto: library.hasImage(id))
+                DiscoverStatusView(catalog: catalog)
             }
-        }
-        .themedCanvas()
-        .animation(.recipeArrives, value: loaded)
-        .task(id: id) {
-            loaded = false
-            async let image = catalog.photo(for: id)
-            do { try await catalog.loadDetails(id) } catch { failure = error.localizedDescription }
-            photo = await image
-            loaded = true
         }
     }
 }
@@ -128,21 +92,6 @@ struct DiscoverStatusView: View {
             }
         case .loaded:
             EmptyStateView(symbol: "binoculars", title: "No recipes", message: "\(catalog.source.name) has no recipes to browse yet.")
-        }
-    }
-}
-
-/// Saves the recipe to your own; once it's there, says so instead.
-struct DiscoverAddButton: View {
-    @ObservedObject var catalog: DiscoverCatalog
-    let scope: DiscoverScope
-    let id: Recipe.ID
-
-    var body: some View {
-        if catalog.added.contains(id) {
-            Label("Added to My Recipes", systemImage: "checkmark.circle")
-        } else {
-            Button("Add to My Recipes", systemImage: "plus.circle") { scope.add(id) }
         }
     }
 }
@@ -252,49 +201,6 @@ private struct DiscoverHomeView: View {
             .padding(24)
         }
         .refreshable { await catalog.load(force: true) }
-    }
-}
-
-/// The end of a library search: the same words matched on each Mealie server in Discover, read-only.
-struct DiscoverSearchMatches: View {
-    @EnvironmentObject private var discover: DiscoverController
-    let query: String
-
-    var body: some View {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty {
-            VStack(alignment: .leading, spacing: 20) {
-                ForEach(discover.sources) { source in
-                    if let catalog = discover.catalog(for: source.id) { DiscoverCatalogMatches(catalog: catalog, query: text) }
-                }
-            }
-        }
-    }
-}
-
-private struct DiscoverCatalogMatches: View {
-    @Environment(\.openRecipesRoute) private var openRoute
-    @ObservedObject var catalog: DiscoverCatalog
-    let query: String
-    private static let limit = 5
-
-    var body: some View {
-        let matches = catalog.library.recipes.filter { $0.matches(query) }
-        Group {
-            if !matches.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "On \(catalog.source.name)", subtitle: matches.count > Self.limit ? "\(matches.count) recipes" : nil)
-                    ForEach(matches.prefix(Self.limit)) { recipe in
-                        Button { openRoute(.discover(catalog.source.id, .recipe(recipe.id))) } label: {
-                            RecipeRow(recipe: recipe).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .environmentObject(catalog.library)
-            }
-        }
-        .task { await catalog.load() }
     }
 }
 

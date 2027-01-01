@@ -27,6 +27,8 @@ struct RecipeDetailView: View {
     var resumesVideoAt: Int?
     /// The page card rises from the bottom of the screen, over whatever was showing while the recipe loaded.
     var risesFromBelow = false
+    /// Set on a recipe that isn't yours: who made it, and the one button that keeps it.
+    var found: FoundSlot?
 
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
@@ -533,7 +535,7 @@ struct RecipeDetailView: View {
                 .padding(.leading, photoWidth)
                 .padding(.trailing, grid.margin + grid.insets.trailing)
                 // The short source link fits beside the menu button; a title might not.
-                .padding(.top, topInset + (grid.isShort ? (sourceLink == nil ? 4 : -24) : 32))
+                .padding(.top, topInset + (grid.isShort ? (creditLink == nil ? 4 : -24) : 32))
                 .padding(.bottom, (grid.isShort ? 16 : 40) + Self.cardRadius)
                 .frame(minHeight: grid.isShort ? scrollHeight : min(max(440, scrollHeight * 0.55), 640))
                 .environment(\.colorScheme, .dark)
@@ -657,22 +659,25 @@ struct RecipeDetailView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if !recipe.notes.isEmpty {
+        if !recipe.notes.isEmpty, found == nil {
             section("Notes") { Text(recipe.notes).foregroundStyle(.secondary) }.padding(.top, 8)
         }
-        if sourceLink == nil, recipe.video == nil, let source = recipe.sourceURL, let url = URL(string: source) {
-            Link(destination: url) { Label(url.host ?? source, systemImage: "link").foregroundStyle(.tint) }
+        if let credit, !recipe.isIdea, found?.isReading != true {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Recipe by \(credit.name)").appFont(.subheadline, weight: .semibold)
+                if let link = credit.link {
+                    Link(destination: link) { Text(FoundCredit.host(of: link) + link.path()).lineLimit(1).truncationMode(.middle) }
+                        .appFont(.subheadline)
+                        .foregroundStyle(.tint)
+                }
+            }
         }
     }
 
-    private var sourceLink: (url: URL, name: String)? {
-        if let video = recipe.video {
-            return URL(string: video.link(at: player.startSeconds)).map { ($0, "Open in \(video.siteName)") }
-        }
-        guard let url = recipe.sourceURL.flatMap(URL.init(string:)), url.scheme?.hasPrefix("http") == true,
-              let host = url.host() else { return nil }
-        return (url, host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)
-    }
+    private var credit: FoundCredit? { found?.credit ?? FoundCredit(saved: recipe) }
+
+    /// The maker's page, or the video at the moment it's playing.
+    private var creditLink: URL? { recipe.video.flatMap { URL(string: $0.link(at: player.startSeconds)) } ?? credit?.link }
 
     @ViewBuilder
     private var video: some View { video(trailingReach: 0) }
@@ -761,32 +766,36 @@ struct RecipeDetailView: View {
     private func header(onPhoto: Bool = false, isShort: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: isShort ? 12 : 18) {
             VStack(alignment: .leading, spacing: isShort ? 8 : 12) {
-                if let source = sourceLink {
-                    Link(destination: source.url) {
-                        HStack(spacing: 4) {
-                            Text(source.name)
-                            Image(systemName: "arrow.up.right").imageScale(.small)
+                if let credit {
+                    Group {
+                        if let creditLink {
+                            Link(destination: creditLink) { CreditLine(credit: credit, opens: true).contentShape(Rectangle()) }
+                                .accessibilityHint("Opens the original")
+                        } else {
+                            CreditLine(credit: credit)
                         }
-                        .appFont(.subheadline, weight: .semibold)
-                        .foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(Theme.accent))
                     }
-                    .accessibilityLabel(recipe.video != nil ? source.name : "Original recipe on \(source.name)")
-                    .padding(.bottom, -6)
+                    .foregroundStyle(.primary)
+                    .padding(.bottom, -4)
                 }
                 Text(recipe.title)
                     .appFont(isShort ? .title : .largeTitle, weight: .heavy)
                     .tracking(-0.4)
                     .accessibilityAddTraits(.isHeader)
-                tagChips(onPhoto: onPhoto)
+                if found == nil { tagChips(onPhoto: onPhoto) }
             }
-            statsRow(onPhoto: onPhoto)
+            statsRow(onPhoto: onPhoto).reading(found?.isReading == true)
             if previewSave == nil, ratingStyle == .stars || recipe.rating != nil {
                 StarRatingView(rating: recipe.rating, emptyColor: onPhoto ? .white.opacity(0.6) : .secondary.opacity(0.5)) { value in Task { await library.setRating(recipe, value) } }
                     .environment(\.appAccent, onPhoto ? .white : pageAccent)
             }
-            if previewSave == nil { actionTiles(onPhoto: onPhoto) }
+            if let found {
+                FoundSaveButton(slot: found, ink: onPhoto ? tint(.bottom) : nil)
+            } else if previewSave == nil {
+                actionTiles(onPhoto: onPhoto)
+            }
             if !recipe.summary.isEmpty {
-                Text(recipe.summary).appFont(.callout).foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(.secondary))
+                Text(recipe.summary).appFont(.callout).foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(.secondary)).reading(found?.isReading == true)
             }
         }
     }
@@ -893,8 +902,9 @@ struct RecipeDetailView: View {
 
     private var ideaNote: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Just an idea so far", systemImage: "lightbulb").appFont(.headline)
-            Text("Add ingredients and steps when you have a recipe for it, and this becomes a full recipe.")
+            Label(found == nil ? "Just an idea so far" : "No written recipe yet", systemImage: found == nil ? "lightbulb" : "text.page.slash").appFont(.headline)
+            Text(found == nil ? "Add ingredients and steps when you have a recipe for it, and this becomes a full recipe."
+                 : "Save it, and we'll keep looking for the recipe in the video.")
                 .foregroundStyle(.secondary)
             if previewSave == nil {
                 if recipe.video != nil {
@@ -920,13 +930,15 @@ struct RecipeDetailView: View {
 
     private var ingredientList: some View {
         section("Ingredients", trailing: { if previewSave == nil, !recipe.ingredients.isEmpty { ScaleMenu(scale: $scale, servings: scaled.servings) } }) {
-            IngredientPage(recipe: scaled)
+            IngredientPage(recipe: scaled).reading(found?.isReading == true)
         }
     }
 
     private var steps: some View {
         section("Steps", trailing: { if addsStepPhotos { StepPhotosButton(recipe: recipe, request: $stepPhoto) } }) {
-            StepList(recipe: recipe, ingredients: scaled.ingredients, player: player, photoRequest: addsStepPhotos ? $stepPhoto : nil).padding(.top, 6)
+            StepList(recipe: recipe, ingredients: scaled.ingredients, player: player, photoRequest: addsStepPhotos ? $stepPhoto : nil)
+                .padding(.top, 6)
+                .reading(found?.isReading == true)
         }
     }
 
@@ -1017,6 +1029,11 @@ struct AddToCalendarSheet: View {
     @SheetDismiss private var dismiss
     private let title: String
     private let add: @MainActor (RecipeLibrary, Date, Meal) async -> Void
+
+    init(title: String, add: @escaping @MainActor (Date, Meal) async -> Void) {
+        self.title = title
+        self.add = { await add($1, $2) }
+    }
 
     init(recipe: Recipe) {
         title = "Add to Plan"

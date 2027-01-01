@@ -8,7 +8,7 @@ import Testing
 struct LoadingSnapshotTests {
     @Test("an online search still running")
     func onlineSearch() {
-        assertPageSnapshots(of: ScrollView { OnlineSearchProgress().padding(20) }, coverage: .sheet)
+        assertPageSnapshots(of: ScrollView { FoundRowsSkeleton().padding(20) }, coverage: .sheet)
     }
 
     @Test("an article opening in the reader")

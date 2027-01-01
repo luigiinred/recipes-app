@@ -285,7 +285,6 @@ struct RecipesHomeView: View {
     @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
     @AppStorage(AppSettings.Key.dismissedHomeCards) private var dismissedCardsRaw = ""
     @AppStorage(AppSettings.Key.tabOrder) private var hiddenTabsRaw = ""
-    @State private var online = OnlineRecipeSearch()
     @StateObject private var drinkLookup = DrinksController()
     @State private var drinkMatches: [CocktailSummary] = []
     #if os(iOS)
@@ -434,7 +433,7 @@ struct RecipesHomeView: View {
                 kitchen
             } else if isBrowsing, library.recipes.isEmpty, !library.isLoaded, !library.isFirstRead, library.errorMessage == nil {
                 BrowseSkeleton(margin: margin)
-            } else if library.recipes.isEmpty {
+            } else if library.recipes.isEmpty, query.isEmpty {
                 EmptyLibraryView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if isRegular || !query.isEmpty || (isBrowsing && (isShort || typeSize.isAccessibilitySize)) {
                 // Not a List: it would lift a whole shelf when one of its cards is pressed and held.
@@ -456,7 +455,6 @@ struct RecipesHomeView: View {
         .task(id: showsAllRecipes || !filter.guessed.isEmpty ? library.recipes : []) {
             if showsAllRecipes || !filter.guessed.isEmpty { await browsing.findFacts(in: library.recipes) }
         }
-        .task(id: onlineQuery) { await searchOnline() }
         .task(id: drinksEnabled ? onlineQuery : "") { await searchDrinks() }
         #if os(iOS)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
@@ -585,16 +583,6 @@ struct RecipesHomeView: View {
         .swipeActionsOutsideLists()
     }
 
-    /// Searching on iPhone, results come in App Store–style shelves: yours first, then each place online.
-    private func searchShelf(_ items: [Recipe]) -> some View {
-        RowShelf(title: "My Recipes", margin: margin, items: items) { recipe in
-            Button { selection = recipe.id } label: { RecipeRow(recipe: recipe) }
-                .buttonStyle(.plain)
-                .draggable(RecipeDragItem(id: recipe.id))
-                .contextMenu { recipeMenu(recipe) }
-        }
-    }
-
     @ViewBuilder
     private func kitchenSection(_ section: HomeSection, margin: CGFloat) -> some View {
         switch section {
@@ -637,16 +625,18 @@ struct RecipesHomeView: View {
 
     @ViewBuilder
     private func results(_ items: [Recipe]) -> some View {
-        if !isRegular, !query.isEmpty {
-            if !items.isEmpty { searchShelf(items) }
+        if !query.isEmpty {
+            RecipeSearchList(query: query, mine: items, margin: margin, showsAllMine: showsAllRecipes, looksFurther: !filter.isActive) {
+                selection = $0
+            } menu: {
+                recipeMenu($0)
+            }
         } else if !isBrowsing {
             cards(items)
         }
         if let note = guessNote(items) { guessFooter(note).padding(.horizontal, margin) }
         if !drinkMatches.isEmpty { DrinkSearchShelf(query: onlineQuery, drinks: drinkMatches, controller: drinkLookup, margin: margin) }
         if items.isEmpty, showsNoMatches { noMatches }
-        if !query.isEmpty, !discover.sources.isEmpty { DiscoverSearchMatches(query: query).padding(.horizontal, margin) }
-        if !onlineQuery.isEmpty { onlineGrid }
     }
 
     private func recentShelf(margin: CGFloat) -> some View {
@@ -890,17 +880,10 @@ struct RecipesHomeView: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Online results stand in for "No results" until they're in and there are none.
     private var isFindingFacts: Bool { !filter.guessed.isEmpty && browsing.factsVersion == 0 }
 
-    private var showsNoMatches: Bool {
-        !isFindingFacts && (onlineQuery.isEmpty || filter.isActive || (!online.isSearching && online.isEmpty))
-    }
-
-    /// Nothing in the library or online, so the empty state carries Search the Web.
-    private var nothingFound: Bool {
-        !onlineQuery.isEmpty && !filter.isActive && items.isEmpty && !online.isSearching && online.isEmpty && drinkMatches.isEmpty
-    }
+    /// The search says for itself when there's nothing, once every place has answered.
+    private var showsNoMatches: Bool { !isFindingFacts && (onlineQuery.isEmpty || filter.isActive) }
 
     private func searchDrinks() async {
         let text = drinksEnabled ? onlineQuery : ""
@@ -911,34 +894,9 @@ struct RecipesHomeView: View {
         if !Task.isCancelled { withAnimation(.snappy) { drinkMatches = found } }
     }
 
-    private func searchOnline() async {
-        let text = onlineQuery
-        guard !text.isEmpty else { online.clear(); return }
-        try? await Task.sleep(for: .milliseconds(500))
-        guard !Task.isCancelled else { return }
-        await online.run(text, feeds: library.feeds)
-    }
-
-    @ViewBuilder
-    private var onlineGrid: some View {
-        ForEach(OnlineRecipeSearch.Group.allCases) { group in
-            let results = online.results(in: group)
-            if !results.isEmpty {
-                RowShelf(title: group.rawValue, margin: margin, items: results) { OnlineResultLink(result: $0, inShelf: true) }
-            }
-        }
-        if online.isSearching { OnlineSearchProgress().padding(.horizontal, margin) }
-        if !nothingFound { SearchTheWebLink(query: onlineQuery, inList: false).padding(.horizontal, margin) }
-    }
-
     @ViewBuilder
     private var noMatches: some View {
-        if nothingFound {
-            EmptyStateView(symbol: "magnifyingglass", title: "No results for “\(onlineQuery)”", message: "Nothing in your recipes or online matches.") {
-                SearchTheWebLink(query: onlineQuery, inList: !isRegular)
-            }
-            .frame(maxWidth: .infinity)
-        } else if !filter.isActive, !query.isEmpty {
+        if !filter.isActive, !query.isEmpty {
             EmptyStateView.search(query).frame(maxWidth: .infinity)
         } else {
             filteredOut

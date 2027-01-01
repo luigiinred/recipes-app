@@ -34,11 +34,13 @@ public enum RecipeImporter {
         progress?(.plan(["Fetching the page", "Reading the recipe", "Downloading photos"]))
         progress?(.began(0))
         let html = try await fetchHTML(from: url)
+        try Task.checkCancellation()
         progress?(.finished(0))
         progress?(.began(1))
         let parsed = try recipe(fromHTML: html, sourceURL: url)
         var recipe = parsed.standardized()
         recipe.steps = await StepSplitter.split(recipe.steps)
+        try Task.checkCancellation()
         let stepsKept = recipe.steps.count == parsed.steps.count
         progress?(.finished(1))
         progress?(.began(2))
@@ -46,6 +48,7 @@ public enum RecipeImporter {
         async let stepPhotos = downloadStepImages(stepImageURLs(fromHTML: html), relativeTo: url)
         let photos = await stepPhotos
         let result = ImportResult(recipe: recipe, imageData: await cover, stepImageData: stepsKept ? photos : [])
+        try Task.checkCancellation()
         progress?(.finished(2))
         return result
     }

@@ -29,7 +29,7 @@ final class FeedStreamSnapshotTests: XCTestCase {
     }
 
     func testPostAsRecipe() {
-        assertPageSnapshots(of: FeedEntryPreview(entry: SampleData.feedEntries[0]))
+        assertPageSnapshots(of: FoundRecipePage(found: FoundRecipe(entry: SampleData.feedEntries[0], feed: SampleData.feeds[0])))
     }
 
     #if os(iOS)

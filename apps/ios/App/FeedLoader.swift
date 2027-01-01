@@ -21,6 +21,8 @@ final class FeedLoader: ObservableObject {
     private var fresh: Set<String> = []
     private var lastOfflineRefresh: Date?
     private let fetches: Bool
+    private let read: @Sendable (URL) async throws -> ImportResult
+    private var reading: [String: Task<ImportResult, Error>] = [:]
     private let cache = FeedCache.standard
     private let viewedStore: ViewedPostsStore?
     private var viewedSave: Task<Void, Never>?
@@ -34,8 +36,13 @@ final class FeedLoader: ObservableObject {
     }
 
     /// A seeded loader never fetches, so previews and snapshots stay offline.
-    init(seed: [String: State]? = nil, results: [String: ImportResult] = [:], viewed: ViewedPosts = ViewedPosts()) {
+    init(seed: [String: State]? = nil, results: [String: ImportResult] = [:], viewed: ViewedPosts = ViewedPosts(),
+         read: (@Sendable (URL) async throws -> ImportResult)? = nil) {
         fetches = seed == nil
+        self.read = read ?? (seed == nil ? { try await RecipeImporter.importResult(from: $0) } : { _ in
+            try await Task.sleep(for: .seconds(3600))
+            throw CancellationError()
+        })
         viewedStore = fetches ? .standard : nil
         self.viewed = viewedStore?.load() ?? viewed
         states = seed ?? [:]
@@ -43,9 +50,17 @@ final class FeedLoader: ObservableObject {
         self.results = results
     }
 
-    func loadRecipe(for entry: FeedEntry) async throws {
-        if results[entry.id] != nil { return }
-        results[entry.id] = try await RecipeImporter.importResult(from: entry.link)
+    /// The post's recipe, read once however many places ask for it.
+    @discardableResult
+    func recipe(for entry: FeedEntry) async throws -> ImportResult {
+        if let result = results[entry.id] { return result }
+        if let running = reading[entry.id] { return try await running.value }
+        let task = Task { [read] in try await read(entry.link) }
+        reading[entry.id] = task
+        defer { reading[entry.id] = nil }
+        let result = try await task.value
+        results[entry.id] = result
+        return result
     }
 
     func load(_ feed: Feed, force: Bool = false) async {

@@ -91,7 +91,7 @@ struct RecipeListView: View {
     @ViewBuilder
     private func recipeMenu(_ recipe: Recipe) -> some View {
         if let scope {
-            DiscoverAddButton(catalog: scope.catalog, scope: scope, id: recipe.id)
+            FoundActions(found: scope.found(recipe), planning: .constant(false), plans: false).environmentObject(scope.mine)
         } else {
             libraryMenu(recipe)
         }

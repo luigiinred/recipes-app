@@ -106,6 +106,7 @@ struct FeedStreamItem: Identifiable {
     let entry: FeedEntry
     let source: String
     var id: String { entry.id }
+    var found: FoundRecipe { FoundRecipe(entry: entry, source: source) }
 }
 
 struct FeedStreamTab: View {
@@ -120,7 +121,7 @@ struct FeedStreamTab: View {
         #if os(iOS)
         NavigationStack(path: $path) {
             FeedStreamView()
-                .navigationDestination(item: $opened) { FeedEntryPreview(entry: $0) }
+                .navigationDestination(item: $opened) { FoundRecipePage(found: FoundRecipe(entry: $0, feed: nil)) }
                 .navigationDestination(for: RecipesRoute.self) { route in
                     RecipesRouteDestination(route: route, selection: $selection) { path.append($0) }
                 }
@@ -139,7 +140,7 @@ struct FeedStreamTab: View {
         }
         #else
         NavigationStack {
-            FeedStreamView().navigationDestination(item: $opened) { FeedEntryPreview(entry: $0) }
+            FeedStreamView().navigationDestination(item: $opened) { FoundRecipePage(found: FoundRecipe(entry: $0, feed: nil)) }
         }
         .onChange(of: router.feedPost, initial: true) { _, entry in
             guard let entry else { return }
@@ -403,11 +404,11 @@ private struct FeedStream: View {
             if !allViewed {
                 GridSection(title: nil, minimum: 300, spacing: 20) {
                     ForEach(items) { item in
-                        NavigationLink { FeedEntryPreview(entry: item.entry) } label: {
+                        NavigationLink { FoundRecipePage(found: item.found) } label: {
                             FeedCard(entry: item.entry, source: item.source, viewed: loader.isViewed(item.entry))
                         }
                         .buttonStyle(.plain)
-                        .feedPostActions(item.entry)
+                        .foundActions(item.found, swipes: true)
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     }
                     if all.isEmpty ? loader.isLoading(library.feeds) : loader.hasMore(library.feeds) {
@@ -484,11 +485,11 @@ struct ViewedPostsPage: View {
         ScrollView {
             GridSection(title: nil, minimum: 300, spacing: 20) {
                 ForEach(items) { item in
-                    NavigationLink { FeedEntryPreview(entry: item.entry) } label: {
+                    NavigationLink { FoundRecipePage(found: item.found) } label: {
                         FeedCard(entry: item.entry, source: item.source)
                     }
                     .buttonStyle(.plain)
-                    .feedPostActions(item.entry)
+                    .foundActions(item.found, swipes: true)
                 }
             }
             .padding()
@@ -521,11 +522,11 @@ private struct FeedSwipeStream: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(items) { item in
-                    NavigationLink { FeedEntryPreview(entry: item.entry) } label: {
+                    NavigationLink { FoundRecipePage(found: item.found) } label: {
                         FeedSwipePage(item: item, viewed: loader.isViewed(item.entry))
                     }
                     .buttonStyle(.plain)
-                    .feedPostActions(item.entry, swipes: false)
+                    .foundActions(item.found, swipes: false)
                     .containerRelativeFrame([.horizontal, .vertical])
                     .onAppear {
                         guard items.suffix(3).contains(where: { $0.id == item.id }), loader.hasMore(library.feeds) else { return }
@@ -649,9 +650,9 @@ struct FeedRow: View {
                 Text("No posts yet.").appFont(.subheadline).foregroundStyle(.secondary).padding(.horizontal)
             } else {
                 RowShelf(margin: 16, items: shown) { entry in
-                    NavigationLink { FeedEntryPreview(entry: entry) } label: { FeedEntryRow(entry: entry, viewed: loader.isViewed(entry)) }
+                    NavigationLink { FoundRecipePage(found: FoundRecipe(entry: entry, source: title)) } label: { FeedEntryRow(entry: entry, viewed: loader.isViewed(entry)) }
                         .buttonStyle(.plain)
-                        .feedPostActions(entry, swipes: false)
+                        .foundActions(FoundRecipe(entry: entry, source: title), swipes: false)
                         .onAppear {
                             if entry.id == shown.last?.id, !loader.exhausted.contains(url) { Task { await loader.loadMore(url: url) } }
                         }
@@ -677,7 +678,7 @@ struct FeedEntryRow: View {
 
     var body: some View {
         ThumbnailRow(title: entry.title) {
-            FeedPhoto(url: entry.imageURL, title: entry.title).saturation(viewed ? 0.4 : 1)
+            FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
                 .recipeZoomSource(entry.zoomID, in: "feedRow", cornerRadius: Radius.small)
         } subtitle: {
             if let date = entry.published { Text(date, format: .relative(presentation: .named)) }
@@ -763,7 +764,7 @@ struct FeedShelf: View {
                         FeedCard(entry: item.entry, source: item.source, viewed: loader.isViewed(item.entry)).frame(width: cardWidth)
                     }
                     .buttonStyle(.plain)
-                    .feedPostActions(item.entry, swipes: false)
+                    .foundActions(item.found, swipes: false)
                 }
             }
             .scrollTargetLayout()
@@ -775,32 +776,25 @@ struct FeedShelf: View {
     }
 }
 
-extension FeedEntry {
-    /// Stand-in post whose title gives a loading card its shape.
-    static func placeholder(_ index: Int) -> FeedEntry {
-        FeedEntry(title: index.isMultiple(of: 2) ? "A recipe title that wraps onto two lines" : "A shorter recipe title",
-                  link: URL(string: "https://example.com/\(index)")!, published: .now)
-    }
-}
-
 /// A post's photo, from the offline cache when it's saved there.
-struct FeedPhoto: View {
+struct FeedPhoto<Blank: View>: View {
     let url: URL?
-    /// Names the food shown on paper when the post has no photo.
-    var title = ""
+    @ViewBuilder let blank: () -> Blank
     @State private var saved: CGImage?
 
     var body: some View {
         Group {
-            if url == nil {
-                PaperPicture(food: FoodMatcher.food(named: title) ?? .bowl)
-            } else if let saved {
+            if let saved {
                 Image(decorative: saved, scale: 1).resizable().scaledToFill()
             } else {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Rectangle().fill(.well)
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else if url == nil || phase.error != nil {
+                        blank()
+                    } else {
+                        Rectangle().fill(.well)
+                    }
                 }
             }
         }
@@ -1095,7 +1089,7 @@ struct FeedPreviewPage: View {
                 ScrollView {
                     GridSection(title: nil, minimum: 300, spacing: 20) {
                         ForEach(entries) { entry in
-                            NavigationLink { FeedEntryPreview(entry: entry) } label: { FeedCard(entry: entry, source: "", viewed: loader.isViewed(entry)) }
+                            NavigationLink { FoundRecipePage(found: FoundRecipe(entry: entry, source: title)) } label: { FeedCard(entry: entry, source: "", viewed: loader.isViewed(entry)) }
                                 .buttonStyle(.plain)
                         }
                     }

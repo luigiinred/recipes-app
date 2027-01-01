@@ -47,6 +47,7 @@ public enum YouTubeImporter {
         TranscriptRecipeExtractor.prewarm()
         progress?(.began(0))
         let video = try await fetchVideo(id: id)
+        try Task.checkCancellation()
         progress?(.finished(0))
         progress?(.began(3))
         async let thumbnail = RecipeImageProcessing.download(video.thumbnailURL)
@@ -69,6 +70,7 @@ public enum YouTubeImporter {
             progress?(.skipped(2))
         }
         let image = await thumbnail
+        try Task.checkCancellation()
         progress?(.finished(3))
         var message: String?
         if !complete {
@@ -90,6 +92,7 @@ public enum YouTubeImporter {
         var recipe = parsed
         recipe.title = RecipeStandards.importedTitle(video.title)
         recipe.sourceURL = video.watchURL
+        recipe.sourceName = video.channel.isEmpty ? nil : video.channel
         recipe.imageURL = video.thumbnailURL
 
         if let extracted {

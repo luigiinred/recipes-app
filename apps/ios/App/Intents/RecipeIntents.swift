@@ -18,7 +18,13 @@ struct SaveRecipeIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<RecipeEntity> & ProvidesDialog {
         let result = try await RecipeImporter.importResult(from: url)
         let library = IntentLibrary.current()
-        let saved = try await Task.detached { try library.add(result) }.value
+        let (saved, isNew) = try await Task.detached {
+            if let key = RecipeAddress.key(result.recipe.sourceURL), let known = try library.recipes.list().first(where: { RecipeAddress.key($0.sourceURL) == key }) {
+                return (known, false)
+            }
+            return (try library.add(result), true)
+        }.value
+        guard isNew else { return .result(value: RecipeEntity(saved), dialog: "\(saved.title) is already in My Recipes.") }
         let dialog: IntentDialog = result.isComplete
             ? "Saved \(saved.title)."
             : IntentDialog(stringLiteral: "Saved \(saved.title), but I couldn't find the full recipe. Open Recipes to finish it. \(result.message ?? "")")

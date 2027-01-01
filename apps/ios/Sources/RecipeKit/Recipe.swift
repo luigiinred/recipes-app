@@ -77,6 +77,8 @@ public struct Recipe: LibraryDocument, Hashable {
     public var stepImages: [UUID?]
     public var tags: [String]
     public var sourceURL: String?
+    /// Who made the recipe, such as a site, a channel or a friend's cookbook.
+    public var sourceName: String?
     public var imageURL: String?
     public var notes: String
     public var isFavorite: Bool
@@ -106,6 +108,7 @@ public struct Recipe: LibraryDocument, Hashable {
         stepImages: [UUID?] = [],
         tags: [String] = [],
         sourceURL: String? = nil,
+        sourceName: String? = nil,
         imageURL: String? = nil,
         notes: String = "",
         isFavorite: Bool = false,
@@ -129,6 +132,7 @@ public struct Recipe: LibraryDocument, Hashable {
         self.stepImages = stepImages
         self.tags = tags
         self.sourceURL = sourceURL
+        self.sourceName = sourceName
         self.imageURL = imageURL
         self.notes = notes
         self.isFavorite = isFavorite
@@ -142,7 +146,7 @@ public struct Recipe: LibraryDocument, Hashable {
 
     private enum CodingKeys: CodingKey {
         case id, title, summary, servings, prepMinutes, cookMinutes, ingredients, ingredientSections, steps, stepTimestamps, stepImages
-        case tags, sourceURL, imageURL, notes, isFavorite, rating, wantToCook, queuedAt, timeline, createdAt, updatedAt
+        case tags, sourceURL, sourceName, imageURL, notes, isFavorite, rating, wantToCook, queuedAt, timeline, createdAt, updatedAt
     }
 
     public static var knownFields: any CodingKey.Type { CodingKeys.self }
@@ -163,6 +167,7 @@ public struct Recipe: LibraryDocument, Hashable {
         stepImages = try c.decodeIfPresent([UUID?].self, forKey: .stepImages) ?? []
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         sourceURL = try c.decodeIfPresent(String.self, forKey: .sourceURL)
+        sourceName = try c.decodeIfPresent(String.self, forKey: .sourceName)
         imageURL = try c.decodeIfPresent(String.self, forKey: .imageURL)
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
@@ -190,6 +195,7 @@ public struct Recipe: LibraryDocument, Hashable {
         try c.encode(stepImages, forKey: .stepImages)
         try c.encode(tags, forKey: .tags)
         try c.encodeIfPresent(sourceURL, forKey: .sourceURL)
+        try c.encodeIfPresent(sourceName, forKey: .sourceName)
         try c.encodeIfPresent(imageURL, forKey: .imageURL)
         try c.encode(notes, forKey: .notes)
         try c.encode(isFavorite, forKey: .isFavorite)

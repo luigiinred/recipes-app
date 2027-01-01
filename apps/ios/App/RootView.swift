@@ -278,6 +278,7 @@ struct AllRecipesPage: View {
 /// Where a pushed `RecipesRoute` lands, in any stack that pushes them.
 struct RecipesRouteDestination: View {
     @EnvironmentObject private var library: RecipeLibrary
+    @EnvironmentObject private var loader: FeedLoader
     @EnvironmentObject private var router: AppRouter
     let route: RecipesRoute
     @Binding var selection: Recipe.ID?
@@ -310,7 +311,7 @@ struct RecipesRouteDestination: View {
         case .drink(let id):
             DrinkPage(drinks: DrinksController(), id: id)
         case .feedPost(let entry):
-            FeedEntryPreview(entry: entry)
+            FoundRecipePage(found: FoundRecipe(entry: entry, feed: library.feeds.first { loader.states[$0.url]?.entries?.contains { $0.id == entry.id } == true }))
         case .plan:
             MealBoardView { push(.recipe($0)) }
                 .navigationTitle("Plan")
@@ -502,7 +503,7 @@ struct RootView: View {
                 .environment(\.windowSearchIsShowing, isSearching)
             if isSearching {
                 Divider()
-                DiscoverSearchResults(query: query) { path.append(.recipe($0)) }
+                RecipeSearchResults(query: query) { path.append(.recipe($0)) }
                     .frame(minWidth: 0, idealWidth: 340, maxWidth: 340)
                     .accessibilityIdentifier("search.results")
                     .transition(.move(edge: .trailing).combined(with: .opacity))

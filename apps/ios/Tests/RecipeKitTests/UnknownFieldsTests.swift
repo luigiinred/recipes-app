@@ -142,7 +142,9 @@ final class UnknownFieldsTests: XCTestCase {
         XCTAssertEqual(ServerSync.sha256(try encoder.encode(Recipe(id: id, title: "Toast", createdAt: date, updatedAt: date))), "b7f53edcf747adf89b1830efb525a44d382800d0685565eb511dff666e450724")
         XCTAssertEqual(try RecipeCoding.makeDecoder().decode(Recipe.self, from: encoder.encode(full)), full)
         let properties = Set(Mirror(reflecting: full).children.compactMap(\.label)).subtracting(["unknownFields"])
-        XCTAssertEqual(Set(try object(encoder.encode(full)).keys), properties)
+        var credited = full
+        credited.sourceName = "Salt and Stove"
+        XCTAssertEqual(Set(try object(encoder.encode(credited)).keys), properties)
     }
 
     func testSnapshotAndExportKeepThem() throws {

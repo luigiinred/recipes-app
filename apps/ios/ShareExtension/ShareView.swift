@@ -79,8 +79,8 @@ final class ShareModel: ObservableObject {
             let recipes = await Task.detached { destination.recipes() }.value
             self.result = result
             recipeLibrary = RecipeLibrary(recipes: recipes)
-            if let existing = recipes.first(where: { $0.sourceURL != nil && $0.sourceURL == result.recipe.sourceURL }) {
-                state = .saved(existing, note: "It was already in your cookbook.")
+            if let existing = recipeLibrary.recipe(at: result.recipe.sourceURL.flatMap(URL.init(string:))) ?? recipeLibrary.recipe(at: url) {
+                state = .saved(existing, note: "It was already in My Recipes.")
             } else {
                 state = .preview
             }

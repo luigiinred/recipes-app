@@ -42,12 +42,16 @@ struct MealieFlowTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let mine = RecipeLibrary(opening: Library(root: root))
-        await catalog.add(browsed.id, to: mine)
+        let found = FoundRecipe(recipe: browsed, in: source)
+        try await mine.found.save(found) { try await catalog.copy(of: browsed.id) }
+        try await mine.found.save(found) { try await catalog.copy(of: browsed.id) }
 
-        #expect(catalog.problem == nil)
-        #expect(catalog.added.contains(browsed.id))
         let copy = try #require(mine.recipes.first)
         #expect(mine.recipes.count == 1)
+        #expect(mine.found.state(of: found) == .saved(copy.id))
+        #expect(copy.sourceName == "mealie.test")
+        #expect(copy.sourceURL?.hasPrefix("https://mealie.test/") == true)
+        #expect(copy.sourceURL?.contains(shared) == false)
         #expect(copy.id != browsed.id)
         #expect(copy.title == "Smoky Chili")
         #expect(copy.steps == ["Simmer for 20 minutes."])

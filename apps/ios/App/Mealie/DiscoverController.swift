@@ -123,8 +123,6 @@ final class DiscoverCatalog: ObservableObject {
     let library: RecipeLibrary
     @Published private(set) var state = State.loading
     @Published private(set) var detailed: Set<UUID> = []
-    @Published private(set) var added: Set<UUID> = []
-    @Published var problem: String?
 
     private let browser: MealieBrowser?
     private var slugs: [UUID: String] = [:]
@@ -178,17 +176,14 @@ final class DiscoverCatalog: ObservableObject {
         return data
     }
 
-    /// Saves a copy to your own recipes, with its photo.
-    func add(_ id: UUID, to mine: RecipeLibrary) async {
-        do {
-            try await loadDetails(id)
-            guard let recipe = library.recipe(id: id) else { return }
-            let photo = await photo(for: id).flatMap { RecipeImageProcessing.jpegData(from: $0) }
-            await mine.save(MealieBrowser.copy(of: recipe), image: photo.map(ImageChange.set) ?? .unchanged)
-            added.insert(id)
-        } catch {
-            problem = error.localizedDescription
-        }
+    /// The recipe with its photo, as a new one for your own library.
+    func copy(of id: UUID) async throws -> ImportResult {
+        try await loadDetails(id)
+        guard let recipe = library.recipe(id: id) else { throw MealieError.notMealie }
+        let photo = await photo(for: id).flatMap { RecipeImageProcessing.jpegData(from: $0) }
+        var page: URL?
+        if recipe.sourceURL?.isEmpty != false, let browser, let slug = slugs[id] { page = await browser.page(slug: slug) }
+        return ImportResult(recipe: MealieBrowser.copy(of: recipe, page: page, from: source.name), imageData: photo)
     }
 }
 

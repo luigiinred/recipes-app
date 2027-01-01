@@ -54,6 +54,7 @@ struct RecipesApp: App {
                         mealie.refresh(); mealie.request(); discover.refresh(); rescheduleReminders()
                         MealCalendarSync.shared.request(plan: library.mealPlan)
                         Task { await feeds.refreshOffline(library.feeds); await feeds.publishWidget(library.feeds) }
+                        Task { await VideoRecipeFinder.lookAgain(in: library) }
                     #if os(iOS)
                     case .background:
                         FeedRefresh.schedule()
@@ -62,6 +63,7 @@ struct RecipesApp: App {
                     default: break
                     }
                 }
+                .onChange(of: library.isLoaded) { Task { await VideoRecipeFinder.lookAgain(in: library) } }
                 .onChange(of: library.feeds) { Task { await feeds.refreshOffline(library.feeds); await feeds.publishWidget(library.feeds) } }
                 .onOpenURL(perform: open)
                 .task {
