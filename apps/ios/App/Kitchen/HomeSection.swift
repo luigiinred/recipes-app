@@ -34,8 +34,8 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var needsDrinks: Bool { self == .drinks || self == .drinksPage }
 
-    /// Short lists that sit side by side where there's room.
-    var canPair: Bool { self == .upNext || self == .recent || self == .favorites }
+    /// Short lists that sit side by side where there's room. A row that scrolls sideways needs the full width.
+    var canPair: Bool { self == .upNext || self == .favorites }
 
     var id: Self { self }
 

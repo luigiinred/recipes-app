@@ -7,6 +7,7 @@ struct UpNextRows<RecipeMenu: View>: View {
     @EnvironmentObject private var cook: CookSession
     @Environment(\.openRecipesRoute) private var openRoute
     let limit: Int
+    var columns = 1
     var linkBesideTitle = false
     let open: (UUID) -> Void
     @ViewBuilder let recipeMenu: (Recipe) -> RecipeMenu
@@ -16,11 +17,11 @@ struct UpNextRows<RecipeMenu: View>: View {
         VStack(alignment: .leading, spacing: KitchenSpace.heading) {
             SectionHeader(title: HomeSection.upNext.title,
                           accessory: .init(title: "View All", accessibilityLabel: "View All of Up Next") { openRoute(.plan) }, linkBesideTitle: linkBesideTitle)
-            VStack(spacing: 0) {
-                ForEach(items) { item in
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: columns), spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     VStack(spacing: 0) {
                         row(item)
-                        if item.id != items.last?.id { Divider().padding(.leading, 70) }
+                        if index + columns < items.count { Divider().padding(.leading, 70) }
                     }
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
