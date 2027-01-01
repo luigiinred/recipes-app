@@ -1,8 +1,10 @@
 import RecipeKit
 import SwiftUI
 
-/// A food as sheets of cut paper, back to front, in a box 860 units wide centered on zero.
-struct FoodCutout {
+/// A picture as sheets of cut paper, back to front, in a box 860 units wide centered on zero.
+struct PaperCutout {
+    static let boxSize: CGFloat = 860
+
     struct Sheet {
         let hex: UInt32
         /// Glued down, so it casts no shadow of its own.
@@ -11,7 +13,7 @@ struct FoodCutout {
     }
 
     let sheets: [Sheet]
-    /// Every sheet in one path. Outlines wind one way and holes the other, so a nonzero fill covers the whole food.
+    /// Every sheet in one path. Outlines wind one way and holes the other, so a nonzero fill covers the whole picture.
     let silhouette: Path
 
     init(_ cuts: String) {
@@ -64,15 +66,13 @@ struct FoodCutout {
 }
 
 extension Food {
-    static let boxSize: CGFloat = 860
-
-    @MainActor private static var cutouts: [Food: FoodCutout] = [:]
+    @MainActor private static var cutouts: [Food: PaperCutout] = [:]
 
     /// Cut the first time it's shown, then kept.
     @MainActor
-    var cutout: FoodCutout {
+    var cutout: PaperCutout {
         if let known = Self.cutouts[self] { return known }
-        let cutout = FoodCutout(cuts)
+        let cutout = PaperCutout(cuts)
         Self.cutouts[self] = cutout
         return cutout
     }
@@ -81,8 +81,8 @@ extension Food {
     @MainActor
     func bounds(turned angle: Angle = .zero) -> CGRect {
         let turned = cutout.silhouette.applying(CGAffineTransform(rotationAngle: angle.radians)).cgPath.boundingBoxOfPath
-        return CGRect(x: turned.minX / Self.boxSize + 0.5, y: turned.minY / Self.boxSize + 0.5,
-                      width: turned.width / Self.boxSize, height: turned.height / Self.boxSize)
+        return CGRect(x: turned.minX / PaperCutout.boxSize + 0.5, y: turned.minY / PaperCutout.boxSize + 0.5,
+                      width: turned.width / PaperCutout.boxSize, height: turned.height / PaperCutout.boxSize)
             .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 }
@@ -100,27 +100,38 @@ struct FoodArt: View {
     }
 
     var body: some View {
-        FoodCanvas(food: food, angle: angle)
-            .frame(width: size * FoodCanvas.bleed, height: size * FoodCanvas.bleed)
-            .frame(width: size, height: size)
+        CutoutCanvas(cutout: food.cutout, angle: angle).boxed(size)
     }
 }
 
-/// The drawing at whatever size it's offered, with room around its box for what reaches past it.
+/// A food at whatever size it's offered.
 struct FoodCanvas: View {
+    static let bleed = CutoutCanvas.bleed
+
+    let food: Food
+    var angle: Angle = .zero
+
+    var body: some View { CutoutCanvas(cutout: food.cutout, angle: angle) }
+}
+
+/// A cut-out at whatever size it's offered, with room around its box for what reaches past it.
+struct CutoutCanvas: View {
     static let bleed: CGFloat = 1.4
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    let food: Food
+    let cutout: PaperCutout
     var angle: Angle = .zero
 
+    func boxed(_ size: CGFloat) -> some View {
+        frame(width: size * Self.bleed, height: size * Self.bleed).frame(width: size, height: size)
+    }
+
     var body: some View {
-        let cutout = food.cutout
         Canvas { context, canvas in
             let size = min(canvas.width, canvas.height) / Self.bleed
             let isPlain = contrast == .increased
-            let scale = size / Food.boxSize
+            let scale = size / PaperCutout.boxSize
             let place = CGAffineTransform(translationX: canvas.width / 2, y: canvas.height / 2)
                 .scaledBy(x: scale, y: scale)
                 .rotated(by: isPlain ? 0 : angle.radians)
