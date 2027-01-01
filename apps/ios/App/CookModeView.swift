@@ -10,11 +10,42 @@ struct CookModeView: View {
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var session: CookSession
     @EnvironmentObject private var timers: TimerCenter
-    @Environment(\.dismiss) private var dismiss
-
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appearance) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingIngredients = false
+    @State private var recipeColor: RecipeColor?
+    private var palette = RecipePalette()
+    @State private var risen = false
+    @State private var settled = false
+    @State private var videoHeight: CGFloat?
 
     private var recipe: Recipe? { library.recipe(id: session.current)?.scaled(by: session.scale) }
+
+    /// A recipe with a picture keeps its page's color across the top here, with the steps on a page under it.
+    private var hasBand: Bool {
+        guard let recipe else { return false }
+        return recipe.video != nil || library.hasImage(recipe.id)
+    }
+
+    private var color: RecipeColor {
+        recipeColor ?? recipe.flatMap { RecipeColorCache.color(for: $0, in: library) } ?? .cocoa
+    }
+
+    private var tint: Color? { hasBand ? palette.tint(color, on: colorScheme == .dark ? .cookbookNight : .cookbookPaper) : nil }
+
+    /// Over its own recipe's page, Cook Mode comes in itself: the color holds at the top and the steps slide up under it.
+    private var isRising: Bool { session.startedOverItsPage && !risen }
+    private var showsPageBeneath: Bool { session.startedOverItsPage && !settled }
+
+    private func rise() {
+        guard isRising else { return }
+        withAnimation(.smooth(duration: 0.5)) { risen = true } completion: { settled = true }
+    }
+
+    #if os(iOS)
+    private var canvas: Color { appearance.canvas ?? Color(uiColor: .systemBackground) }
+    #endif
 
     private static let margin: CGFloat = 20
     #if os(macOS)
@@ -33,13 +64,19 @@ struct CookModeView: View {
                 let phone = geometry.size.width < 500
                 let short = geometry.size.height < 500
                 let fold = geometry.verticalFold
+                let beside = wide || fold != nil
+                let listWidth = fold?.minX ?? min(340, geometry.size.width * 0.32)
+                let videoWidth = beside ? min(listWidth - 40, short ? 200 : 300) : phone ? 168 : 260
+                let videoHeight = recipe?.video == nil ? 0 : videoHeight ?? videoWidth * 9 / 16 + 12
                 Group {
                     if let recipe {
-                        if wide || fold != nil {
+                        if beside {
                             HStack(spacing: 0) {
                                 IngredientChecklist(recipe: recipe)
                                     .contentMargins(.bottom, timers.timers.isEmpty ? 0 : Self.floatingControlsClearance, for: .scrollContent)
-                                    .frame(width: fold?.minX ?? min(340, geometry.size.width * 0.32))
+                                    .contentMargins(.top, hasBand ? 12 : 0, for: .scrollContent)
+                                    .padding(.top, videoHeight)
+                                    .frame(width: listWidth)
                                     #if os(iOS)
                                     .background { CookbookPaper(spine: .trailing) }
                                     #endif
@@ -50,20 +87,35 @@ struct CookModeView: View {
                                     Color.clear.frame(width: fold.width)
                                     #endif
                                 } else {
+                                    #if os(iOS)
+                                    Divider().background { CookbookPaper(spine: nil) }
+                                    #else
                                     Divider()
+                                    #endif
                                 }
                                 stepContent(recipe, fontSize: short ? 28 : 36)
                             }
+                            .modifier(CookPageShape(hasBand: hasBand))
                         } else {
                             stepContent(recipe, fontSize: phone ? 28 : 36)
+                                .modifier(CookPageShape(hasBand: hasBand))
                         }
                     } else {
                         EmptyStateView(symbol: "frying.pan", title: "Nothing to cook", message: "Start cooking from a recipe's page.")
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
+                    if !beside, recipe?.video != nil { Color.clear.frame(height: videoHeight) }
+                }
+                // One view for both places, so turning the phone doesn't stop the video.
+                .overlay(alignment: beside ? .topLeading : .topTrailing) {
                     if let recipe, let video = recipe.video {
-                        CookVideo(recipe: recipe, video: video, step: stepIndex(recipe), width: phone ? 168 : 260)
+                        CookVideo(recipe: recipe, video: video, step: stepIndex(recipe))
+                            .frame(width: videoWidth)
+                            .padding(.horizontal, 20)
+                            .padding(.top, beside && hasBand ? 16 : 6)
+                            .padding(.bottom, 6)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { self.videoHeight = $0 }
                             .id(recipe.id)
                     }
                 }
@@ -74,6 +126,11 @@ struct CookModeView: View {
                 .toolbar { toolbarContent }
                 #endif
             }
+            .visualEffect { [isRising] content, proxy in
+                content.offset(y: isRising ? proxy.size.height + proxy.safeAreaInsets.bottom : 0)
+            }
+            // Waits for the navigation stack's first layout: until then there's no height to rise from.
+            .onGeometryChange(for: Bool.self) { $0.size.height > 0 } action: { if $0 { rise() } }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #else
@@ -81,9 +138,19 @@ struct CookModeView: View {
             .safeAreaInset(edge: .top, spacing: 0) { titleView.frame(maxWidth: .infinity).padding(.vertical, 12) }
             .safeAreaInset(edge: .bottom, spacing: 0) { stepBar }
             #endif
+            .background { if hasBand { palette.band(color).opacity(isRising ? 0 : 1).ignoresSafeArea() } }
+            #if os(iOS)
+            .containerBackground(showsPageBeneath ? Color.clear : canvas, for: .navigation)
+            #endif
         }
+        .recipeTinted(tint)
+        .task(id: recipe.map { RecipeColorCache.key(for: $0, in: library) }) { await loadColor() }
+        #if os(iOS)
+        .background((showsPageBeneath ? Color.clear : canvas).ignoresSafeArea())
+        #else
         .background(.background)
         .themedCanvas()
+        #endif
         .keepsScreenAwake()
         .sheet(isPresented: $showingIngredients) {
             if let recipe { IngredientsSheet(recipe: recipe) }
@@ -109,12 +176,14 @@ struct CookModeView: View {
                 Button("Next Step") { move(recipe, to: stepIndex(recipe) + 1, count: count) }
                     .keyboardShortcut(.rightArrow, modifiers: [])
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(Theme.onAccent)
                     .disabled(step == count - 1)
             }
         }
         .controlSize(.large)
         .padding(Self.margin)
         .overlay(alignment: .top) { Divider() }
+        .background { if hasBand { CookPageFill() } }
     }
     #endif
 
@@ -122,20 +191,42 @@ struct CookModeView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close) { session.isPresented = false }
+            if hasBand {
+                Button { session.isPresented = false } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.18), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Close Cook Mode")
+            } else {
+                Button(role: .close) { session.isPresented = false }
+                    .tint(.primary)
+                    .accessibilityLabel("Close Cook Mode")
+            }
         }
+        .sharedBackgroundVisibility(hasBand ? .hidden : .automatic)
         ToolbarItem(placement: .principal) { titleView }
     }
     #endif
 
     private var titleView: some View {
         VStack(spacing: 2) {
-            Text(recipe?.title ?? "Cook Mode").appFont(.headline).lineLimit(1)
+            Text(recipe?.title ?? "Cook Mode").appFont(.headline, weight: .bold).lineLimit(1)
             if let recipe, recipe.steps.count > 1 {
-                StepDots(count: recipe.steps.count, index: stepIndex(recipe)) { move(recipe, to: $0, count: recipe.steps.count) }
+                StepProgress(count: recipe.steps.count, index: stepIndex(recipe)) { move(recipe, to: $0, count: recipe.steps.count) }
             }
         }
+        .foregroundStyle(hasBand ? Color.white : .primary)
+        .opacity(isRising ? 0 : 1)
+    }
+
+    private func loadColor() async {
+        guard hasBand, let recipe, let loaded = await RecipeColorCache.load(for: recipe, in: library), loaded != color else { return }
+        withAnimation(reduceMotion ? .linear(duration: 0.2) : Motion.settle) { recipeColor = loaded }
     }
 
     private func stepIndex(_ recipe: Recipe) -> Int {
@@ -152,13 +243,13 @@ struct CookModeView: View {
                 PageCurl(count: steps.count, index: Binding(get: { stepIndex(recipe) }, set: { move(recipe, to: $0, count: steps.count) })) { index in
                     // Each page is hosted by UIKit, so it doesn't inherit this view's environment.
                     stepPage(recipe, index: index, fontSize: fontSize)
-                        .overlay(alignment: .bottom) { pageNumber(index + 1) }
                         .background { CookbookPaper() }
                         .environmentObject(library)
                         .environmentObject(timers)
+                        .recipeTinted(tint)
                         .appTheme()
                 }
-                .ignoresSafeArea(edges: [.top, .bottom, .trailing])
+                .ignoresSafeArea(edges: hasBand ? [.bottom, .trailing] : [.top, .bottom, .trailing])
                 .id(recipe.id)
                 #else
                 stepPage(recipe, index: stepIndex(recipe), fontSize: fontSize)
@@ -170,11 +261,13 @@ struct CookModeView: View {
     private func stepPage(_ recipe: Recipe, index: Int, fontSize: CGFloat) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Step \(index + 1) of \(recipe.steps.count)")
-                    .font(.app(.subheadline, weight: .semibold, family: fontFamily))
-                    .tracking(1)
-                    .textCase(.uppercase)
-                    .foregroundStyle(accent)
+                Text("\(index + 1)")
+                    .font((fontFamily.map { Font.custom($0, fixedSize: 56) } ?? Font.system(size: 56)).weight(.heavy))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityLabel("Step \(index + 1) of \(recipe.steps.count)")
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, -8)
                 timerHighlighted(recipe.steps[index], ingredients: recipe.ingredients)
                     .font(fontFamily.map { .custom($0, fixedSize: fontSize) } ?? .system(size: fontSize))
                     .lineSpacing(fontSize * 0.25)
@@ -197,14 +290,6 @@ struct CookModeView: View {
             .frame(maxWidth: 820, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-    }
-
-    private func pageNumber(_ number: Int) -> some View {
-        Text("\(number)")
-            .appFont(.footnote).monospacedDigit()
-            .foregroundStyle(.secondary)
-            .padding(.bottom, 12)
-            .accessibilityHidden(true)
     }
 
     private func timerHighlighted(_ text: String, ingredients: [String]) -> Text {
@@ -230,7 +315,7 @@ struct CookModeView: View {
             case .timer(let seconds, let label):
                 var pill = AttributedString("\u{00A0}\u{23F2}\u{FE0E}\u{00A0}\(label.replacingOccurrences(of: " ", with: "\u{00A0}"))\u{00A0}")
                 pill.link = URL(string: "\(Self.timerScheme)://start?seconds=\(seconds)")
-                pill.foregroundColor = accent
+                pill.foregroundColor = tint ?? accent
                 parts.append(Text(pill).customAttribute(TimerPill()))
             case .ingredient:
                 parts.append(Text(String(text[range])).fontWeight(.semibold).foregroundStyle(Theme.accent))
@@ -281,7 +366,7 @@ private struct CookbookPaper: View {
     var body: some View {
         let dark = colorScheme == .dark
         let shade = Color.black.opacity(dark ? 0.4 : 0.09)
-        (appearance.canvas ?? (dark ? Color(uiColor: .systemBackground) : Color(red: 0.996, green: 0.984, blue: 0.957)))
+        (appearance.canvas ?? (dark ? RecipeColor.Tone.cookbookNight : .cookbookPaper).color)
             .overlay(alignment: spine == .trailing ? .trailing : .leading) {
                 if let spine {
                     LinearGradient(colors: [shade, .clear], startPoint: spine == .leading ? .leading : .trailing, endPoint: spine == .leading ? .trailing : .leading)
@@ -292,6 +377,39 @@ private struct CookbookPaper: View {
     }
 }
 #endif
+
+private extension RecipeColor.Tone {
+    static let cookbookPaper = Self(hex: 0xFEFBF4)
+    /// Not quite black, so the shading along the spine still shows.
+    static let cookbookNight = Self(hex: 0x0E0A08)
+}
+
+/// The theme's page under a band of color, where no cookbook paper is drawn.
+private struct CookPageFill: View {
+    @Environment(\.appearance) private var appearance
+
+    var body: some View {
+        Rectangle().fill(appearance.canvas.map(AnyShapeStyle.init) ?? AnyShapeStyle(.background))
+    }
+}
+
+/// Rounds the page's top corners under a band of color. Without one it fills the screen, as it does when there's no picture.
+private struct CookPageShape: ViewModifier {
+    let hasBand: Bool
+
+    func body(content: Content) -> some View {
+        let radius = hasBand ? Radius.page : 0
+        content
+            #if os(macOS)
+            .background { if hasBand { CookPageFill() } }
+            #endif
+            .mask {
+                UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius, style: .continuous)
+                    .ignoresSafeArea(edges: hasBand ? [.bottom, .horizontal] : .all)
+            }
+            .overlay(alignment: .top) { if hasBand { PageEdge().ignoresSafeArea(edges: .horizontal) } }
+    }
+}
 
 private struct TimerPill: TextAttribute {}
 
@@ -308,29 +426,45 @@ private struct TimerPillRenderer: TextRenderer {
     }
 }
 
-private struct StepDots: View {
+/// How far through the steps you are: a dash for each, or one bar when there are too many to count.
+/// Tap along it to jump to a step.
+private struct StepProgress: View {
     let count: Int
     let index: Int
     let select: (Int) -> Void
 
-    private var visible: Range<Int> {
-        let window = 9
-        guard count > window else { return 0..<count }
-        let start = min(max(index - window / 2, 0), count - window)
-        return start..<(start + window)
-    }
+    private static let mostDashes = 9
+    private static let longest: CGFloat = 220
+
+    private var dash: CGFloat { min(26, (Self.longest - 4 * CGFloat(count - 1)) / CGFloat(count)) }
+    private var width: CGFloat { count > Self.mostDashes ? 170 : dash * CGFloat(count) + 4 * CGFloat(count - 1) }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(visible, id: \.self) { step in
-                Button { select(step) } label: {
-                    Circle()
-                        .fill(step == index ? Color.primary : Color.secondary.opacity(0.35))
-                        .frame(width: 6, height: 6)
-                        .padding(4)
+        HStack(spacing: 4) {
+            if count > Self.mostDashes {
+                Capsule().fill(.primary.opacity(0.35))
+                    .overlay(alignment: .leading) {
+                        Capsule().frame(width: max(4, width * CGFloat(index + 1) / CGFloat(count)))
+                    }
+            } else {
+                ForEach(0..<count, id: \.self) { step in
+                    Capsule().opacity(step <= index ? 1 : 0.35)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Step \(step + 1)")
+            }
+        }
+        .frame(width: width, height: 4)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .gesture(SpatialTapGesture().onEnded { tap in select(min(max(Int(tap.location.x / width * CGFloat(count)), 0), count - 1)) })
+        .animation(.snappy, value: index)
+        .accessibilityElement()
+        .accessibilityLabel("Step")
+        .accessibilityValue("\(index + 1) of \(count)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: select(index + 1)
+            case .decrement: select(index - 1)
+            @unknown default: break
             }
         }
     }
@@ -341,20 +475,13 @@ struct CookVideo: View {
     let recipe: Recipe
     let video: RecipeVideo
     let step: Int
-    let width: CGFloat
     @StateObject private var player = VideoPlayerController()
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 0)
-            VideoEmbed(recipe: recipe, video: video, controller: player, startAt: recipe.timestamp(forStep: step) ?? 0, isCompact: true)
-                .frame(width: width)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 6)
-        .onChange(of: step) { _, new in
-            if player.isShown, let seconds = recipe.timestamp(forStep: new) { player.play(from: seconds) }
-        }
+        VideoEmbed(recipe: recipe, video: video, controller: player, startAt: recipe.timestamp(forStep: step) ?? 0, isCompact: true)
+            .onChange(of: step) { _, new in
+                if player.isShown, let seconds = recipe.timestamp(forStep: new) { player.play(from: seconds) }
+            }
     }
 }
 
@@ -391,14 +518,14 @@ private struct TimerChip: View {
                 .appFont(.headline, weight: .semibold).monospacedDigit()
             Text(timer.label)
                 .appFont(.caption).lineLimit(1)
-                .foregroundStyle(done ? .white.opacity(0.85) : .secondary)
+                .foregroundStyle(done ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.secondary))
                 .frame(maxWidth: 120, alignment: .leading)
             Button(action: dismiss) { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.plain)
                 .opacity(0.7)
                 .accessibilityLabel(done ? "Dismiss timer" : "Cancel timer")
         }
-        .foregroundStyle(done ? .white : .primary)
+        .foregroundStyle(done ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.primary))
         .padding(.horizontal, 14).padding(.vertical, 8)
         .glassEffect(done ? .regular.tint(accent) : .regular, in: Capsule())
     }
@@ -458,7 +585,7 @@ struct CookStepIngredients: View {
             .environment(\.spine, .cook)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
+            .background(.well, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         }
     }
 }
@@ -537,7 +664,13 @@ private struct CookModeCover: ViewModifier {
     @ViewBuilder
     private func coverBody(_ content: Content) -> some View {
         #if os(iOS)
-        content.fullScreenCover(isPresented: $session.isPresented) { CookModeView() }
+        content.fullScreenCover(isPresented: $session.isPresented) {
+            if session.startedOverItsPage {
+                CookModeView().presentationBackground(.clear)
+            } else {
+                CookModeView()
+            }
+        }
         #else
         content.sheet(isPresented: $session.isPresented) { CookModeView() }
         #endif
