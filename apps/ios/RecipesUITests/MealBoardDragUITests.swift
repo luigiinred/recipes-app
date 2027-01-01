@@ -67,7 +67,7 @@ final class MealBoardDragUITests: XCTestCase {
     }
 
     /// A day column may sit past the screen's edge on iPhone; drop onto the part that shows.
-    private func drag(_ source: XCUIElement, onto target: XCUIElement) {
+    private func drag(_ source: XCUIElement, onto target: XCUIElement, hold: TimeInterval = 0.5) {
         XCTAssertTrue(source.waitForExistence(timeout: 5), "\(source) exists")
         XCTAssertTrue(target.waitForExistence(timeout: 5), "\(target) exists")
         let window = app.windows.firstMatch.frame
@@ -81,7 +81,7 @@ final class MealBoardDragUITests: XCTestCase {
         #if os(macOS)
         from.click(forDuration: 0.6, thenDragTo: to)
         #else
-        from.press(forDuration: 0.5, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.6)
+        from.press(forDuration: hold, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.6)
         #endif
     }
 
@@ -197,7 +197,8 @@ extension MealBoardDragUITests {
         try plan.save(MealPlanEntry(title: "Soup", day: today, meal: .breakfast, position: 0))
         launch(asWeek: true)
         guard isPhone else { return }
-        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"))
+        // Held until it has lifted: a shorter press can move before the drag begins, and then nothing moves.
+        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"), hold: 0.9)
         waitFor({
             let meals = try self.plan().filter { $0.meal == .dinner }.sorted(by: MealPlanEntry.dayOrder)
             return meals.map(\.title) == ["Soup", "Toast"]
