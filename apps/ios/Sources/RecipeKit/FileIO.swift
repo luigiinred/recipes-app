@@ -27,7 +27,7 @@ enum FileIO {
     }
 
     static func remove(_ url: URL) throws {
-        let placeholder = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
+        let placeholder = placeholder(for: url)
         let isLocal = FileManager.default.fileExists(atPath: url.path)
         guard isLocal || FileManager.default.fileExists(atPath: placeholder.path) else { return }
         var coordinationError: NSError?
@@ -37,6 +37,15 @@ enum FileIO {
         })
         if let coordinationError { throw coordinationError }
         try result.get()
+    }
+
+    private static func placeholder(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
+    }
+
+    /// Whether a file is in the library, downloaded or not.
+    static func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path) || FileManager.default.fileExists(atPath: placeholder(for: url).path)
     }
 
     static func isPlaceholder(_ url: URL) -> Bool {

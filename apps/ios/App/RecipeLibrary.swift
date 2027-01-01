@@ -439,6 +439,13 @@ final class RecipeLibrary: ObservableObject {
         }
     }
 
+    func setStepPhoto(_ photo: Data?, for step: StepTarget) async throws -> StepPhotoChange {
+        guard let shown = recipe(id: step.recipeID), let library = await openedLibrary() else { throw CocoaError(.fileNoSuchFile) }
+        let change = try await Task.detached { try library.setStepPhoto(photo, for: step, of: shown) }.value
+        await reload()
+        return change
+    }
+
     func add(_ result: ImportResult) async -> Recipe? {
         guard let library = await openedLibrary() else { return nil }
         let outcome = await Task.detached { Result { try library.add(result) } }.value

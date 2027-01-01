@@ -66,6 +66,7 @@ struct RecipeDetailView: View {
     @State private var heroScrolledAway = false
     @State private var isEditorial = false
     @Environment(\.supportsImagePlayground) private var supportsImagePlayground
+    @State private var stepPhoto: StepPhotoRequest?
     @State private var addingToGroceries = false
     @State private var addingToCalendar = false
     @State private var showingTimeline = false
@@ -238,6 +239,7 @@ struct RecipeDetailView: View {
             .ignoresSafeArea()
         }
         #endif
+        .stepPhotoPickers($stepPhoto)
         .recipeImageGenerator(isPresented: $generatingImage, recipe: recipe) { data in
             Task { await library.save(recipe, image: .set(data)) }
         }
@@ -931,8 +933,12 @@ struct RecipeDetailView: View {
     }
 
     private var steps: some View {
-        section("Steps") { StepList(recipe: recipe, ingredients: scaled.ingredients, player: player).padding(.top, 6) }
+        section("Steps", trailing: { if addsStepPhotos { StepPhotosButton(recipe: recipe, request: $stepPhoto) } }) {
+            StepList(recipe: recipe, ingredients: scaled.ingredients, player: player, photoRequest: addsStepPhotos ? $stepPhoto : nil).padding(.top, 6)
+        }
     }
+
+    private var addsStepPhotos: Bool { previewSave == nil && library.isLoaded && !reservesArtwork }
 
     private func findTimestamps() {
         findingTimestamps = true
@@ -974,6 +980,8 @@ private struct StepList: View {
     /// At the size being made, where the recipe's own are as written.
     let ingredients: [String]
     let player: VideoPlayerController
+    /// Nil for a recipe that isn't yours to change.
+    let photoRequest: Binding<StepPhotoRequest?>?
 
     var body: some View {
         let line = typeSize.isAccessibilitySize
@@ -991,6 +999,7 @@ private struct StepList: View {
                     }
                     if let imageID = recipe.stepImage(forStep: index) { StepImageView(id: imageID).frame(maxHeight: spine.photoHeight).padding(.top, 8) }
                 }
+                .stepPhotoActions(recipe, step: index, request: photoRequest)
             }
         }
     }

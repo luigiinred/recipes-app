@@ -48,6 +48,14 @@ public struct RecipeStore: Sendable {
         return recipe
     }
 
+    /// The copy on disk, or `shown` when iCloud hasn't downloaded it. Throws once the recipe has been deleted.
+    func stored(_ shown: Recipe) throws -> Recipe {
+        let url = fileURL(for: shown.id)
+        if let data = FileIO.readIfLocal(url) { return try RecipeCoding.makeDecoder().decode(Recipe.self, from: data) }
+        guard FileIO.exists(url) else { throw RecipeError.notFound(shown.title) }
+        return shown
+    }
+
     public func delete(_ recipe: Recipe) throws {
         try documents.delete(recipe)
     }

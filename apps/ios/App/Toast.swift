@@ -67,7 +67,7 @@ extension View {
     func toastHost() -> some View { modifier(ToastHost()) }
 
     /// Shows toasts on this page instead of the window, level with the page's own bottom cards.
-    func pageToastHost() -> some View { modifier(PageToastHost()) }
+    func pageToastHost(clearance: CGFloat = 0) -> some View { modifier(PageToastHost(clearance: clearance)) }
 
     /// The glass card that floats at the bottom of a page.
     func bottomCard() -> some View {
@@ -100,13 +100,15 @@ private struct ToastHost: ViewModifier {
 }
 
 private struct PageToastHost: ViewModifier {
+    /// Clears controls that float at the bottom of the page.
+    let clearance: CGFloat
     private let center = ToastCenter.shared
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
-                if center.pages.last == id, let toast = center.current { ToastCard(toast: toast) }
+                if center.pages.last == id, let toast = center.current { ToastCard(toast: toast).padding(.bottom, clearance) }
             }
             .onAppear { if !center.pages.contains(id) { center.pages.append(id) } }
             .onDisappear { center.pages.removeAll { $0 == id } }
