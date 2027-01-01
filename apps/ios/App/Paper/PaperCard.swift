@@ -4,6 +4,8 @@ import SwiftUI
 /// A recipe card without a photo: its food cut out on paper, over its title. The same size as a `PhotoCard`.
 struct PaperCard<Detail: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.redactionReasons) private var redaction
+    var kicker: String?
     let title: String
     let food: Food
     var paper: Paper?
@@ -13,18 +15,20 @@ struct PaperCard<Detail: View>: View {
 
     var body: some View {
         let paper = paper ?? food.paper
+        let isLoading = redaction.contains(.placeholder)
         PaperCardLayout(food: food, angle: angle, aspectRatio: aspectRatio, stacks: typeSize.isAccessibilitySize) {
-            FoodCanvas(food: food, angle: angle)
+            FoodCanvas(food: food, angle: angle).opacity(isLoading ? 0 : 1)
             VStack(alignment: .leading, spacing: 4) {
+                if let kicker, !kicker.isEmpty { Text(kicker).appFont(.caption, weight: .bold).textCase(.uppercase).lineLimit(1) }
                 Text(title).appFont(.title3, weight: .bold).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 detail
             }
-            .foregroundStyle(paper.label)
+            .foregroundStyle(isLoading ? Color.primary : paper.label)
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(paper.fill)
+        .background(isLoading ? AnyShapeStyle(.well) : AnyShapeStyle(paper.fill))
         .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -32,6 +36,7 @@ struct PaperCard<Detail: View>: View {
 }
 
 /// Places the food at the top right and the caption at the foot, lifting the food off the top edge before it can meet the title.
+/// On an upright card the food is centered above the caption.
 private struct PaperCardLayout: Layout {
     let food: Food
     let angle: Angle
@@ -56,11 +61,16 @@ private struct PaperCardLayout: Layout {
         let art = MainActor.assumeIsolated { food.bounds(turned: angle) }
         let room = bounds.height - caption - 6
         // A tall food shrinks rather than losing more than its tip past the top edge.
-        let size = min(height * (tight ? 0.67 : 0.77), room * 1.15 / art.height)
-        let lowest = room - art.maxY * size
-        let top = min(tight ? -14 : 2, lowest)
-        let box = CGRect(x: bounds.maxX - size - (tight ? 2 : 8), y: bounds.minY + top, width: size, height: size)
-        let canvas = size * FoodCanvas.bleed
+        let box: CGRect
+        if aspectRatio < 1 {
+            let size = min(bounds.width * 0.72, room * 0.9 / art.height)
+            box = CGRect(x: bounds.midX - art.midX * size, y: bounds.minY + room / 2 - art.midY * size, width: size, height: size)
+        } else {
+            let size = min(height * (tight ? 0.67 : 0.77), room * 1.15 / art.height)
+            let top = min(tight ? -14 : 2, room - art.maxY * size)
+            box = CGRect(x: bounds.maxX - size - (tight ? 2 : 8), y: bounds.minY + top, width: size, height: size)
+        }
+        let canvas = box.width * FoodCanvas.bleed
         subviews[0].place(at: CGPoint(x: box.midX, y: box.midY), anchor: .center, proposal: ProposedViewSize(width: canvas, height: canvas))
     }
 }
@@ -113,6 +123,7 @@ struct PaperTile: View {
 
 /// A food on its paper, filling the frame it's given: a thumbnail, or the space a photo would take.
 struct PaperPicture: View {
+    @Environment(\.redactionReasons) private var redaction
     let food: Food
     var paper: Paper?
     var angle: Angle = .zero
@@ -120,11 +131,13 @@ struct PaperPicture: View {
     var scale: CGFloat = 0.8
 
     var body: some View {
-        Rectangle().fill((paper ?? food.paper).fill)
+        let isLoading = redaction.contains(.placeholder)
+        Rectangle().fill(isLoading ? AnyShapeStyle(.well) : AnyShapeStyle((paper ?? food.paper).fill))
             .overlay {
                 GeometryReader { space in
                     FoodArt(food, size: min(space.size.width, space.size.height) * scale, angle: angle)
                         .frame(width: space.size.width, height: space.size.height)
+                        .opacity(isLoading ? 0 : 1)
                 }
             }
             .clipped()

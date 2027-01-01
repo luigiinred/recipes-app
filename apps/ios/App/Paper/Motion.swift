@@ -31,6 +31,14 @@ private struct Landing: ViewModifier {
         _landed = State(initialValue: name.map { MainActor.assumeIsolated { Self.done }.contains($0) } ?? false)
     }
 
+    private var animates: Bool {
+        #if os(iOS)
+        UIView.areAnimationsEnabled
+        #else
+        true
+        #endif
+    }
+
     func body(content: Content) -> some View {
         content
             .scaleEffect(landed || reduceMotion ? 1 : 0.9)
@@ -39,6 +47,7 @@ private struct Landing: ViewModifier {
             .onAppear {
                 guard !landed else { return }
                 if let name { Self.done.insert(name) }
+                guard animates else { landed = true; return }
                 withAnimation(reduceMotion ? Motion.reduced : Motion.place.delay(0.03 * Double(min(order, 5)))) { landed = true }
             }
     }
