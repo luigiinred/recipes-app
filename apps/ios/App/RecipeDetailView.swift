@@ -816,15 +816,18 @@ struct RecipeDetailView: View {
             scaled.servings.map { ("Servings", "\($0)") },
         ].compactMap { $0 }
         if !stats.isEmpty {
-            HStack(spacing: 0) {
+            let stacks = typeSize.isAccessibilitySize
+            let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
                 ForEach(stats.indices, id: \.self) { index in
-                    if index > 0 { Divider().overlay(onPhoto ? .white.opacity(0.3) : .clear).frame(height: 34).padding(.horizontal, 14) }
+                    if index > 0, !stacks { Divider().overlay(onPhoto ? .white.opacity(0.3) : .clear).frame(height: 34).padding(.horizontal, 14) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(stats[index].0).appFont(.caption).foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(.secondary))
                         Text(stats[index].1).appFont(.title3, weight: .medium)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                Spacer(minLength: 0)
+                if !stacks { Spacer(minLength: 0) }
             }
         }
     }
@@ -836,8 +839,9 @@ struct RecipeDetailView: View {
     }
 
     private func actionTiles(onPhoto: Bool) -> some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return GlassEffectContainer(spacing: 10) {
+            layout {
                 if !recipe.isIdea {
                     tile("Cook", systemImage: "frying.pan", prominent: true, onPhoto: onPhoto) { cook.start(recipe, scale: scale, overItsPage: pageTint != nil && !reduceMotion) }
                         .disabled(recipe.steps.isEmpty)
@@ -853,8 +857,9 @@ struct RecipeDetailView: View {
     }
 
     private func tile(_ title: String, systemImage: String, prominent: Bool = false, onPhoto: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
+        return Button(action: action) {
+            layout {
                 Image(systemName: systemImage).appFont(.title3)
                 Text(title).appFont(.caption, weight: .medium)
             }
