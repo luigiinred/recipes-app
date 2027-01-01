@@ -46,6 +46,36 @@ extension ShapeStyle where Self == Color {
     static var quietInk: Color { .primary.opacity(0.62) }
 }
 
+extension EnvironmentValues {
+    /// The accent for words, darkened or lightened where it would be hard to read on the page.
+    var accentInk: Color {
+        appAccent.readable(on: appearance.canvas ?? (colorScheme == .dark ? .black : .white))
+    }
+}
+
+extension Color {
+    /// The same hue, moved toward black on a light page and white on a dark one until it reaches `contrast`.
+    func readable(on page: Color, contrast: Double = 5) -> Color {
+        let ink = resolve(in: EnvironmentValues()), paper = page.resolve(in: EnvironmentValues()).luminance
+        let current = ink.luminance
+        if paper > 0.18 {
+            let limit = max(0, (paper + 0.05) / contrast - 0.05)
+            guard current > limit else { return self }
+            let scale = Float(limit / current)
+            return Color(.sRGBLinear, red: Double(ink.linearRed * scale), green: Double(ink.linearGreen * scale), blue: Double(ink.linearBlue * scale))
+        }
+        let limit = min(1, contrast * (paper + 0.05) - 0.05)
+        guard current < limit else { return self }
+        let white = Float((limit - current) / (1 - current))
+        func lift(_ channel: Float) -> Double { Double(channel + (1 - channel) * white) }
+        return Color(.sRGBLinear, red: lift(ink.linearRed), green: lift(ink.linearGreen), blue: lift(ink.linearBlue))
+    }
+}
+
+extension Color.Resolved {
+    var luminance: Double { Double(0.2126 * linearRed + 0.7152 * linearGreen + 0.0722 * linearBlue) }
+}
+
 extension VerticalAlignment {
     private enum CapLine: AlignmentID {
         static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.firstTextBaseline] }
@@ -73,7 +103,7 @@ extension View {
 
 /// The amount in its own right-aligned column, so a list of them reads down one edge. At the largest text sizes a measure sits above the name.
 struct AlignedIngredientLine: View {
-    @Environment(\.appAccent) private var accent
+    @Environment(\.accentInk) private var ink
     @Environment(\.spine) private var spine
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -85,7 +115,7 @@ struct AlignedIngredientLine: View {
         Group {
             if typeSize.isAccessibilitySize {
                 if ingredient.unit == nil {
-                    Text(IngredientLine.styled(text, amountColor: accent))
+                    Text(IngredientLine.styled(text, amountColor: ink))
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         amount(ingredient.displayAmount)
@@ -100,7 +130,7 @@ struct AlignedIngredientLine: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
                         .frame(width: spine.column * unit, alignment: .trailing)
-                    Text(hangs ? Self.measured(ingredient) : IngredientLine.styled(text, amountColor: accent))
+                    Text(hangs ? Self.measured(ingredient) : IngredientLine.styled(text, amountColor: ink))
                 }
             }
         }
@@ -116,7 +146,7 @@ struct AlignedIngredientLine: View {
         Text(text)
             .spineFont(spine.text, weight: .bold)
             .monospacedDigit()
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(ink)
             .contentTransition(reduceMotion ? .opacity : .numericText())
     }
 
@@ -177,6 +207,7 @@ struct IngredientPage: View {
 
 /// A step set beside its number, with whatever belongs to it underneath.
 struct StepLine<Detail: View>: View {
+    @Environment(\.accentInk) private var ink
     @Environment(\.appFontFamily) private var family
     @Environment(\.spine) private var spine
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -213,7 +244,7 @@ struct StepLine<Detail: View>: View {
         Text("\(number)")
             .spineFont(spine.numberSize(for: number), weight: family == nil ? .heavy : .bold)
             .monospacedDigit()
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(ink)
             .accessibilityLabel("Step \(number)")
             .accessibilityAddTraits(.isHeader)
     }
@@ -233,6 +264,7 @@ struct StepLine<Detail: View>: View {
 
 /// The ingredients a step uses, as one line under it.
 struct StepIngredients: View {
+    @Environment(\.accentInk) private var ink
     let step: String
     let ingredients: [String]
 
@@ -241,7 +273,7 @@ struct StepIngredients: View {
         if !used.isEmpty {
             Text(used.map(Self.short).joined(separator: ", "))
                 .appFont(.subheadline, weight: .medium)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(ink)
                 .multilineTextAlignment(.leading)
                 .accessibilityLabel("Uses " + used.map(Self.short).joined(separator: ", "))
         }

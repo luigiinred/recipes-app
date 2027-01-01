@@ -43,7 +43,7 @@ extension View {
 }
 
 private struct ConversionMenu: ViewModifier {
-    @Environment(\.appAccent) private var accent
+    @Environment(\.accentInk) private var ink
     let text: String
 
     func body(content: Content) -> some View {
@@ -60,7 +60,7 @@ private struct ConversionMenu: ViewModifier {
                 }
             } preview: {
                 // The row has no background of its own, so lifting it would leave the words floating over the page.
-                Text(IngredientLine.styled(text, amountColor: accent))
+                Text(IngredientLine.styled(text, amountColor: ink))
                     .appFont(.title3)
                     .padding(.horizontal, 20).padding(.vertical, 14)
                     .appTheme()

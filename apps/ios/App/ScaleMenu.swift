@@ -3,6 +3,7 @@ import SwiftUI
 /// Chooses how many times to make a recipe; ingredient amounts and servings follow.
 struct ScaleMenu: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accentInk) private var ink
     @Binding var scale: Double
     /// At this scale; without one the label shows the multiple.
     var servings: Int?
@@ -21,7 +22,7 @@ struct ScaleMenu: View {
         } label: {
             Label(servings.map { "Serves \($0)" } ?? "Scale \(title)", systemImage: "slider.horizontal.3")
                 .appFont(.subheadline, weight: .semibold)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(ink)
                 .padding(.vertical, 13)
                 .contentShape(Rectangle())
         }

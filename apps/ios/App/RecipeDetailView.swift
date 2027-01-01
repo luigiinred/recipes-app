@@ -424,17 +424,22 @@ struct RecipeDetailView: View {
 
     /// The photo and header run across the top; below, the ingredients stay in view beside the directions until the directions end.
     private func editorial(_ grid: EditorialGrid) -> some View {
-        ScrollView {
+        // Beside the steps, the largest text would leave room for only a word or two a line.
+        let stacks = typeSize.isAccessibilitySize && grid.sideWidth < 360
+        let columns = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 32))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: grid.gutter))
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 wideHero(grid)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                     .zIndex(recipe.video != nil ? 1 : 0)
-                HStack(alignment: .top, spacing: grid.gutter) {
+                columns {
                     if !recipe.isIdea {
                         ingredientList
-                            .frame(width: grid.sideWidth)
+                            .frame(width: stacks ? nil : grid.sideWidth)
                             .visualEffect { [directionsHeight, scrollHeight, topInset] content, proxy in
-                                content.offset(y: Self.pinnedOffset(
+                                content.offset(y: stacks ? 0 : Self.pinnedOffset(
                                     top: proxy.frame(in: .scrollView(axis: .vertical)).minY,
                                     height: proxy.size.height,
                                     travel: directionsHeight - proxy.size.height,
@@ -867,6 +872,7 @@ struct RecipeDetailView: View {
 
 /// The steps, each with the ingredients it uses, its place in the video and its photo.
 private struct StepList: View {
+    @Environment(\.accentInk) private var ink
     @Environment(\.spine) private var spine
     @Environment(\.dynamicTypeSize) private var typeSize
     let recipe: Recipe
@@ -898,7 +904,7 @@ private struct StepList: View {
         Button { player.play(from: seconds) } label: {
             Label(Recipe.clock(seconds), systemImage: "play.fill")
                 .appFont(.subheadline, weight: .semibold).monospacedDigit()
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(ink)
                 .padding(.vertical, 13)
                 .padding(.leading, typeSize.isAccessibilitySize ? 0 : 16)
                 .contentShape(Rectangle())

@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import Recipes
 
@@ -18,5 +19,17 @@ struct CookbookPageTests {
         #expect(spine.numberSize(for: 9) == spine.stepNumber)
         #expect(spine.numberSize(for: 10) < spine.numberSize(for: 9))
         #expect(spine.numberSize(for: 100) < spine.numberSize(for: 99))
+    }
+
+    @Test(arguments: AccentPreset.all.map(\.hex), ["FFFFFF", "F4ECD8", "27221B", "000000"])
+    func everyAccentReadsOnThePage(accent: String, page: String) throws {
+        let page = try #require(Color(hex: page)), ink = try #require(Color(hex: accent)).readable(on: page)
+        let (a, b) = (ink.resolve(in: EnvironmentValues()).luminance, page.resolve(in: EnvironmentValues()).luminance)
+        #expect((max(a, b) + 0.05) / (min(a, b) + 0.05) >= 4.9)
+    }
+
+    @Test func aReadableAccentIsLeftAlone() throws {
+        let accent = try #require(Color(hex: AccentPreset.rust))
+        #expect(accent.readable(on: .white) == accent)
     }
 }
