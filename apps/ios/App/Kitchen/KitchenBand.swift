@@ -20,7 +20,7 @@ struct KitchenBand<Words: View, Photo: View>: View {
     var body: some View {
         switch style {
         case .wide(let height):
-            WideBand(height: height, topClearance: insets.top + 12) {
+            WideBand(height: height, topClearance: insets.top + 12, wordsNeed: WideBand.words(at: typeSize)) {
                 picture
                 words
                     .padding(.leading, 28)
@@ -76,7 +76,7 @@ struct KitchenBand<Words: View, Photo: View>: View {
         if style.isWide {
             HStack(spacing: -1) {
                 Color.black
-                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 110)
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 150)
             }
         } else {
             VStack(spacing: -1) {
@@ -157,7 +157,9 @@ private struct TallBand: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 402, words = words(subviews, width)
-        let usual = room?.height(words: words) ?? max(height, words + photoRoom)
+        // A photo gets more of an iPad held upright.
+        let least = top == 0 && width >= 560 ? max(height, width * 0.9) : height
+        let usual = room?.height(words: words) ?? max(least, words + photoRoom)
         return CGSize(width: width, height: max(usual, proposal.finiteHeight))
     }
 
@@ -178,10 +180,17 @@ private struct TallBand: Layout {
     }
 }
 
-/// A picture on the leading 48% and words beside it, clear of the bars above them.
-private struct WideBand: Layout {
+/// A picture, and words beside it that are clear of the bars above them.
+struct WideBand: Layout {
     let height: CGFloat
     let topClearance: CGFloat
+    /// What the words need, from `words(at:)`.
+    let wordsNeed: CGFloat
+
+    static func words(at size: DynamicTypeSize) -> CGFloat { size.isAccessibilitySize ? 560 : size > .xLarge ? 460 : 400 }
+
+    /// Most of the band, but never so much that the words are short of room.
+    static func picture(in width: CGFloat, words: CGFloat) -> CGFloat { max(min(width * 0.62, width - words), width * 0.48) }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 984
@@ -189,15 +198,16 @@ private struct WideBand: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let picture = Self.picture(in: bounds.width, words: wordsNeed)
         // The page's rounded corner lies over the end of the picture.
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width * 0.48, height: bounds.height + Radius.page + 8))
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: picture, height: bounds.height + Radius.page + 8))
         let size = words(subviews, bounds.width)
         // Centered in what's left under the bars, so a one-line dish doesn't sink to the page.
         let y = topClearance + max((bounds.height - topClearance - size.height) / 2, 0)
-        subviews[1].place(at: CGPoint(x: bounds.minX + bounds.width * 0.48, y: bounds.minY + y), proposal: ProposedViewSize(width: bounds.width * 0.52, height: size.height))
+        subviews[1].place(at: CGPoint(x: bounds.minX + picture, y: bounds.minY + y), proposal: ProposedViewSize(width: bounds.width - picture, height: size.height))
     }
 
     private func words(_ subviews: Subviews, _ width: CGFloat) -> CGSize {
-        subviews[1].sizeThatFits(ProposedViewSize(width: width * 0.52, height: nil))
+        subviews[1].sizeThatFits(ProposedViewSize(width: width - Self.picture(in: width, words: wordsNeed), height: nil))
     }
 }
