@@ -26,6 +26,7 @@ extension Highlights.Kind {
 /// The pages at the top of the Kitchen. Each slides as one piece in its own color; the dots stay put.
 struct KitchenHighlights<RecipeMenu: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isSwapping = false
     @State private var position = ScrollPosition(idType: Highlights.Kind.self)
     /// Only a finger changes the page from here; jumps pass over the pages between.
@@ -44,7 +45,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
 
     private var index: Int { pages.firstIndex { $0.id == showing } ?? 0 }
     /// Beside a photo the dots go under the words, as they'd vanish over a pale plate.
-    private var shift: CGFloat { (style.isWide ? width * 0.24 : 0) - (style.isSide ? 0 : insets.trailing / 2) }
+    private var shift: CGFloat { (style.isWide ? WideBand.picture(in: width, words: WideBand.words(at: typeSize)) / 2 : 0) - (style.isSide ? 0 : insets.trailing / 2) }
 
     var body: some View {
         ZStack(alignment: .bottom) {
