@@ -4,18 +4,18 @@ import SwiftUI
 private struct MealiePairingPrompt: ViewModifier {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var mealie: MealieSyncController
-    @EnvironmentObject private var discover: DiscoverController
     @State private var failure: String?
 
     func body(content: Content) -> some View {
         content
             .confirmationDialog(title(for: router.mealieLink), isPresented: isAsking, titleVisibility: .visible, presenting: router.mealieLink) { link in
-                Button(link.kind == .discover ? "Add to Discover" : "Connect") { Task { await connect(link) } }
+                Button("Connect") { Task { await connect(link) } }
                 Button("Cancel", role: .cancel) {}
             } message: { link in
                 Text(message(for: link))
             }
-            .panel(item: invite) { link in JoinMealieSheet(link: link) }
+            .panel(item: link(.invite)) { link in JoinMealieSheet(link: link) }
+            .panel(item: link(.discover)) { link in FriendsLinkSheet(link: link) }
             .alert("Couldn't Connect to Mealie", isPresented: isFailed) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -24,16 +24,15 @@ private struct MealiePairingPrompt: ViewModifier {
     }
 
     private func title(for link: MealieLink?) -> String {
-        if link?.kind == .discover { return "Add to Discover?" }
-        return mealie.isConnected ? "Switch Mealie Server?" : "Connect to Mealie?"
+        mealie.isConnected ? "Switch Mealie Server?" : "Connect to Mealie?"
     }
 
     private var isAsking: Binding<Bool> {
-        Binding { router.mealieLink.map { $0.kind != .invite } ?? false } set: { if !$0 { router.mealieLink = nil } }
+        Binding { router.mealieLink?.kind == .sync } set: { if !$0 { router.mealieLink = nil } }
     }
 
-    private var invite: Binding<MealieLink?> {
-        Binding { router.mealieLink?.kind == .invite ? router.mealieLink : nil } set: { if $0 == nil { router.mealieLink = nil } }
+    private func link(_ kind: MealieLink.Kind) -> Binding<MealieLink?> {
+        Binding { router.mealieLink?.kind == kind ? router.mealieLink : nil } set: { if $0 == nil { router.mealieLink = nil } }
     }
 
     private var isFailed: Binding<Bool> {
@@ -42,22 +41,13 @@ private struct MealiePairingPrompt: ViewModifier {
 
     private func message(for link: MealieLink) -> String {
         let host = link.server.host() ?? link.server.absoluteString
-        if link.kind == .discover {
-            return "A link shares the recipes on \(host) with you. You can browse them under Discover on the Recipes tab and add the ones you like to your own recipes."
-        }
         let replaced = mealie.isConnected ? " This replaces your current connection on every device signed in to your iCloud account." : ""
         return "A link wants to sync your recipes, planned meals and groceries with \(host). Only continue if you trust whoever sent it.\(replaced)"
     }
 
     private func connect(_ link: MealieLink) async {
         do {
-            switch link.kind {
-            case .sync: try await mealie.connect(address: link.server.absoluteString, token: link.token)
-            case .discover:
-                let address = link.group.map { link.server.appendingPathComponent("g").appendingPathComponent($0).absoluteString }
-                try await discover.add(address: address ?? link.server.absoluteString, token: link.token)
-            case .invite: break
-            }
+            try await mealie.connect(address: link.server.absoluteString, token: link.token)
         } catch {
             failure = error.localizedDescription
         }
@@ -65,7 +55,7 @@ private struct MealiePairingPrompt: ViewModifier {
 }
 
 extension View {
-    /// Asks before pairing with the server a `recipes://mealie` link points to or adding a `recipes://discover` one to
-    /// Discover, and signs up a new user from a `recipes://mealie-invite` one.
+    /// Asks before pairing with the server a `recipes://mealie` link points to or following the cookbook in a
+    /// `recipes://discover` one, and signs up a new user from a `recipes://mealie-invite` one.
     func mealiePairingPrompt() -> some View { modifier(MealiePairingPrompt()) }
 }

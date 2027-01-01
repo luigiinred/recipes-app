@@ -52,8 +52,8 @@ struct DesignSystemCatalogTests {
             item("card-drink-grid", "Cards", "Drink card in a grid", width: homeTile, source: "DrinksView.swift · DrinkCard(aspectRatio: 1.2)") {
                 DrinkCard(drink: drink, aspectRatio: 1.2)
             },
-            item("card-feed", "Cards", "Feed post card", width: 260, source: "FeedStreamView.swift · FeedCard",
-                 note: "FeedShelf is 260 wide (300 on iPad); FeedRow uses 240.") { FeedCard(entry: feedEntry, source: "Smitten Kitchen") },
+            item("card-feed", "Cards", "Found recipe", width: 260, source: "FoundViews.swift · FoundCell",
+                 note: "FeedShelf is 260 wide (300 on iPad).") { FoundCell(found: FoundRecipe(entry: feedEntry, source: "Smitten Kitchen")) },
             item("tile-page", "Tiles", "Kitchen page links", width: phoneContent, source: "KitchenPages.swift · KitchenPages",
                  note: "PageLink: a 52-point disc, in one row.") { KitchenPages(pages: [.groceriesPage, .discoverPage, .planPage, .recipesPage], margin: 0) },
             item("tile-tag", "Tiles", "Tag tile", width: 84, source: "RecipesHomeView.swift · TagTile",
@@ -68,13 +68,10 @@ struct DesignSystemCatalogTests {
                  note: "Corner 16, padding 16.") {
                 FolderTile(route: .allRecipes, title: "All Recipes", detail: "7 recipes", symbol: "book.closed")
             },
-            item("tile-mealie", "Tiles", "Mealie server tile", width: 260, source: "DiscoverView.swift · MealieServerTile") {
-                MealieServerTile(title: "mealie.example.com", detail: "142 recipes", symbol: "server.rack")
-            },
             item("row-recipe", "Rows", "Recipe row", width: phoneContent, source: "RecipeListView.swift · RecipeRow",
                  note: "ThumbnailRow: 64 thumbnail, 14 gap, 8 vertical padding.") { RecipeRow(recipe: recipe) },
-            item("row-feed", "Rows", "Feed post row", width: phoneContent, source: "FeedStreamView.swift · FeedEntryRow") {
-                FeedEntryRow(entry: feedEntry)
+            item("row-feed", "Rows", "Found recipe row", width: phoneContent, source: "FoundViews.swift · FoundRow") {
+                FoundRow(found: FoundRecipe(entry: feedEntry, source: "Smitten Kitchen"))
             },
             item("row-server", "Rows", "Mealie server row", width: phoneContent, source: "MealieSettingsPage.swift · MealieServerRow") {
                 List { MealieServerRow(name: "mealie.example.com", detail: "Syncing · timmy", isSyncServer: true) }

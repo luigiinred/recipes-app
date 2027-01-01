@@ -154,7 +154,7 @@ struct RecipeSearchList<MineMenu: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
+        VStack(alignment: .leading, spacing: KitchenSpace.section) {
             if search.isOffline { offline }
             if let pasted {
                 FoundRow(found: FoundRecipe(link: pasted, title: "Open this recipe"), swipes: false)
@@ -174,7 +174,7 @@ struct RecipeSearchList<MineMenu: View>: View {
 
     private var mineSection: some View {
         let shown = showsAllMine || expanded ? mine : Array(mine.prefix(Self.mineShown))
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: KitchenSpace.heading - 8) {
             SectionHeader(title: "In My Recipes", accessory: shown.count < mine.count
                 ? .init(title: "All \(mine.count)", symbol: "chevron.down") { withAnimation(Motion.turn) { expanded = true } } : nil)
             LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {

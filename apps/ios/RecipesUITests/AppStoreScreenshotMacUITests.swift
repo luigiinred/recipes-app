@@ -55,14 +55,14 @@ final class AppStoreScreenshotMacUITests: XCTestCase {
             app.typeKey(.rightArrow, modifierFlags: [])
         case "import":
             press("Add Recipe")
-            press("Import from Web or YouTube…")
+            press("Paste a Link…")
             let field = app.textFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 8))
             field.click()
             field.typeText("http://localhost:8765/lemon-herb-gnocchi.html")
-            press("Import")
+            press("Read Recipe")
             let previewed = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Lemon Herb Gnocchi' OR value == 'Lemon Herb Gnocchi'")).firstMatch.waitForExistence(timeout: 40)
-            XCTAssertTrue(previewed, "the import should open a preview")
+            XCTAssertTrue(previewed, "the recipe should fill in")
         case "idea":
             app.staticTexts["Plan"].firstMatch.click()
             let week = app.radioButtons["My Week"].firstMatch

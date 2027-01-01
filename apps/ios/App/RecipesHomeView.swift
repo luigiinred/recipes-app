@@ -659,8 +659,8 @@ struct RecipesHomeView: View {
             return AnyView(emptyCard(section, symbol: "heart", heading: "Keep your favorites close",
                                      message: "Long-press a recipe, or use its ⋯ menu, and choose Favorite.", action: nil))
         case .feeds where library.feeds.isEmpty:
-            return AnyView(emptyCard(section, symbol: "dot.radiowaves.up.forward", heading: "Follow recipe sites",
-                                     message: "Discover blogs, magazines and YouTube channels and see their newest recipes here.") { openRoute(.feeds) })
+            return AnyView(emptyCard(section, symbol: "globe", heading: "Follow recipe sites",
+                                     message: "Pick blogs, magazines and YouTube channels and see their newest recipes here.") { openRoute(.feeds) })
         default:
             return nil
         }
@@ -678,7 +678,12 @@ struct RecipesHomeView: View {
     private var discoverSection: some View {
         VStack(alignment: .leading, spacing: KitchenSpace.heading) {
             sectionTitle(HomeSection.discover.title)
-            DiscoverEntryTile(sources: discover.sources)
+            let only = discover.sources.count == 1 ? discover.sources.first : nil
+            Button { openRoute(only.map { .cookbook($0.id) } ?? .feeds) } label: {
+                LinkTile(symbol: "book", title: only?.name ?? "Friends' Cookbooks", detail: only?.host ?? "\(discover.sources.count) cookbooks")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.primary)
         }
     }
 
@@ -715,7 +720,7 @@ struct RecipesHomeView: View {
     private var feedsRow: some View {
         VStack(alignment: .leading, spacing: KitchenSpace.heading) {
             SectionHeader(title: HomeSection.feeds.title,
-                              accessory: .init(title: "View All", accessibilityLabel: "View All Feeds") { openRoute(.feeds) })
+                              accessory: .init(title: "View All", accessibilityLabel: "View All New Recipes") { openRoute(.feeds) })
                 .padding(.horizontal, margin)
             FeedShelf(margin: margin, cardWidth: isRegular ? 300 : 260)
         }

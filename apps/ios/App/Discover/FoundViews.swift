@@ -116,14 +116,13 @@ struct FoundActions: View {
     @EnvironmentObject private var loader: FeedLoader
     let found: FoundRecipe
     @Binding var planning: Bool
-    var plans = true
 
     var body: some View {
         if finds.state(of: found) == .idle {
             Button("Save to My Recipes", systemImage: "plus") { finds.save(found) }
         }
         Button("Add to Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") { finds.queue(found) }
-        if plans { Button("Add to Plan", systemImage: "calendar.badge.plus") { planning = true } }
+        Button("Add to Plan", systemImage: "calendar.badge.plus") { planning = true }
         if let address = found.address {
             Divider()
             Link(destination: address) { Label("Open on \(found.credit.kind == .cookbook ? FoundCredit.host(of: address) : found.credit.name)", systemImage: "arrow.up.right") }
@@ -184,12 +183,11 @@ extension FoundRecipe {
     /// Beside the maker's name: how old a post is, or how long a recipe takes.
     func detail(now: Date = Date(), long: Bool = false) -> String? {
         if let published {
-            let style = Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: long ? .wide : .narrow)
             guard now.timeIntervalSince(published) >= 60 else { return long ? "Just now" : "now" }
-            let text = published.formatted(style)
+            let text = now.formatted(Date.AnchoredRelativeFormatStyle(anchor: published, presentation: .numeric, unitsStyle: long ? .wide : .narrow))
             return long ? text : text.replacingOccurrences(of: " ago", with: "")
         }
-        return minutes.map(HomeFilter.minutes)
+        return minutes.map(RecipeDetailView.duration)
     }
 
     func spoken(isSaved: Bool) -> String {
@@ -199,6 +197,7 @@ extension FoundRecipe {
 
 /// The newest recipe on the page: its photo first and large.
 struct FoundLead: View {
+    @Environment(\.referenceDate) private var referenceDate
     @EnvironmentObject private var loader: FeedLoader
     let found: FoundRecipe
     var ratio: CGFloat = 3 / 2
@@ -219,7 +218,7 @@ struct FoundLead: View {
             layout {
                 FoundLink(found: found) {
                     VStack(alignment: .leading, spacing: 4) {
-                        CreditLine(credit: found.credit, detail: found.detail(long: stacks))
+                        CreditLine(credit: found.credit, detail: found.detail(now: referenceDate ?? Date(), long: stacks))
                         Text(found.title)
                             .appFont(.title2, weight: loader.isViewed(found) ? .regular : .heavy)
                             .lineLimit(stacks ? 4 : 2)
@@ -236,6 +235,7 @@ struct FoundLead: View {
 
 /// A found recipe filling the screen, its words under the photo.
 struct FoundPoster: View {
+    @Environment(\.referenceDate) private var referenceDate
     let found: FoundRecipe
 
     var body: some View {
@@ -250,7 +250,7 @@ struct FoundPoster: View {
             HStack(alignment: .top, spacing: 12) {
                 FoundLink(found: found) {
                     VStack(alignment: .leading, spacing: 4) {
-                        CreditLine(credit: found.credit, detail: found.detail())
+                        CreditLine(credit: found.credit, detail: found.detail(now: referenceDate ?? Date()))
                         Text(found.title).appFont(.title2, weight: .heavy).lineLimit(3).multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -266,6 +266,7 @@ struct FoundPoster: View {
 
 /// A found recipe in a list: a square photo, who made it, its whole title and the plus.
 struct FoundRow: View {
+    @Environment(\.referenceDate) private var referenceDate
     @EnvironmentObject private var loader: FeedLoader
     @Environment(\.dynamicTypeSize) private var typeSize
     let found: FoundRecipe
@@ -285,13 +286,13 @@ struct FoundRow: View {
                         .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                         .recipeZoomSource(found.zoomID, in: "foundRow", cornerRadius: Radius.small)
                     VStack(alignment: .leading, spacing: 3) {
-                        if showsCredit { CreditLine(credit: found.credit, detail: found.detail(long: stacks)) }
+                        if showsCredit { CreditLine(credit: found.credit, detail: found.detail(now: referenceDate ?? Date(), long: stacks)) }
                         Text(found.title)
                             .appFont(.body, weight: loader.isViewed(found) ? .regular : .bold)
                             .lineLimit(stacks ? 5 : 3)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        if !showsCredit, let detail = found.detail(long: stacks) {
+                        if !showsCredit, let detail = found.detail(now: referenceDate ?? Date(), long: stacks) {
                             Text(detail).appFont(.subheadline).foregroundStyle(.secondary)
                         }
                     }

@@ -78,7 +78,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
             app.searchFields.firstMatch.tap()
         case "import":
             tapButton("Add Recipe")
-            tapButton("Import from Web or YouTube…")
+            tapButton("Paste a Link…")
             let field = app.textFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 15))
             // On iPad the sheet is still settling after the first tap, which can leave the field without focus.
@@ -87,10 +87,10 @@ final class AppStoreScreenshotUITests: XCTestCase {
                 sleep(2)
             }
             field.typeText("http://localhost:8765/lemon-herb-gnocchi.html")
-            tapButton("Import")
+            tapButton("Read Recipe")
             let previewed = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Lemon Herb Gnocchi' OR value == 'Lemon Herb Gnocchi'")).firstMatch.waitForExistence(timeout: 40)
             try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(named).png"))
-            XCTAssertTrue(previewed, "the import should open a preview")
+            XCTAssertTrue(previewed, "the recipe should fill in")
         case "idea":
             openWeek()
             let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add meal on'")).allElementsBoundByIndex.first(where: \.isHittable)
@@ -115,21 +115,10 @@ final class AppStoreScreenshotUITests: XCTestCase {
             tapButton("Smart Plan")
             sleep(8)
         case "discover":
-            _ = app.buttons["Add to Discover"].firstMatch.waitForExistence(timeout: 20)
-            tapButton("Add to Discover")
-            let browse = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Browse Shared Recipes'")).firstMatch
-            let entry = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Shared Recipes' OR label BEGINSWITH 'Browse Shared Recipes'")).firstMatch
-            XCTAssertTrue(entry.waitForExistence(timeout: 20), "Discover should appear once the server is added")
-            sleep(2)
-            if regular, !browse.exists {
-                tab("Shared Recipes")
-            } else {
-                for _ in 0..<12 where !(browse.exists && browse.isHittable) { app.swipeUp(velocity: .default); usleep(400_000) }
-                XCTAssertTrue(browse.exists, "No Discover entry")
-                browse.tap()
-            }
-            sleep(3)
-            open("All Recipes")
+            let follow = app.buttons["cookbook.follow"].firstMatch
+            XCTAssertTrue(follow.waitForExistence(timeout: 20))
+            follow.tap()
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' recipes'")).firstMatch.waitForExistence(timeout: 30), "Discover should open on the cookbook")
             sleep(6)
         case "mealie":
             _ = app.buttons["Connect"].firstMatch.waitForExistence(timeout: 20)
@@ -163,13 +152,6 @@ final class AppStoreScreenshotUITests: XCTestCase {
         let row = app.staticTexts[hero].firstMatch
         for _ in 0..<16 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .default); usleep(400_000) }
         XCTAssertTrue(row.exists, "No \(hero)")
-    }
-
-    private func open(_ title: String) {
-        let row = app.staticTexts[title].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "No \(title)")
-        row.tap()
-        sleep(1)
     }
 
     private func openRecipe(_ title: String) {

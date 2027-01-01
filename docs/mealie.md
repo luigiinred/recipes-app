@@ -20,13 +20,13 @@ Revoke an account or read-only link by deleting its token under API Tokens in Me
 
 ## Discover
 
-Discover browses a Mealie server without syncing with it. Servers come from a Share Read-Only link or from **Add Server** (Settings, Mealie Sharing, or the + on the Discover tab), by address and token. The same server can be added more than once, each with its own name, and **Use the Server I Sync With** fills in your own connection so you can see your recipes the way someone you share them with would. Servers are kept in the iCloud Keychain like your own connection, so they appear on every device.
+Discover shows a friend's Mealie cookbook without syncing with it. Cookbooks come from a Share Read-Only link, from entering the server's address in **Find Sites**, or from Settings, Mealie Sharing. A link asks before the server is contacted. The same server can be added more than once, each with its own name, and **Use the Server I Sync With** fills in your own connection so you can see your recipes the way someone you share them with would. Servers are kept in the iCloud Keychain like your own connection, so they appear on every device.
 
 A server needs no token when its group is public: paste the group's page (`https://mealie.example.com/g/<group>`) and leave the token empty. Recipes then reads Mealie's public explore API (`/api/explore/groups/<group>/recipes`), which shows only recipes marked public in households that aren't private. A Share Read-Only link for such a server is `recipes://discover?server=<address>&group=<group>`.
 
-A library search also lists up to five matches from each Discover server after your own recipes, read from the server the first time you search.
+A search also lists matches from each cookbook you follow after your own recipes, read from the server the first time you search.
 
-Added servers are listed under **Mealie Servers** on the Discover tab (and can also be a Home section, or a sidebar section on Mac). Inside, the server's recipes have the same collections, categories and recipe pages as your own, but nothing can be edited, rated, queued or planned. **Add to My Recipes** (a recipe's toolbar or a row's context menu) saves a copy with its photo as a new recipe of yours. The list is read from Mealie's recipe list and each recipe is read in full when it's opened. Ratings, favorites and the Up Next queue on the server belong to its owner and are left out.
+Each cookbook is one of the names across the top of Discover (and can also be a Kitchen section). **Save to My Recipes** keeps a copy with its photo and the cookbook's name; saving the same recipe again opens that copy. Adding one to Up Next or the plan saves it too. In **Following**, a cookbook can be renamed, shared, unfollowed or given a new key when its link stops working. The list is read from Mealie's recipe list and each recipe is read in full when it's opened. Ratings, favorites and the Up Next queue on the server belong to its owner and are left out.
 
 The app never writes with a Discover token, but Mealie tokens carry the full rights of the user who made them, so the token itself could change that user's recipes. Share it only with people you trust.
 

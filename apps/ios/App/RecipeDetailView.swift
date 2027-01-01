@@ -782,6 +782,7 @@ struct RecipeDetailView: View {
                     .appFont(isShort ? .title : .largeTitle, weight: .heavy)
                     .tracking(-0.4)
                     .accessibilityAddTraits(.isHeader)
+                    .reading(found?.isTitled == false)
                 if found == nil { tagChips(onPhoto: onPhoto) }
             }
             statsRow(onPhoto: onPhoto).reading(found?.isReading == true)

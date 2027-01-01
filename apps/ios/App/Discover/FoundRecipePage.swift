@@ -7,6 +7,8 @@ struct FoundSlot {
     var credit: FoundCredit
     var state: FoundRecipes.State
     var isReading = false
+    /// Off while even the title is still on its way.
+    var isTitled = true
     var isOffline = false
     let save: () -> Void
 }
@@ -17,6 +19,7 @@ struct FoundSaveButton: View {
     /// The color behind the button, for its words.
     let ink: Color?
     @Environment(\.appAccent) private var accent
+    @Environment(\.onAccent) private var onAccent
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -26,7 +29,7 @@ struct FoundSaveButton: View {
                     .appFont(.headline)
                     .padding(.horizontal, 20)
                     .frame(maxWidth: 420, minHeight: 52)
-                    .foregroundStyle(ink ?? .white)
+                    .foregroundStyle(ink ?? onAccent)
                     .background(ink == nil ? accent : .white, in: Capsule())
                     .contentShape(Capsule())
             }
@@ -56,9 +59,13 @@ struct FoundRecipePage: View {
     @EnvironmentObject private var loader: FeedLoader
     @EnvironmentObject private var discover: DiscoverController
     @Environment(\.openURL) private var openURL
+    @Environment(\.verticalSizeClass) private var height
     @AppStorage(AppSettings.Key.feedMarkViewed) private var markMode = FeedMarkMode.onClose
     @AppStorage(AppSettings.Key.feedReader) private var opensInReader = true
     let found: FoundRecipe
+    /// A pasted link that's being read already, and what to do with what comes of it.
+    private let reading: LinkReading?
+    private let finished: (Result<ImportResult, Error>) -> Void
 
     @State private var result: ImportResult?
     @State private var photo: Data?
@@ -67,7 +74,12 @@ struct FoundRecipePage: View {
     @State private var planning = false
     @State private var attempt = 0
 
-    init(found: FoundRecipe) { self.found = found }
+    init(found: FoundRecipe, reading: LinkReading? = nil, result: ImportResult? = nil, finished: @escaping (Result<ImportResult, Error>) -> Void = { _ in }) {
+        self.found = found
+        self.reading = reading
+        self.finished = finished
+        _result = State(initialValue: result)
+    }
 
     private var read: ImportResult? { found.entry.flatMap { loader.results[$0.id] } ?? result }
 
@@ -109,7 +121,7 @@ struct FoundRecipePage: View {
             recipe: mine ?? shown, previewSave: mine == nil ? {} : nil, previewImage: mine == nil ? image : nil, previewSaveInToolbar: false,
             reservesArtwork: mine == nil && image == nil && expectsPhoto && failure == nil,
             found: mine == nil ? FoundSlot(credit: found.credit, state: finds.state(of: found), isReading: isReading || failure == .offline,
-                                           isOffline: failure == .offline) { finds.save(found) } : nil
+                                           isTitled: found.isTitled || !isReading, isOffline: failure == .offline, save: save) : nil
         )
         .toolbar {
             if mine == nil {
@@ -119,11 +131,26 @@ struct FoundRecipePage: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if isReading, ToastCenter.shared.current == nil {
+            if isReading, reading == nil, ToastCenter.shared.current == nil {
                 ReadingPill(openSite: isSlow ? found.address.map { url in { openURL(url) } } : nil).transition(.opacity)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isReading, let reading {
+                ImportProgressBar(model: reading.progress)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                    .frame(maxWidth: height == .compact ? 300 : 480)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: height == .compact ? .leading : .center)
+                    .transition(.opacity)
+            }
+        }
         .panel(isPresented: $planning) { PlanFoundSheet(found: found) }
+    }
+
+    private func save() {
+        finds.save(found, read: reading.map { reading in { try await reading.result() } })
     }
 
     /// What's known so far, in the shape of a whole recipe while the rest is on its way.
@@ -134,7 +161,7 @@ struct FoundRecipePage: View {
         }
         var recipe = failure == nil || failure == .offline ? Recipe.placeholder : Recipe(title: found.title)
         recipe.id = found.zoomID
-        recipe.title = found.title
+        if found.isTitled || failure != nil { recipe.title = found.title }
         recipe.tags = []
         recipe.sourceURL = found.address?.absoluteString
         return recipe
@@ -175,8 +202,11 @@ struct FoundRecipePage: View {
         defer { slow.cancel() }
         async let picture: Void = loadPhoto()
         do {
-            result = try await finds.read(found)()
+            let read = if let reading { try await reading.result() } else { try await finds.read(found)() }
+            result = read
+            finished(.success(read))
         } catch {
+            guard reading == nil else { return finished(.failure(error)) }
             let reason = FoundRecipes.failure(error)
             if reason != .cancelled { failure = reason }
         }

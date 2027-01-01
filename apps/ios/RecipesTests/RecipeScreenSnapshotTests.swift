@@ -60,6 +60,6 @@ struct RecipeScreenSnapshotTests {
 
     @Test("import from web")
     func importFromWeb() {
-        assertPageSnapshots(of: ImportURLView(onReview: { _ in }), inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+        assertPageSnapshots(of: ImportURLView(onReview: { _ in }, onOpen: { _ in }), inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
     }
 }

@@ -111,7 +111,11 @@ struct FoundRecipe: Identifiable, Hashable {
         credit = FoundCredit(name: host, kind: .web, link: link)
         origin = .web(link)
         address = link
+        imageURL = YouTubeImporter.videoID(from: link).flatMap { URL(string: "https://i.ytimg.com/vi/\($0)/hqdefault.jpg") }
     }
+
+    /// A link that's only known by its site so far.
+    var isTitled: Bool { title != credit.name }
 
     init(recipe: Recipe, in source: DiscoverSource) {
         let link = recipe.sourceURL.flatMap(URL.init(string:)).flatMap { ["http", "https"].contains($0.scheme?.lowercased()) ? $0 : nil }

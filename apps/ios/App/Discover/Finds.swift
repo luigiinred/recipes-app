@@ -23,10 +23,10 @@ struct Finds: DynamicProperty {
         }
     }
 
-    func save(_ found: FoundRecipe) {
+    func save(_ found: FoundRecipe, read reader: FoundRecipes.Reader? = nil) {
         Task {
             do {
-                let change = try await library.found.save(found, read: read(found))
+                let change = try await library.found.save(found, read: reader ?? read(found))
                 guard let added = change.added else { return }
                 tell(added.isIdea ? "Saved. We'll look for the recipe in the video." : "Saved to My Recipes", undo: change)
             } catch {

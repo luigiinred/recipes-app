@@ -12,6 +12,8 @@ final class AppRouter: ObservableObject {
     @Published var mealieLink: MealieLink?
     @Published var destination: AppDestination?
     @Published var feedPost: FeedEntry?
+    /// A cookbook for Discover to open with.
+    @Published var cookbook: UUID?
     /// Set by the tab bar's add button; the tab it names starts adding and clears it.
     @Published var add: AppDestination?
     /// A recipe to open straight into editing, on a Mac where its page edits in place.
@@ -20,4 +22,9 @@ final class AppRouter: ObservableObject {
     @Published var showsSettings = false
     /// The Mac's Edit Kitchen command; the Kitchen opens its list and clears it.
     @Published var editsKitchen = false
+
+    func open(cookbook id: UUID) {
+        cookbook = id
+        destination = .feeds
+    }
 }

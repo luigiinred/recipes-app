@@ -177,7 +177,7 @@ struct ShareView: View {
                 VStack(spacing: 14) {
                     StateSymbol(name: "dot.radiowaves.up.forward")
                     Text(following ? "Already following" : "Follow \(title)?").appFont(.title3, weight: .bold).multilineTextAlignment(.center)
-                    Text(following ? "\(title) is already in your Feeds." : "Its newest recipes and videos will show up in your Feeds tab.")
+                    Text(following ? "\(title) is already in Discover." : "Its newest recipes and videos will show up in Discover.")
                         .appFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     VStack(spacing: 10) {
                         if !following {
@@ -197,7 +197,7 @@ struct ShareView: View {
                 VStack(spacing: 14) {
                     StateSymbol(name: "checkmark.circle.fill")
                     Text("Following \(title)").appFont(.title3, weight: .bold).multilineTextAlignment(.center)
-                    Text("New posts will show up in your Feeds tab.").appFont(.subheadline).foregroundStyle(.secondary)
+                    Text("New posts will show up in Discover.").appFont(.subheadline).foregroundStyle(.secondary)
                     Button("Done", action: finish)
                         .buttonStyle(PaperButtonStyle())
                         .keyboardShortcut(.defaultAction)

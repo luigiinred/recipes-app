@@ -1,15 +1,15 @@
 # web-import Specification
 
 ## Purpose
-Turns a recipe web page into a recipe draft by reading the page's schema.org Recipe data, with its cover photo and step photos. Runs in the iOS, iPadOS and macOS app (the Import from Web or YouTube sheet, also used by share-extension) and on the server as `POST /api/import`.
+Turns a recipe web page into a recipe draft by reading the page's schema.org Recipe data, with its cover photo and step photos. Runs in the iOS, iPadOS and macOS app (the Paste a Link sheet, also used by share-extension) and on the server as `POST /api/import`.
 
 ## Requirements
 
 ### Requirement: Import sheet
-The app SHALL offer "Import from Web or YouTube…" in the Add Recipe menu, opening a sheet titled "Import from Web or YouTube" with one address field and an Import button that is disabled while the field is empty or an import is running. An address without `://` is treated as `https://`. An address with no host shows "That doesn't look like a web address." and nothing is fetched. A YouTube video link is handed to youtube-import. Public Facebook, Instagram and TikTok posts are read for a recipe in their text, then in their captions; a Pinterest pin imports the recipe page it links to, or its own text when it links to none.
+The app SHALL offer "Paste a Link…" in the Add Recipe menu, opening a sheet titled "Paste a Link" with one address field, a Paste button and a Read Recipe button that is disabled until the field holds an address. The recipe opens on the found recipe page and fills in as it is read (see feeds), with Save to My Recipes; one that comes out incomplete opens in the editor. An address already in My Recipes opens that recipe. Cancel, or closing the sheet, stops the reading. An address without `://` is treated as `https://`. An address with no host shows "That doesn't look like a web address." and nothing is fetched. A YouTube video link is handed to youtube-import. Public Facebook, Instagram and TikTok posts are read for a recipe in their text, then in their captions; a Pinterest pin imports the recipe page it links to, or its own text when it links to none.
 
 #### Scenario: Bare domain
-- **WHEN** the user types `example.com/pancakes` and taps Import
+- **WHEN** the user types `example.com/pancakes` and taps Read Recipe
 - **THEN** the app fetches `https://example.com/pancakes`
 
 #### Scenario: Not an address
@@ -17,11 +17,15 @@ The app SHALL offer "Import from Web or YouTube…" in the Add Recipe menu, open
 - **THEN** the sheet shows "That doesn't look like a web address." and stays open
 
 ### Requirement: Progress steps
-While importing a web page, the sheet SHALL show the address and a checklist with the steps "Fetching the page", "Reading the recipe" and "Downloading photos", each marked waiting, running, done or skipped, above an overall progress bar. The bar counts a finished or skipped step as whole and a running step as half.
+While a pasted link is read, the sheet SHALL show a bar with a segment for each step, "Fetching the page", "Reading the recipe" and "Downloading photos", and the name of the running one.
 
 #### Scenario: Import in progress
 - **WHEN** the page has been fetched and the recipe is being read
-- **THEN** "Fetching the page" shows a checkmark, "Reading the recipe" shows a spinner and "Downloading photos" is waiting
+- **THEN** two segments are filled and it says "Reading the recipe"
+
+#### Scenario: Cancelled
+- **WHEN** the user cancels while the page is being read
+- **THEN** nothing is saved and nothing turns up later
 
 ### Requirement: Fetching the page
 The app SHALL fetch the page with a desktop Safari user agent and a 20-second timeout, and SHALL fail with "The page returned HTTP <code>." when the response status is outside 200–299.

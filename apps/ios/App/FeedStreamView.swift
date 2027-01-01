@@ -109,19 +109,15 @@ struct FeedStreamItem: Identifiable {
     var found: FoundRecipe { FoundRecipe(entry: entry, source: source) }
 }
 
+#if os(iOS)
 struct FeedStreamTab: View {
     @EnvironmentObject private var router: AppRouter
-    @State private var opened: FeedEntry?
-    #if os(iOS)
     @State private var path: [RecipesRoute] = []
     @State private var selection: Recipe.ID?
-    #endif
 
     var body: some View {
-        #if os(iOS)
         NavigationStack(path: $path) {
-            FeedStreamView()
-                .navigationDestination(item: $opened) { FoundRecipePage(found: FoundRecipe(entry: $0, feed: nil)) }
+            DiscoverPage()
                 .navigationDestination(for: RecipesRoute.self) { route in
                     RecipesRouteDestination(route: route, selection: $selection) { path.append($0) }
                 }
@@ -133,559 +129,19 @@ struct FeedStreamTab: View {
             path.append(.recipe(id))
             selection = nil
         }
+        .onChange(of: router.cookbook) { _, id in if id != nil { path = [] } }
         .onChange(of: router.feedPost, initial: true) { _, entry in
             guard let entry else { return }
-            opened = entry
+            path = [.feedPost(entry)]
             router.feedPost = nil
         }
-        #else
-        NavigationStack {
-            FeedStreamView().navigationDestination(item: $opened) { FoundRecipePage(found: FoundRecipe(entry: $0, feed: nil)) }
-        }
-        .onChange(of: router.feedPost, initial: true) { _, entry in
-            guard let entry else { return }
-            opened = entry
-            router.feedPost = nil
-        }
-        #endif
     }
 }
+#endif
 
-enum FeedLayout: String, CaseIterable {
+/// How posts are laid out. Only `swipe` still changes anything; the others were lists.
+enum FeedLayout: String {
     case stream, swipe, grouped
-
-    var title: String {
-        switch self {
-        case .stream: "All Posts"
-        case .swipe: "One at a Time"
-        case .grouped: "By Feed"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .stream: "list.bullet"
-        case .swipe: "rectangle.portrait.on.rectangle.portrait"
-        case .grouped: "rectangle.split.1x2"
-        }
-    }
-}
-
-/// Followed posts merged newest first, one at a time, or each feed as its own row, with Discover a tap away.
-struct FeedStreamView: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var loader: FeedLoader
-    @Environment(\.appAccent) private var accent
-    @AppStorage(AppSettings.Key.feedLayout) private var layout = FeedLayout.grouped
-    @AppStorage(AppSettings.Key.feedShowViewed) private var showViewed = false
-    @AppStorage(AppSettings.Key.feedDiscoverDismissed) private var discoverDismissed = false
-    @AppStorage(AppSettings.Key.drinksEnabled) private var drinksEnabled = false
-    /// Viewed posts taken out of the list, updated only while the list is on screen so an open post's link never disappears under it.
-    @State private var hidden: Set<String> = []
-    @State private var isVisible = false
-
-    var body: some View {
-        content
-            .themedCanvas()
-            .navigationTitle("Discover")
-            #if os(iOS)
-            .navigationSubtitle(subtitle)
-            #endif
-            .onAppear {
-                isVisible = true
-                refreshHidden()
-            }
-            .onDisappear { isVisible = false }
-            .onChange(of: loader.viewed) {
-                // Swiping marks pages viewed as they scroll by; dropping them mid-scroll would jump the stack.
-                if isVisible, layout != .swipe { refreshHidden() }
-            }
-            .onChange(of: showViewed) { refreshHidden() }
-            .onChange(of: layout) { refreshHidden() }
-            .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    NavigationLink { FeedDiscoverPage() } label: { Label("Popular Feeds", systemImage: "flame") }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: markAllViewed) { Label("Mark All as Viewed", systemImage: "checkmark.circle") }
-                        .disabled(newIDs.isEmpty)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    // Destination links, so this page works inside any stack, including Home's typed path.
-                    NavigationLink { RecipeFeedsPage() } label: { Label("Manage Feeds", systemImage: "slider.horizontal.3") }
-                }
-            }
-            .refreshable {
-                await withTaskGroup(of: Void.self) { group in
-                    for feed in library.feeds { group.addTask { await loader.load(feed, force: true) } }
-                }
-            }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if layout == .swipe, !library.feeds.isEmpty {
-            FeedSwipeStream(hidden: hidden)
-        } else {
-            list
-        }
-    }
-
-    private var list: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 36) {
-                if !discoverDismissed { discoverLink }
-                if drinksEnabled { drinksLink }
-                #if os(iOS)
-                MealieServersShelf()
-                #endif
-                if library.feeds.isEmpty {
-                    Text("Follow recipe sites, blogs and YouTube channels from Popular Feeds and their newest posts show up here.")
-                        .appFont(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal)
-                } else {
-                    SectionHeader(title: "Following")
-                        .padding(.horizontal)
-                        .padding(.bottom, -20)
-                    if layout == .grouped {
-                        ForEach(library.feeds) { FeedRow(url: $0.url, title: $0.title, hidden: hidden) }
-                    } else {
-                        FeedStream(hidden: hidden).padding(.horizontal)
-                    }
-                }
-            }
-            .padding(.vertical)
-        }
-    }
-
-    private var drinksLink: some View {
-        NavigationLink { DrinksView() } label: {
-            LinkTile(symbol: "wineglass", title: "Drinks", detail: "By spirit or ingredient")
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal)
-    }
-
-    private var discoverLink: some View {
-        HStack(spacing: 8) {
-            NavigationLink { FeedDiscoverPage() } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "flame").appFont(.title2).foregroundStyle(accent).frame(width: 32)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Popular Feeds").appFont(.headline)
-                        Text("Recipe sites by kind of cooking").appFont(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            Button {
-                withAnimation(.snappy) { discoverDismissed = true }
-            } label: {
-                Image(systemName: "xmark")
-                    .appFont(.body, weight: .semibold)
-                    .foregroundStyle(Color.secondary)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Dismiss")
-        }
-        .padding(.vertical, 16)
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .tintedCard()
-        .padding(.horizontal)
-    }
-
-    private var newIDs: [String] {
-        loader.items(for: library.feeds).map(\.id).filter { !loader.viewed.contains($0) }
-    }
-
-    private var subtitle: String {
-        guard !library.feeds.isEmpty, !loader.items(for: library.feeds).isEmpty else { return "" }
-        let count = newIDs.count
-        return count == 0 ? "All caught up" : "\(count) new"
-    }
-
-    private func refreshHidden() {
-        let next = showViewed ? [] : loader.viewed.ids
-        guard next != hidden else { return }
-        withAnimation(.snappy) { hidden = next }
-    }
-
-    private func markAllViewed() {
-        let ids = newIDs
-        loader.markViewed(ids)
-        refreshHidden()
-        ToastCenter.shared.show("Marked \(ids.count) \(ids.count == 1 ? "post" : "posts") as viewed") { loader.markNew(ids) }
-    }
-}
-
-/// Popular feeds a kind of cooking at a time: tap a tab or swipe between them.
-struct FeedDiscoverPage: View {
-    @State private var kind = PopularFeed.Kind.allCases[0]
-
-    var body: some View {
-        pages
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            .safeAreaBar(edge: .top) { tabs }
-            .themedCanvas()
-            .navigationTitle("Popular Feeds")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-    }
-
-    @ViewBuilder
-    private var pages: some View {
-        #if os(iOS)
-        // A paged TabView stops its pages at the bars, so it fills the screen and each page insets its own content to scroll under the glass.
-        GeometryReader { proxy in
-            TabView(selection: $kind) {
-                ForEach(PopularFeed.Kind.allCases, id: \.self) { kind in
-                    page(kind, insets: proxy.safeAreaInsets).tag(kind)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .ignoresSafeArea()
-        }
-        #else
-        page(kind, insets: EdgeInsets()).id(kind)
-        #endif
-    }
-
-    private func page(_ kind: PopularFeed.Kind, insets: EdgeInsets) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 36) {
-                ForEach(PopularFeed.all.filter { $0.kind == kind }) { FeedRow(url: $0.url, title: $0.name, detail: $0.detail) }
-            }
-            .padding(.vertical)
-        }
-        .contentMargins(.top, insets.top, for: .scrollContent)
-        .contentMargins(.bottom, insets.bottom, for: .scrollContent)
-        .contentMargins(.top, insets.top, for: .scrollIndicators)
-        .contentMargins(.bottom, insets.bottom, for: .scrollIndicators)
-    }
-
-    private var tabs: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(PopularFeed.Kind.allCases, id: \.self) { kind in
-                        tab(kind).id(kind)
-                    }
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 10)
-            }
-            .onChange(of: kind) { _, kind in withAnimation(.snappy) { proxy.scrollTo(kind, anchor: .center) } }
-        }
-    }
-
-    private func tab(_ kind: PopularFeed.Kind) -> some View {
-        FilterChip(title: kind.rawValue, selected: self.kind == kind) { withAnimation(.snappy) { self.kind = kind } }
-    }
-}
-
-/// Every followed feed's posts in one grid, newest first, paging in older posts at the end.
-private struct FeedStream: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var loader: FeedLoader
-    let hidden: Set<String>
-
-    var body: some View {
-        let all = loader.items(for: library.feeds)
-        let items = all.filter { !hidden.contains($0.id) }
-        let allViewed = !all.isEmpty && items.isEmpty
-        VStack(spacing: 8) {
-            if !allViewed {
-                GridSection(title: nil, minimum: 300, spacing: 20) {
-                    ForEach(items) { item in
-                        NavigationLink { FoundRecipePage(found: item.found) } label: {
-                            FeedCard(entry: item.entry, source: item.source, viewed: loader.isViewed(item.entry))
-                        }
-                        .buttonStyle(.plain)
-                        .foundActions(item.found, swipes: true)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                    }
-                    if all.isEmpty ? loader.isLoading(library.feeds) : loader.hasMore(library.feeds) {
-                        ForEach(0..<2, id: \.self) { FeedCard(entry: .placeholder($0), source: "Recipe site").loadingPlaceholder() }
-                            .onAppear {
-                                guard !items.isEmpty else { return }
-                                Task { await loader.loadMore(library.feeds) }
-                            }
-                            .id(items.count)
-                    } else if all.isEmpty {
-                        Text("No posts yet.").appFont(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            if allViewed, loader.hasMore(library.feeds) {
-                FeedCard(entry: .placeholder(0), source: "Recipe site").loadingPlaceholder()
-            } else if !all.isEmpty, !loader.hasMore(library.feeds) {
-                FeedCaughtUp().padding(.top, allViewed ? 0 : 8)
-            }
-        }
-        .task(id: library.feeds.map(\.id)) { await loader.loadAll(library.feeds) }
-        .task(id: "\(all.count)-\(allViewed)") {
-            // Every loaded post was viewed: look further back before saying there's nothing new.
-            if allViewed, loader.hasMore(library.feeds) { await loader.loadMore(library.feeds) }
-        }
-    }
-}
-
-/// The end of the new posts: viewed ones open on their own page, so the feed itself stays only what's new.
-struct FeedCaughtUp: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var loader: FeedLoader
-    @Environment(\.appAccent) private var accent
-
-    var body: some View {
-        let viewed = loader.items(for: library.feeds).filter { loader.isViewed($0.entry) }.count
-        VStack(spacing: 14) {
-            StateSymbol(name: "checkmark")
-            Text("You're all caught up").appFont(.title3, weight: .bold)
-            Text(library.feeds.count == 1 ? "You've seen every new post from the feed you follow." :
-                 "You've seen every new post from the \(library.feeds.count) feeds you follow.")
-                .appFont(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            VStack(spacing: 10) {
-                if viewed > 0 {
-                    NavigationLink { ViewedPostsPage() } label: {
-                        Label("Browse Viewed Posts (\(viewed))", systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(accent)
-                }
-                NavigationLink { FeedDiscoverPage() } label: {
-                    Label("Find More Feeds", systemImage: "flame").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-            }
-            .controlSize(.large)
-            .frame(maxWidth: 300)
-            .padding(.top, 4)
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// Posts already viewed, newest first, to go back to without bringing them into the feed.
-struct ViewedPostsPage: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var loader: FeedLoader
-
-    var body: some View {
-        let items = loader.items(for: library.feeds).filter { loader.isViewed($0.entry) }
-        ScrollView {
-            GridSection(title: nil, minimum: 300, spacing: 20) {
-                ForEach(items) { item in
-                    NavigationLink { FoundRecipePage(found: item.found) } label: {
-                        FeedCard(entry: item.entry, source: item.source)
-                    }
-                    .buttonStyle(.plain)
-                    .foundActions(item.found, swipes: true)
-                }
-            }
-            .padding()
-        }
-        .overlay {
-            if items.isEmpty {
-                EmptyStateView(symbol: "clock.arrow.circlepath", title: "No viewed posts", message: "Posts you've opened or swiped past show up here.")
-            }
-        }
-        .themedCanvas()
-        .navigationTitle("Viewed Posts")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-    }
-}
-
-/// Followed posts newest first, a full page each, swiped up and down; tap one to open it.
-private struct FeedSwipeStream: View {
-    private static let endID = "caught-up"
-
-    @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var loader: FeedLoader
-    @AppStorage(AppSettings.Key.feedMarkViewed) private var markMode = FeedMarkMode.onClose
-    let hidden: Set<String>
-    @State private var position: String?
-
-    var body: some View {
-        let items = loader.items(for: library.feeds).filter { !hidden.contains($0.id) }
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(items) { item in
-                    NavigationLink { FoundRecipePage(found: item.found) } label: {
-                        FeedSwipePage(item: item, viewed: loader.isViewed(item.entry))
-                    }
-                    .buttonStyle(.plain)
-                    .foundActions(item.found, swipes: false)
-                    .containerRelativeFrame([.horizontal, .vertical])
-                    .onAppear {
-                        guard items.suffix(3).contains(where: { $0.id == item.id }), loader.hasMore(library.feeds) else { return }
-                        Task { await loader.loadMore(library.feeds) }
-                    }
-                }
-                if items.isEmpty, loader.isLoading(library.feeds) {
-                    FeedSwipePage(item: FeedStreamItem(entry: .placeholder(0), source: "Recipe site"), viewed: false)
-                        .loadingPlaceholder()
-                        .containerRelativeFrame([.horizontal, .vertical])
-                } else if items.isEmpty && loader.items(for: library.feeds).isEmpty {
-                    EmptyStateView(symbol: "dot.radiowaves.up.forward", title: "No posts yet", message: "New posts from the feeds you follow show up here.")
-                        .containerRelativeFrame([.horizontal, .vertical])
-                } else if items.isEmpty, loader.hasMore(library.feeds) {
-                    FeedSwipePage(item: FeedStreamItem(entry: .placeholder(0), source: "Recipe site"), viewed: false)
-                        .loadingPlaceholder()
-                        .containerRelativeFrame([.horizontal, .vertical])
-                        .task(id: loader.items(for: library.feeds).count) { await loader.loadMore(library.feeds) }
-                } else if items.isEmpty || !loader.hasMore(library.feeds) {
-                    FeedCaughtUp()
-                        .containerRelativeFrame([.horizontal, .vertical])
-                        .id(Self.endID)
-                }
-            }
-            .scrollTargetLayout()
-        }
-        .scrollPosition(id: $position)
-        .scrollTargetBehavior(.paging)
-        .scrollIndicators(.hidden)
-        .onChange(of: position) { old, new in
-            // The position starts unset on the first page.
-            guard markMode != .manual, let old = old ?? items.first?.id, old != Self.endID, let new,
-                  let from = items.firstIndex(where: { $0.id == old }) else { return }
-            let to = items.firstIndex(where: { $0.id == new }) ?? items.count
-            if to > from { loader.markViewed([old]) }
-        }
-        .task(id: library.feeds.map(\.id)) { await loader.loadAll(library.feeds) }
-    }
-}
-
-private struct FeedSwipePage: View {
-    let item: FeedStreamItem
-    let viewed: Bool
-
-    var body: some View {
-        Color.clear
-            .overlay { FeedPhoto(url: item.entry.imageURL) }
-            .overlay {
-                LinearGradient(colors: [.clear, .clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-            }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !item.source.isEmpty {
-                        Text(item.source.uppercased())
-                            .appFont(.caption, weight: .bold)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    Text(item.entry.title)
-                        .appFont(.title, weight: .bold)
-                        .foregroundStyle(.white)
-                        .lineLimit(3)
-                    if let date = item.entry.published {
-                        Text(date, format: .relative(presentation: .named))
-                            .appFont(.subheadline, weight: .medium)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                }
-                .padding(24)
-            }
-            .overlay(alignment: .topTrailing) {
-                if viewed { FeedViewedBadge().padding(16) }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .combine)
-    }
-}
-
-/// One feed's posts, swiped sideways.
-struct FeedRow: View {
-    static let cardWidth: CGFloat = 240
-
-    @EnvironmentObject private var loader: FeedLoader
-    let url: String
-    let title: String
-    var detail: String?
-    var hidden: Set<String> = []
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 8) {
-                NavigationLink { FeedPreviewPage(url: url, title: title) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 4) {
-                            Text(title).appFont(.headline).lineLimit(1)
-                            Image(systemName: "chevron.right").appFont(.caption, weight: .semibold).foregroundStyle(.secondary)
-                        }
-                        if let detail { Text(detail).appFont(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                Spacer()
-                FollowFeedButton(url: url, title: title)
-            }
-            .padding(.horizontal)
-            posts
-        }
-        .task { await loader.load(url: url) }
-    }
-
-    /// A site's posts as App Store–style shelves: three rows to a column, scrolling sideways.
-    @ViewBuilder
-    private var posts: some View {
-        switch loader.states[url] {
-        case .loaded(let entries):
-            let shown = entries.filter { !hidden.contains($0.id) }
-            if shown.isEmpty {
-                Text("No posts yet.").appFont(.subheadline).foregroundStyle(.secondary).padding(.horizontal)
-            } else {
-                RowShelf(margin: 16, items: shown) { entry in
-                    NavigationLink { FoundRecipePage(found: FoundRecipe(entry: entry, source: title)) } label: { FeedEntryRow(entry: entry, viewed: loader.isViewed(entry)) }
-                        .buttonStyle(.plain)
-                        .foundActions(FoundRecipe(entry: entry, source: title), swipes: false)
-                        .onAppear {
-                            if entry.id == shown.last?.id, !loader.exhausted.contains(url) { Task { await loader.loadMore(url: url) } }
-                        }
-                }
-            }
-        case .failed(let message):
-            Label(message, systemImage: "exclamationmark.triangle")
-                .appFont(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal)
-        case .loading, nil:
-            RowShelf(margin: 16, items: (0..<3).map { FeedEntry.placeholder($0) }) { entry in
-                FeedEntryRow(entry: entry, viewed: false).loadingPlaceholder()
-            }
-        }
-    }
-}
-
-/// A post as a shelf row: its photo, title and when it was posted.
-struct FeedEntryRow: View {
-    let entry: FeedEntry
-    var viewed = false
-
-    var body: some View {
-        ThumbnailRow(title: entry.title) {
-            FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
-                .recipeZoomSource(entry.zoomID, in: "feedRow", cornerRadius: Radius.small)
-        } subtitle: {
-            if let date = entry.published { Text(date, format: .relative(presentation: .named)) }
-        }
-        .opacity(viewed ? 0.6 : 1)
-        .accessibilityValue(viewed ? "Viewed" : "")
-    }
 }
 
 extension FeedLoader {
@@ -753,18 +209,14 @@ struct FeedShelf: View {
                         .appFont(.subheadline, weight: .medium)
                         .foregroundStyle(.secondary)
                         .frame(width: cardWidth, height: cardWidth * 10 / 16)
-                        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
                 } else if items.isEmpty {
                     ForEach(0..<2, id: \.self) { index in
-                        FeedCard(entry: .placeholder(index), source: "Recipe site").frame(width: cardWidth).loadingPlaceholder()
+                        FoundCell(found: FoundRecipe(entry: .placeholder(index), source: "Recipe site")).frame(width: cardWidth).loadingPlaceholder()
                     }
                 }
                 ForEach(items) { item in
-                    Button { openRoute(.feedPost(item.entry)) } label: {
-                        FeedCard(entry: item.entry, source: item.source, viewed: loader.isViewed(item.entry)).frame(width: cardWidth)
-                    }
-                    .buttonStyle(.plain)
-                    .foundActions(item.found, swipes: false)
+                    FoundCell(found: item.found).frame(width: cardWidth)
                 }
             }
             .scrollTargetLayout()
@@ -781,11 +233,14 @@ struct FeedPhoto<Blank: View>: View {
     let url: URL?
     @ViewBuilder let blank: () -> Blank
     @State private var saved: CGImage?
+    @State private var checked: URL?
 
     var body: some View {
         Group {
             if let saved {
                 Image(decorative: saved, scale: 1).resizable().scaledToFill()
+            } else if let url, checked != url {
+                Rectangle().fill(.well)
             } else {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image {
@@ -803,147 +258,38 @@ struct FeedPhoto<Blank: View>: View {
             saved = await Task.detached {
                 FeedCache.standard.photo(for: url).flatMap { RecipeImageProcessing.thumbnail(from: $0, maxPixelSize: FeedCache.photoSize) }
             }.value
+            checked = url
         }
     }
 }
 
-struct FeedCard: View {
-    let entry: FeedEntry
-    let source: String
-    var viewed = false
-
-    var body: some View {
-        Group {
-            if entry.imageURL == nil {
-                PaperCard(kicker: source, title: entry.title, food: FoodMatcher.food(named: entry.title) ?? .bowl) { date }
-                    .saturation(viewed ? 0.4 : 1)
-            } else {
-                PhotoCard(kicker: source, title: entry.title) {
-                    FeedPhoto(url: entry.imageURL).saturation(viewed ? 0.4 : 1)
-                } detail: {
-                    date
-                }
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if viewed { FeedViewedBadge().padding(12) }
-        }
-        .recipeZoomSource(entry.zoomID, in: "feedCard", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
-        .opacity(viewed ? 0.6 : 1)
-        .accessibilityValue(viewed ? "Viewed" : "")
-    }
-
-    @ViewBuilder
-    private var date: some View {
-        if let date = entry.published {
-            Text(date, format: .relative(presentation: .named)).appFont(.subheadline, weight: .medium).lineLimit(1)
-        }
-    }
-}
-
-struct FeedViewedBadge: View {
-    var body: some View {
-        Label("Viewed", systemImage: "checkmark.circle.fill")
-            .appFont(.caption, weight: .semibold)
-            .symbolRenderingMode(.multicolor)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(.regularMaterial, in: Capsule())
-            .accessibilityHidden(true)
-    }
-}
-
-/// Pick popular recipe feeds with one tap, or add any site that has a feed.
+/// The parts of Discover that Settings holds: whether it shows, how posts open, and offline copies.
 struct RecipeFeedsPage: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @State private var adding = false
     var showsTabToggle = false
 
     var body: some View {
         ThemedForm {
-            if showsTabToggle {
-                TabVisibilitySection(tab: .feeds)
-                ReadingFeedsSection()
-                OfflineFeedsSection()
-            }
-            Section {
-                ForEach(library.feeds) { feed in
-                    NavigationLink { FeedPreviewPage(url: feed.url, title: feed.title) } label: {
-                        Label(feed.title, systemImage: feed.symbol)
-                    }
-                    .swipeActions {
-                        Button("Unfollow", role: .destructive) { Task { await library.remove(feed) } }
-                    }
-                }
-                Button { adding = true } label: { Label("Add a Site, Feed or YouTube Channel…", systemImage: "plus") }
-            } header: {
-                Text("Your Feeds")
-            } footer: {
-                Text("Everything you follow. Tap one to preview its newest posts, or swipe to unfollow. Search YouTube by channel name, or paste any recipe site's address and Recipes finds its feed.")
-            }
-            ForEach(PopularFeed.Kind.allCases, id: \.self) { kind in
-                Section("Discover: \(kind.rawValue)") {
-                    ForEach(PopularFeed.all.filter { $0.kind == kind }) { row($0) }
-                }
-            }
+            if showsTabToggle { TabVisibilitySection(tab: .feeds) }
+            Section { NavigationLink { FindSitesPage() } label: { Label("Find Sites", systemImage: "globe") } }
+            ReadingFeedsSection()
+            OfflineFeedsSection()
         }
         .formStyle(.grouped)
         .settingsSpacing()
         .themedCanvas()
-        .navigationTitle(showsTabToggle ? "Discover" : "Feeds")
+        .navigationTitle("Discover")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { adding = true } label: { Label("Add a Site or Feed", systemImage: "plus") }
-            }
-        }
-        .panel(isPresented: $adding) { AddFeedSheet() }
-    }
-
-    private func row(_ popular: PopularFeed) -> some View {
-        NavigationLink {
-            FeedPreviewPage(url: popular.url, title: popular.name)
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(popular.name)
-                    Text(popular.detail).appFont(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                FollowFeedButton(url: popular.url, title: popular.name)
-            }
-        }
     }
 }
 
-/// How posts open, when they count as viewed, and a way to see them all again.
+/// How posts open, and when they count as viewed.
 private struct ReadingFeedsSection: View {
-    @EnvironmentObject private var loader: FeedLoader
-    @AppStorage(AppSettings.Key.feedLayout) private var layout = FeedLayout.grouped
-    @AppStorage(AppSettings.Key.feedShowViewed) private var showViewed = false
-    @AppStorage(AppSettings.Key.feedDiscoverDismissed) private var discoverDismissed = false
     @AppStorage(AppSettings.Key.feedReader) private var opensInReader = true
     @AppStorage(AppSettings.Key.feedMarkViewed) private var markMode = FeedMarkMode.onClose
-    @State private var confirmingReset = false
 
     var body: some View {
-        Section {
-            Picker(selection: $layout) {
-                ForEach(FeedLayout.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
-            } label: {
-                Label("Layout", systemImage: layout.symbol)
-            }
-            Toggle(isOn: $showViewed) { Label("Show Viewed Posts", systemImage: "eye") }
-            Toggle(isOn: Binding(get: { !discoverDismissed }, set: { discoverDismissed = !$0 })) {
-                Label("Popular Feeds Card", systemImage: "flame")
-            }
-        } header: {
-            Text("View")
-        } footer: {
-            Text("Popular Feeds is always in the Discover toolbar; the card at the top of Discover is a bigger way in.")
-        }
         Section {
             Toggle(isOn: $opensInReader) { Label("Open Articles in Reader", systemImage: "doc.plaintext") }
             Picker(selection: $markMode) {
@@ -951,22 +297,10 @@ private struct ReadingFeedsSection: View {
             } label: {
                 Label("Mark as Viewed", systemImage: "checkmark.circle")
             }
-            if loader.viewed.count > 0 {
-                Button("Reset Viewed Posts (\(loader.viewed.count))", role: .destructive) { confirmingReset = true }
-            }
         } header: {
             Text("Reading")
         } footer: {
-            Text("Posts with a recipe open as the recipe. Other posts open in Reader, without the site's ads, or as the full web page when Reader is off. Viewed posts leave Discover until you turn on Show Viewed.")
-        }
-        .confirmationDialog("Reset viewed posts?", isPresented: $confirmingReset, titleVisibility: .visible) {
-            Button("Reset", role: .destructive) {
-                let before = loader.viewed.ids
-                loader.resetViewed()
-                ToastCenter.shared.show("Every post is new again") { loader.markViewed(before) }
-            }
-        } message: {
-            Text("Every post shows up in Discover again.")
+            Text("Posts with a recipe open as the recipe. Other posts open in Reader, without the site's ads, or as the full web page when Reader is off.")
         }
     }
 }
@@ -994,7 +328,7 @@ private struct OfflineFeedsSection: View {
         } header: {
             Text("Offline")
         } footer: {
-            Text("Keeps the newest posts and photos from the feeds you follow on this device. They refresh when you open Recipes and now and then in the background.")
+            Text("Keeps the newest posts and photos from the sites you follow on this device. They refresh when you open Recipes and now and then in the background.")
         }
         .task(id: savesOffline) {
             if savesOffline { await loader.refreshOffline(library.feeds) }
@@ -1013,106 +347,3 @@ private struct OfflineFeedsSection: View {
     }
 }
 
-/// Follows or unfollows a feed.
-struct FollowFeedButton: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    let url: String
-    let title: String
-    var onFollow: (() -> Void)?
-    @State private var confirmingUnfollow = false
-
-    private var subscribed: Feed? { library.feeds.first { $0.url == url } }
-
-    var body: some View {
-        Button {
-            if subscribed != nil {
-                confirmingUnfollow = true
-            } else {
-                Task {
-                    let feed = Feed(url: url, title: title)
-                    await library.add(feed)
-                    onFollow?()
-                    ToastCenter.shared.show("Following \(title)") { await library.remove(feed) }
-                }
-            }
-        } label: {
-            Image(systemName: subscribed == nil ? "plus.circle" : "checkmark.circle.fill")
-                .foregroundStyle(subscribed == nil ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Theme.accent))
-                .imageScale(.large)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(subscribed == nil ? "Follow \(title)" : "Unfollow \(title)")
-        .sensoryFeedback(.selection, trigger: subscribed == nil)
-        .confirmationDialog("Unfollow \(title)?", isPresented: $confirmingUnfollow, titleVisibility: .visible) {
-            Button("Unfollow", role: .destructive) {
-                guard let subscribed else { return }
-                Task {
-                    await library.remove(subscribed)
-                    ToastCenter.shared.show("Unfollowed \(title)", symbol: "minus.circle.fill") { await library.add(subscribed) }
-                }
-            }
-        } message: {
-            Text("Its posts stop showing up in Discover.")
-        }
-    }
-}
-
-/// A feed's newest posts, to look at before following it.
-struct FeedPreviewPage: View {
-    @EnvironmentObject private var loader: FeedLoader
-    let url: String
-    let title: String
-    var onFollow: (() -> Void)?
-    private let seed: [FeedEntry]?
-
-    init(url: String, title: String, seed: [FeedEntry]? = nil, onFollow: (() -> Void)? = nil) {
-        self.url = url
-        self.title = title
-        self.onFollow = onFollow
-        self.seed = seed
-    }
-
-    var body: some View {
-        Group {
-            switch seed.map(FeedLoader.State.loaded) ?? loader.states[url] ?? .loading {
-            case .loading:
-                ScrollView {
-                    GridSection(title: nil, minimum: 300, spacing: 20) {
-                        ForEach(0..<6, id: \.self) { FeedCard(entry: .placeholder($0), source: "").loadingPlaceholder() }
-                    }
-                    .padding()
-                }
-                .scrollDisabled(true)
-            case .failed(let message):
-                EmptyStateView(symbol: "exclamationmark.triangle", title: "Couldn't load feed", message: message)
-            case .loaded(let entries):
-                ScrollView {
-                    GridSection(title: nil, minimum: 300, spacing: 20) {
-                        ForEach(entries) { entry in
-                            NavigationLink { FoundRecipePage(found: FoundRecipe(entry: entry, source: title)) } label: { FeedCard(entry: entry, source: "", viewed: loader.isViewed(entry)) }
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    .padding()
-                    if seed == nil, !entries.isEmpty, !loader.exhausted.contains(url) {
-                        GridSection(title: nil, minimum: 300, spacing: 20) {
-                            ForEach(0..<2, id: \.self) { FeedCard(entry: .placeholder($0), source: "").loadingPlaceholder() }
-                        }
-                        .padding(.horizontal)
-                        .onAppear { Task { await loader.loadMore(url: url) } }
-                        .id(entries.count)
-                    }
-                }
-            }
-        }
-        .themedCanvas()
-        .navigationTitle(title)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { FollowFeedButton(url: url, title: title, onFollow: onFollow) }
-        }
-        .task(id: url) { if seed == nil { await loader.load(url: url) } }
-    }
-}

@@ -1,21 +1,30 @@
 import RecipeKit
 import SwiftUI
 
-/// Shares your Mealie server three ways, and lists the servers you browse in Discover.
+/// Lets someone into your Mealie cookbook, and leads to the ones you follow.
 struct MealieSharingPage: View {
     @EnvironmentObject private var mealie: MealieSyncController
     @EnvironmentObject private var discover: DiscoverController
-    @State private var making: MealieLink.Kind?
-    @State private var failure: String?
-    @State private var shareLink: MealieLink?
-    @State private var addingServer = false
-    @State private var renaming: DiscoverSource?
-    @State private var newName = ""
+    @State private var sharing = false
 
     var body: some View {
         ThemedForm {
-            shareSection
-            serversSection
+            Section {
+                if mealie.canShareAccess {
+                    Button { sharing = true } label: { Label("Share Your Recipes", systemImage: "square.and.arrow.up") }
+                } else {
+                    NavigationLink { MealieSettingsPage() } label: { Label("Connect to Mealie First", image: "MealieLogo") }
+                }
+            } footer: {
+                Text("Send a friend a link to your recipes. To take it back, delete its key under API Tokens in Mealie.")
+            }
+            Section {
+                NavigationLink { FollowingPage() } label: {
+                    LabeledContent { Text(discover.sources.isEmpty ? "" : "\(discover.sources.count)") } label: { Label("Cookbooks You Follow", systemImage: "book") }
+                }
+            } footer: {
+                Text("Their recipes show up in Discover.")
+            }
         }
         .formStyle(.grouped)
         .settingsSpacing()
@@ -24,143 +33,43 @@ struct MealieSharingPage: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .panel(item: $shareLink) { MealieShareLinkSheet(link: $0) }
-        .panel(isPresented: $addingServer) { AddDiscoverSheet() }
-        .alert("Rename Server", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Name", text: $newName)
-            Button("Save") { if let renaming { discover.rename(renaming, to: newName) } }
-            Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    // MARK: - Share
-
-    @ViewBuilder
-    private var shareSection: some View {
-        Section {
-            if mealie.canShareAccess {
-                ForEach(MealieLink.Kind.shareable, id: \.self) { kind in
-                    Button { Task { await make(kind) } } label: {
-                        HStack {
-                            Label {
-                                Text(kind.shareTitle)
-                                Text(kind.shareDetail)
-                            } icon: {
-                                Image(systemName: kind.symbol)
-                            }
-                            Spacer()
-                            if making == kind { ProgressView() }
-                        }
-                    }
-                    .foregroundStyle(.primary)
-                }
-            } else {
-                NavigationLink { MealieSettingsPage() } label: { Label("Connect to Mealie First", image: "MealieLogo") }
-            }
-        } header: {
-            Text("Share Your Server")
-        } footer: {
-            if let failure {
-                WarningLabel(message: failure)
-            } else {
-                Text("Each makes a link that opens Recipes and sets everything up. Send it, or open it on this device to try it. Delete the token under API Tokens in Mealie to revoke an account or read-only link; an invitation works once.")
-            }
-        }
-        .disabled(making != nil)
-    }
-
-    private func make(_ kind: MealieLink.Kind) async {
-        making = kind
-        failure = nil
-        defer { making = nil }
-        do {
-            shareLink = try await mealie.makeShareLink(kind: kind)
-        } catch {
-            failure = error.localizedDescription
-        }
-    }
-
-    // MARK: - Browse
-
-    private var serversSection: some View {
-        Section {
-            ForEach(discover.sources) { source in
-                LabeledContent {
-                    Text(source.username ?? "")
-                } label: {
-                    Text(source.name)
-                    if source.label != nil { Text(source.host) }
-                }
-                .contextMenu { menu(for: source) }
-                .swipeActions {
-                    Button("Remove", role: .destructive) { discover.remove(source) }
-                    Button("Rename") { rename(source) }
-                }
-            }
-            .onMove { discover.move(from: $0, to: $1) }
-            Button { addingServer = true } label: { Label("Add Server", systemImage: "plus.circle") }
-        } header: {
-            Text("Browse in Discover")
-        } footer: {
-            Text("These show on the Discover tab, read-only, with Add to My Recipes on every recipe. Add the same server as often as you like, including the one you sync with.")
-        }
-    }
-
-    @ViewBuilder
-    private func menu(for source: DiscoverSource) -> some View {
-        Button("Rename", systemImage: "pencil") { rename(source) }
-        if let link = source.link {
-            Button("Copy Read-Only Link", systemImage: "link") { Pasteboard.copy(link.url.absoluteString) }
-        }
-        Button("Remove", systemImage: "trash", role: .destructive) { discover.remove(source) }
-    }
-
-    private func rename(_ source: DiscoverSource) {
-        newName = source.label ?? ""
-        renaming = source
+        .panel(isPresented: $sharing) { ShareCookbookSheet() }
     }
 }
 
 extension MealieLink.Kind {
-    static let shareable: [Self] = [.invite, .sync, .discover]
+    static let shareable: [Self] = [.discover, .invite, .sync]
 
-    var shareTitle: String {
+    /// Finishes "They can".
+    var ability: String {
         switch self {
-        case .invite: "Add a New User"
-        case .sync: "Share This Account"
-        case .discover: "Share Read-Only"
+        case .discover: "look and save copies"
+        case .invite: "make their own account"
+        case .sync: "use your account"
         }
     }
 
-    var shareDetail: String {
+    var detail: String {
         switch self {
-        case .invite: "They make their own account on your server and sync its recipes."
-        case .sync: "Signs them in as you, to sync your recipes, plan and groceries."
-        case .discover: "They browse your recipes in Discover and copy the ones they like."
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .invite: "person.badge.plus"
-        case .sync: "key.horizontal"
-        case .discover: "binoculars"
+        case .discover: "Your recipes appear in their Discover."
+        case .invite: "They sign up on your server, and its recipes sync with their app."
+        case .sync: "Their app syncs your recipes, plan and groceries as you."
         }
     }
 
     var warning: String {
         switch self {
-        case .invite: "This invitation lets one person make an account on your server, in your household, so they see and can change the same recipes."
-        case .sync: "A new token was made for this link. Anyone who opens it can read and change your Mealie recipes as you, so send it only to people you trust."
-        case .discover: "A new token was made for this link. Whoever opens it can browse your recipes in Recipes and copy them. The token could also change them outside the app, so send it only to people you trust."
+        case .discover: "Send it only to people you trust. Someone could take the key out of this link and change your recipes."
+        case .invite: "It works once. They see and can change the same recipes as you."
+        case .sync: "Send it only to people you trust. Anyone who opens it can read and change your recipes as you."
         }
     }
 
     var message: String {
         switch self {
+        case .discover: "Open this on a phone with Recipes to look through my recipes."
         case .invite: "Open this on a phone with Recipes to make an account on my Mealie server."
         case .sync: "Open this on a phone with Recipes to sync with my Mealie server."
-        case .discover: "Open this on a phone with Recipes to browse my recipes."
         }
     }
 }
@@ -169,52 +78,128 @@ extension MealieLink: Identifiable {
     public var id: String { url.absoluteString }
 }
 
-/// The link just made: send it, copy it, or open it here to try it.
-struct MealieShareLinkSheet: View {
+/// What a friend may do, and one button that sends the link. Its key is made when the button is tapped.
+struct ShareCookbookSheet: View {
+    @EnvironmentObject private var mealie: MealieSyncController
     @SheetDismiss private var dismiss
-    let link: MealieLink
-    @State private var copied = false
+    @State private var kind: MealieLink.Kind
+    @State private var isMaking = false
+    @State private var link: MealieLink?
+    @State private var failure: String?
+
+    init(kind: MealieLink.Kind = .discover) { _kind = State(initialValue: kind) }
 
     var body: some View {
         NavigationStack {
-            ThemedForm {
-                Section {
-                    Label { Text(link.kind.warning) } icon: { Image(systemName: link.kind.symbol).foregroundStyle(.tint) }
-                }
-                Section("Link") {
-                    Text(link.url.absoluteString)
-                        .appFont(.footnote)
-                        .monospaced()
-                        .textSelection(.enabled)
-                        .lineLimit(4)
-                    ShareLink(item: link.url, message: Text(link.kind.message)) { Label("Send Link", systemImage: "square.and.arrow.up") }
-                    Button {
-                        Pasteboard.copy(link.url.absoluteString)
-                        copied = true
-                    } label: {
-                        Label(copied ? "Copied" : "Copy Link", systemImage: copied ? "checkmark" : "doc.on.doc")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { sentence }
+                        VStack(alignment: .leading, spacing: 4) { sentence }
                     }
-                    Button {
-                        dismiss()
-                        AppRouter.shared.mealieLink = link
-                    } label: {
-                        Label("Open Link Here", systemImage: "arrow.up.forward.app")
-                    }
+                    .appFont(.title2, weight: .bold)
+                    Text(kind.detail).contentTransition(.opacity)
+                    Label { Text(kind.warning) } icon: { Image(systemName: "key") }
+                        .appFont(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.well, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                    if let failure { WarningLabel(message: failure) }
+                    send
                 }
+                .padding(20)
             }
-            .formStyle(.grouped)
-            .panelTitle(link.kind.shareTitle)
+            .scrollBounceBehavior(.basedOnSize)
+            .themedCanvas()
+            .panelTitle("Share Your Recipes")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .presentationDetents([.medium, .large])
+            .sheet(item: $link) { link in
+                ActivitySheet(link: link, finished: dismiss).presentationDetents([.medium, .large])
+            }
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { ConfirmButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CancelButton() } }
         }
-        .presentationDetents([.medium, .large])
         #if os(macOS)
-        .sheetFrame(minWidth: 460, minHeight: 360)
+        .sheetFrame(minWidth: 440, minHeight: 360)
         #endif
     }
+
+    @ViewBuilder
+    private var sentence: some View {
+        Text("They can")
+        Menu {
+            Picker("They can", selection: $kind.animation(Motion.turn)) {
+                ForEach(MealieLink.Kind.shareable, id: \.self) { Text($0.ability.capitalizedFirst).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                Text(kind.ability).multilineTextAlignment(.leading)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .foregroundStyle(.tint)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isMaking)
+        .onChange(of: kind) { (link, failure) = (nil, nil) }
+    }
+
+    @ViewBuilder
+    private var send: some View {
+        #if os(macOS)
+        if let link {
+            ShareLink(item: link.url, message: Text(link.kind.message)) { Label("Send Link", systemImage: "square.and.arrow.up") }.controlSize(.large)
+        } else {
+            makeButton("Make Link")
+        }
+        #else
+        makeButton("Send Link")
+        #endif
+    }
+
+    private func makeButton(_ title: String) -> some View {
+        Button { Task { await make() } } label: {
+            Label(title, systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .appFont(.headline)
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .disabled(isMaking)
+        .accessibilityIdentifier("cookbook.send")
+    }
+
+    private func make() async {
+        isMaking = true
+        failure = nil
+        defer { isMaking = false }
+        do { link = try await mealie.makeShareLink(kind: kind) } catch { failure = error.localizedDescription }
+    }
 }
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+#if os(iOS)
+private struct ActivitySheet: UIViewControllerRepresentable {
+    let link: MealieLink
+    let finished: () -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: [link.kind.message, link.url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, sent, _, _ in if sent { finished() } }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+#endif
 
 /// Opened from an invite link: makes a new user on the server, then syncs with it as them.
 struct JoinMealieSheet: View {
@@ -310,16 +295,5 @@ struct JoinMealieSheet: View {
         } catch {
             failure = error.localizedDescription
         }
-    }
-}
-
-enum Pasteboard {
-    static func copy(_ text: String) {
-        #if os(iOS)
-        UIPasteboard.general.string = text
-        #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        #endif
     }
 }

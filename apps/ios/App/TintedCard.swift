@@ -16,17 +16,20 @@ private struct TintedCard: ViewModifier {
 
 /// A full-width tile that opens a page: a symbol, a title over a gray line, and a chevron.
 struct LinkTile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let symbol: String
     let title: String
     var detail: String?
 
     var body: some View {
+        let lines = typeSize.isAccessibilitySize ? nil : 1
         HStack(spacing: 14) {
             Image(systemName: symbol).appFont(.title2, weight: .semibold).frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).appFont(.headline).lineLimit(1)
-                if let detail, !detail.isEmpty { Text(detail).appFont(.subheadline).foregroundStyle(Color.secondary).lineLimit(1) }
+                Text(title).appFont(.headline).lineLimit(lines)
+                if let detail, !detail.isEmpty { Text(detail).appFont(.subheadline).foregroundStyle(Color.secondary).lineLimit(lines) }
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
         }

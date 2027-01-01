@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppSection: Hashable {
-    case home, recipes, feeds, plan, groceries, discover, settings
+    case home, recipes, feeds, plan, groceries, settings
 
     init(_ item: TabItem) {
         self = switch item {
@@ -28,7 +28,6 @@ enum AppSection: Hashable {
 /// The pages of the app, beside them on iPad and Mac. Tags and collections live in the Kitchen.
 struct AppSidebar: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var discover: DiscoverController
     @EnvironmentObject private var feeds: FeedLoader
     @Environment(\.appAccent) private var accent
     @Environment(\.appearance) private var appearance
@@ -43,9 +42,6 @@ struct AppSidebar: View {
                 }
             }
             Section {
-                if !discover.sources.isEmpty {
-                    row("Shared Recipes", symbol: "binoculars", section: .discover)
-                }
                 row("Settings", symbol: "gearshape", section: .settings)
             }
         }
