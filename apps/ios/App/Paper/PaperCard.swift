@@ -74,26 +74,23 @@ private struct PaperCardLayout: Layout {
     }
 }
 
-/// A tile that opens a place: a food pushed past its top right corner, a name, and an optional line under it.
+/// A tile that opens one of the app's pages: its picture in the top right corner, a name, and an optional line under it.
 struct PaperTile: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     var detail: String?
-    let food: Food
-    var paper: Paper?
+    let icon: PageIcon
     var height: CGFloat = 108
-    var foodSize: CGFloat = 92
-    var overhang = CGSize(width: 18, height: 18)
     var style: Font.TextStyle = .headline
 
     var body: some View {
-        let paper = paper ?? food.paper
+        let paper = icon.paper
         Group {
             if typeSize.isAccessibilitySize {
                 HStack(spacing: 12) {
                     words.padding(.vertical, 16)
                     Spacer(minLength: 0)
-                    FoodArt(food, size: 72)
+                    PageArt(icon: icon, size: 72)
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 8)
@@ -102,7 +99,7 @@ struct PaperTile: View {
                 words
                     .padding(16)
                     .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .bottomLeading)
-                    .background(alignment: .topTrailing) { FoodArt(food, size: foodSize).offset(x: overhang.width, y: -overhang.height) }
+                    .background(alignment: .topTrailing) { PageArt(icon: icon, size: height * 0.74) }
             }
         }
         .foregroundStyle(paper.label)
