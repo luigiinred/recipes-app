@@ -43,7 +43,7 @@ export const bakery = {
   // A whole cake from above with one slice pulled away, rather than the slice everyone draws.
   cake: { paper: 'plum', pieces: () => at([
     sheet(C.white, piped(-38, -352, 21)), sheet(C.pink, cut('0,0! 194,-151! 90,-226 -50,-246 -180,-186 -250,-70 -240,86 -156,196 -20,246 120,216 212,130 244,34!')),
-    ...[[-10, -292], [-176, -226, 48], [-286, -96, 42], [-282, 84, 47], [-190, 220, 42], [-16, 288, 46], [150, 246, 42], [254, 126, 47]].map(([x, y, r = 44], i) => sheet(C.beet, round(x, y, r, { ry: r * .92, rot: i * 50, seed: i + 2, wob: .05 }))),
+    ...[[104, -268, 44], [-10, -292], [-176, -226, 48], [-286, -96, 42], [-282, 84, 47], [-190, 220, 42], [-16, 288, 46], [150, 246, 42], [254, 126, 47]].map(([x, y, r = 44], i) => sheet(C.beet, round(x, y, r, { ry: r * .92, rot: i * 50, seed: i + 2, wob: .05 }))),
     sheet(C.white, at(piped(3, -33, 2), 96, -36, 0)), sheet(C.pink, at(cut('0,0! 246,13! 238,-66 206,-134!'), 96, -36, 0)), sheet(C.beet, round(376, -112, 44, { seed: 3 })),
   ], -30, 10, 0, .94) },
   chocolateCake: { paper: 'sky', pieces: () => at([
@@ -87,7 +87,7 @@ export const bakery = {
   ] },
   brownie: { paper: 'pea', pieces: () => [
     sheet(C.bark, snip('-60,-250 300,-290 340,-90 -30,-40')), sheet(C.ink, snip('-30,-40 340,-90 334,20 -20,80')),
-    sheet(C.brown, cut('-340,-60! 60,-110! 110,110! -290,170!'), [-236, -138, -40].map((x, i) => blade(x - 20, 86 - i * 9, [128, 140, 118][i], 20, -48 + i * 4, .1))), sheet(C.bark, snip('-290,170 110,110 106,250 -284,320')),
+    sheet(C.brown, cut('-340,-60! 60,-110! 110,110! -290,170!'), [-240, -130].map((x, i) => blade(x - 20, 90 - i * 9, [124, 140][i], 20, -48 + i * 4, .1))), sheet(C.bark, snip('-290,170 110,110 106,250 -284,320')),
   ] },
   donut: { paper: 'lemon', pieces: () => [
     sheet(C.toast, round(0, 0, 330, { ry: 310, seed: 3 }), round(6, -6, 104, { ry: 92, seed: 5 })),
