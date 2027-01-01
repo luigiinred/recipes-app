@@ -22,6 +22,7 @@ struct StarRatingView: View {
     @Environment(\.appAccent) private var accent
     let rating: Int?
     var size: CGFloat = 22
+    var emptyColor = Color.secondary.opacity(0.5)
     var onChange: ((Int?) -> Void)?
 
     var body: some View {
@@ -30,7 +31,7 @@ struct StarRatingView: View {
                 let filled = star <= (rating ?? 0)
                 Image(systemName: filled ? "star.fill" : "star")
                     .font(.system(size: size))
-                    .foregroundStyle(filled ? accent : Color.secondary.opacity(0.5))
+                    .foregroundStyle(filled ? accent : emptyColor)
                     .contentShape(Rectangle())
                     .onTapGesture { onChange?(rating == star ? nil : star) }
                     .symbolEffect(.bounce, value: rating == star)

@@ -8,10 +8,11 @@ import AppKit
 
 /// An ingredient with its amount in bold, the item in the surrounding style, and its preparation in grey italics.
 struct IngredientLine: View {
+    @Environment(\.recipeTint) private var recipeTint
     let text: String
 
     var body: some View {
-        Text(Self.styled(text))
+        Text(Self.styled(text, amountColor: recipeTint))
     }
 
     static func styled(_ text: String, amountColor: Color? = nil) -> AttributedString {

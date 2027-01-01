@@ -1,4 +1,3 @@
-import ImageIO
 import ImagePlayground
 import PhotosUI
 import RecipeKit
@@ -57,11 +56,14 @@ struct RecipeDetailView: View {
     @State private var risen = false
     @State private var sideInsets = EdgeInsets()
     @State private var sidePaneScrolled = false
-    @State private var heroTints: [HeroTint.Edge: Color] = [:]
+    @State private var recipeColor: RecipeColor?
+    private var palette = RecipePalette()
     @State private var heroHeight: CGFloat = 0
     @State private var directionsHeight: CGFloat = 0
     @State private var scrollHeight: CGFloat = 0
     @State private var titleScrolledAway = false
+    @State private var heroScrolledAway = false
+    @State private var isEditorial = false
     @Environment(\.supportsImagePlayground) private var supportsImagePlayground
     @State private var addingToGroceries = false
     @State private var addingToCalendar = false
@@ -103,17 +105,19 @@ struct RecipeDetailView: View {
             let fold = geometry.verticalFold
             if let fold, !recipe.isIdea {
                 twoColumns(width: geometry.size.width, fold: fold, trailingInset: geometry.safeAreaInsets.trailing)
-            } else if geometry.size.width >= 760 || EditorialGrid.isShort(geometry.size) {
+            } else if Self.isEditorial(geometry) {
                 editorial(EditorialGrid(size: geometry.size, insets: geometry.safeAreaInsets))
             } else {
                 oneColumn
             }
         }
+        .recipeTinted(pageTint)
         .collapsesSidebarWhenUnfolded()
         .task { if let resumesVideoAt, recipe.video != nil { player.play(from: resumesVideoAt) } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { sideInsets = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+        .onGeometryChange(for: Bool.self) { $0.verticalFold == nil && Self.isEditorial($0) } action: { isEditorial = $0 }
         .background(risesFromBelow && !risen ? AnyShapeStyle(Color.clear) : pageStyle)
         .themedCanvas(!risesFromBelow || risen)
         .onChange(of: cook.isPresented) { _, presented in
@@ -173,8 +177,22 @@ struct RecipeDetailView: View {
                         }
                         Divider()
                         Button("Edit", systemImage: "pencil") { editing = true }
-                    } label: { Label("More", systemImage: "ellipsis") }
+                    } label: {
+                        if menuIsOnBand {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 44)
+                                .background(.white.opacity(0.18), in: Circle())
+                                .contentShape(Circle())
+                                .accessibilityLabel("More")
+                        } else {
+                            Label("More", systemImage: "ellipsis")
+                        }
+                    }
+                    .tint(.primary)
                 }
+                .sharedBackgroundVisibility(menuIsOnBand ? .hidden : .automatic)
             }
         }
         #if os(iOS)
@@ -233,7 +251,7 @@ struct RecipeDetailView: View {
             }
         }
         .pageToastHost()
-        .task(id: heroPhotoStamp) { await sampleHeroTints() }
+        .task(id: RecipeColorCache.key(for: recipe, preview: previewImage, in: library)) { await sampleHeroTints() }
         .task(id: recipe.id) {
             guard previewSave == nil else { return }
             recentlyViewedRaw = RecentlyViewed.adding(recipe.id, to: recentlyViewedRaw)
@@ -246,6 +264,19 @@ struct RecipeDetailView: View {
             guard !Task.isCancelled else { return }
             await CleanupAdvisor.shared.check(recipe)
         }
+    }
+
+    nonisolated private static func isEditorial(_ geometry: GeometryProxy) -> Bool {
+        geometry.size.width >= 760 || EditorialGrid.isShort(geometry.size)
+    }
+
+    /// The menu button sits on the band beside the photo, where glass would turn a pale shade of it.
+    private var menuIsOnBand: Bool {
+        #if os(iOS)
+        isEditorial && tintedHero && !heroScrolledAway
+        #else
+        false
+        #endif
     }
 
     @ViewBuilder
@@ -274,7 +305,7 @@ struct RecipeDetailView: View {
                     PhotoBanner(height: oneColumnBannerHeight + topInset) { artwork }
                         .overlay {
                             if heroPhoto {
-                                LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: tint(.bottom), location: 1)], startPoint: .top, endPoint: .bottom)
+                                photoFade(height: oneColumnBannerHeight + topInset)
                             }
                         }
                         .padding(.bottom, heroPhoto ? 0 : -Self.cardRadius)
@@ -324,6 +355,7 @@ struct RecipeDetailView: View {
                 .padding(.leading, hasArtwork ? sideInsets.leading : 0)
                 .padding(.trailing, hasArtwork ? sideInsets.trailing : 0)
                 .background(pageStyle, in: UnevenRoundedRectangle(topLeadingRadius: hasArtwork || tintedHero ? Self.cardRadius : 0, topTrailingRadius: hasArtwork || tintedHero ? Self.cardRadius : 0, style: .continuous))
+                .overlay(alignment: .top) { if tintedHero { PageEdge() } }
                 }
                 .background(alignment: .top) { videoHeroTint }
                 .offset(y: settled ? 0 : risesFromBelow ? max(viewportHeight, 600) : 32)
@@ -337,6 +369,16 @@ struct RecipeDetailView: View {
         .onScrollGeometryChange(for: Bool.self) { [oneColumnBannerHeight] in $0.contentOffset.y + $0.contentInsets.top > (hasArtwork ? oneColumnBannerHeight : 0) + 60 } action: { _, scrolledAway in
             titleScrolledAway = scrolledAway && recipe.video == nil
         }
+    }
+
+    /// Nearly solid where the words start, so they read over a white plate too.
+    private func photoFade(height: CGFloat) -> some View {
+        let words = (height - Self.heroOverlap) / height
+        return LinearGradient(stops: [
+            .init(color: tint(.bottom).opacity(0), location: words - 84 / height),
+            .init(color: tint(.bottom).opacity(0.9), location: words),
+            .init(color: tint(.bottom), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
     }
 
     private func settle() {
@@ -387,39 +429,22 @@ struct RecipeDetailView: View {
         return previewSave != nil ? previewImage != nil : library.hasImage(recipe.id)
     }
 
-    private var heroPhotoStamp: String {
-        "\(recipe.id)|\(previewImage?.count ?? -1)|\(String(describing: library.imageStamps[recipe.id]))"
+    /// Every edge of the photo gives way to the same color, so the page has one.
+    private func tint(_ edge: HeroTint.Edge) -> Color { palette.band(pageColor) }
+
+    private var pageColor: RecipeColor {
+        recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) ?? .cocoa
     }
 
-    private func tint(_ edge: HeroTint.Edge) -> Color { heroTints[edge] ?? Color(white: 0.14) }
+    /// The photo's color for everything under the hero; nil where there's no photo to take it from.
+    private var pageTint: Color? { tintedHero ? palette.tint(pageColor) : nil }
 
     private func sampleHeroTints() async {
-        let image: CGImage?
-        if let video = recipe.video {
-            image = await videoThumbnail(video)
-            guard let image, let color = HeroTint.color(from: image, edge: .center) else { return }
-            heroTints = [.trailing: color, .bottom: color]
-            return
-        } else if previewSave != nil {
-            image = previewImage.flatMap { RecipeImageProcessing.thumbnail(from: $0, maxPixelSize: 200) }
-        } else {
-            if let cached = library.cachedThumbnail(for: recipe.id) { image = cached } else { image = await library.loadThumbnail(for: recipe.id) }
-        }
-        guard let image else { return }
-        var tints: [HeroTint.Edge: Color] = [:]
-        for edge in [HeroTint.Edge.trailing, .bottom] { tints[edge] = HeroTint.color(from: image, edge: edge) }
-        heroTints = tints
-    }
-
-    private func videoThumbnail(_ video: RecipeVideo) async -> CGImage? {
-        let link: String? = switch video {
-        case .youTube(let id): "https://i.ytimg.com/vi/\(id)/hqdefault.jpg"
-        case .facebook: recipe.imageURL
-        }
-        guard let url = link.flatMap(URL.init(string:)),
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        guard tintedHero else { return }
+        let shown = pageColor
+        guard let color = await RecipeColorCache.load(for: recipe, preview: previewImage, in: library), color != recipeColor else { return }
+        guard color != shown else { recipeColor = color; return }
+        withAnimation(reduceMotion ? .linear(duration: 0.2) : Motion.settle) { recipeColor = color }
     }
 
     /// The photo and header run across the top; below, the ingredients stay in view beside the directions until the directions end.
@@ -462,6 +487,7 @@ struct RecipeDetailView: View {
                 .padding(.leading, grid.insets.leading)
                 .padding(.trailing, grid.insets.trailing)
                 .background(pageStyle, in: UnevenRoundedRectangle(topLeadingRadius: tintedHero ? Self.cardRadius : 0, topTrailingRadius: tintedHero ? Self.cardRadius : 0, style: .continuous))
+                .overlay(alignment: .top) { if tintedHero { PageEdge() } }
                 .padding(.top, tintedHero ? -Self.cardRadius : 0)
                 .offset(y: settled ? 0 : risesFromBelow ? max(viewportHeight, 600) : 32)
             }
@@ -474,6 +500,7 @@ struct RecipeDetailView: View {
         .trackingVideoScroll($scrolled, position: $videoScroll, active: recipe.video != nil)
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in scrollHeight = height }
         .onScrollGeometryChange(for: Bool.self) { [heroHeight] in $0.contentOffset.y + $0.contentInsets.top > heroHeight - 40 } action: { _, scrolledAway in
+            heroScrolledAway = scrolledAway
             titleScrolledAway = scrolledAway && recipe.video == nil
         }
     }
@@ -551,15 +578,39 @@ struct RecipeDetailView: View {
         let sideWidth = fold.map { width - $0.maxX } ?? min(420, max(320, width * 0.36))
         return HStack(alignment: .top, spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    if recipe.video != nil { video }
-                    header()
-                    if !recipe.steps.isEmpty { steps }
-                    footer
+                VStack(spacing: 0) {
+                    if tintedHero {
+                        VStack(alignment: .leading, spacing: 24) {
+                            if recipe.video != nil { video }
+                            header(onPhoto: true)
+                        }
+                        .padding(24)
+                        .padding(.top, topInset)
+                        .padding(.bottom, Self.cardRadius)
+                        .frame(maxWidth: 720, alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                        .environment(\.colorScheme, .dark)
+                        .background { tint(.bottom).padding(.top, -1000) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+                        .zIndex(recipe.video != nil ? 1 : 0)
+                    }
+                    VStack(alignment: .leading, spacing: 28) {
+                        if !tintedHero { header() }
+                        if !recipe.steps.isEmpty { steps }
+                        footer
+                    }
+                    .padding(24)
+                    .frame(maxWidth: 720, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .background(pageStyle, in: UnevenRoundedRectangle(topLeadingRadius: tintedHero ? Self.cardRadius : 0, topTrailingRadius: tintedHero ? Self.cardRadius : 0, style: .continuous))
+                    .overlay(alignment: .top) { if tintedHero { PageEdge() } }
+                    .padding(.top, tintedHero ? -Self.cardRadius : 0)
                 }
-                .padding(24)
-                .frame(maxWidth: 720, alignment: .leading)
-                .frame(maxWidth: .infinity)
+            }
+            .ignoresSafeArea(edges: tintedHero ? .top : [])
+            .scrollEdgeEffectHidden(tintedHero && !heroScrolledAway, for: .top)
+            .onScrollGeometryChange(for: Bool.self) { [heroHeight] in $0.contentOffset.y + $0.contentInsets.top > heroHeight - 40 } action: { _, scrolledAway in
+                heroScrolledAway = scrolledAway
             }
             .trackingVideoScroll($scrolled, position: $videoScroll, active: recipe.video != nil)
             .frame(width: fold?.minX)
@@ -689,37 +740,43 @@ struct RecipeDetailView: View {
                             Image(systemName: "arrow.up.right").imageScale(.small)
                         }
                         .appFont(.subheadline, weight: .semibold)
-                        .foregroundStyle(onPhoto ? AnyShapeStyle(Color.white.opacity(0.75)) : AnyShapeStyle(Theme.accent))
+                        .foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(Theme.accent))
                     }
                     .accessibilityLabel(recipe.video != nil ? source.name : "Original recipe on \(source.name)")
                     .padding(.bottom, -6)
                 }
                 Text(recipe.title)
-                    .appFont(isShort ? .title : .largeTitle, weight: .bold)
+                    .appFont(isShort ? .title : .largeTitle, weight: .heavy)
+                    .tracking(-0.4)
                     .accessibilityAddTraits(.isHeader)
-                tagChips
+                tagChips(onPhoto: onPhoto)
             }
-            statsRow
+            statsRow(onPhoto: onPhoto)
             if previewSave == nil, ratingStyle == .stars || recipe.rating != nil {
-                StarRatingView(rating: recipe.rating) { value in Task { await library.setRating(recipe, value) } }
+                StarRatingView(rating: recipe.rating, emptyColor: onPhoto ? .white.opacity(0.6) : .secondary.opacity(0.5)) { value in Task { await library.setRating(recipe, value) } }
+                    .environment(\.appAccent, onPhoto ? .white : pageAccent)
             }
             if previewSave == nil { actionTiles(onPhoto: onPhoto) }
             if !recipe.summary.isEmpty {
-                Text(recipe.summary).appFont(.callout).foregroundStyle(.secondary)
+                Text(recipe.summary).appFont(.callout).foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(.secondary))
             }
         }
     }
 
+    /// The softest white that still reads at small sizes on every band.
+    static let bandDetail = Color.white.opacity(0.86)
+    static let bandTile = Color.white.opacity(0.13)
+
     @ViewBuilder
-    private var tagChips: some View {
+    private func tagChips(onPhoto: Bool) -> some View {
         if previewSave != nil {
             if !recipe.tags.isEmpty {
-                ChipFlow { ForEach(recipe.tags, id: \.self) { tagChip($0) } }
+                ChipFlow { ForEach(recipe.tags, id: \.self) { tagChip($0, onPhoto: onPhoto) } }
             }
         } else {
             ChipFlow {
                 ForEach(recipe.tags, id: \.self) { tag in
-                    NavigationLink { TagRecipesPage(tag: tag) } label: { tagChip(tag) }
+                    NavigationLink { TagRecipesPage(tag: tag) } label: { tagChip(tag, onPhoto: onPhoto) }
                         .buttonStyle(.plain)
                         .accessibilityHint("Shows recipes with this tag")
                         .contextMenu { Button("Edit Tags…", systemImage: "tag") { editingTags = true } }
@@ -729,37 +786,48 @@ struct RecipeDetailView: View {
                         .appFont(.footnote, weight: .medium)
                         .labelStyle(.titleAndIcon)
                         .padding(.horizontal, 12).padding(.vertical, 6)
-                        .overlay { Capsule().strokeBorder(Theme.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
-                        .foregroundStyle(Theme.accent)
+                        .overlay { Capsule().strokeBorder(onPhoto ? AnyShapeStyle(.white.opacity(0.55)) : AnyShapeStyle(Theme.accent.opacity(0.5)), style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
+                        .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(Theme.accent))
                 }
                 .buttonStyle(.plain)
             }
         }
     }
 
-    private func tagChip(_ tag: String) -> some View {
-        Text(CategoryTree.displayName(tag))
-            .appFont(.footnote, weight: .medium)
-            .tagChip()
+    @ViewBuilder
+    private func tagChip(_ tag: String, onPhoto: Bool) -> some View {
+        let name = Text(CategoryTree.displayName(tag)).appFont(.footnote, weight: .medium)
+        if onPhoto {
+            name
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .overlay { Capsule().strokeBorder(.white.opacity(0.55)) }
+                .contentShape(Capsule())
+                .foregroundStyle(.white)
+        } else {
+            name.tagChip()
+        }
     }
 
     @ViewBuilder
-    private var statsRow: some View {
+    private func statsRow(onPhoto: Bool) -> some View {
         let stats: [(String, String)] = [
             recipe.totalMinutes.map { ("Total Time", Self.duration($0)) },
             recipe.cookMinutes.map { ("Cook Time", Self.duration($0)) },
             scaled.servings.map { ("Servings", "\($0)") },
         ].compactMap { $0 }
         if !stats.isEmpty {
-            HStack(spacing: 0) {
+            let stacks = typeSize.isAccessibilitySize
+            let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
                 ForEach(stats.indices, id: \.self) { index in
-                    if index > 0 { Divider().frame(height: 34).padding(.horizontal, 14) }
+                    if index > 0, !stacks { Divider().overlay(onPhoto ? .white.opacity(0.3) : .clear).frame(height: 34).padding(.horizontal, 14) }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(stats[index].0).appFont(.caption).foregroundStyle(.secondary)
+                        Text(stats[index].0).appFont(.caption).foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(.secondary))
                         Text(stats[index].1).appFont(.title3, weight: .medium)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                Spacer(minLength: 0)
+                if !stacks { Spacer(minLength: 0) }
             }
         }
     }
@@ -771,10 +839,11 @@ struct RecipeDetailView: View {
     }
 
     private func actionTiles(onPhoto: Bool) -> some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return GlassEffectContainer(spacing: 10) {
+            layout {
                 if !recipe.isIdea {
-                    tile("Cook", systemImage: "frying.pan", prominent: true, onPhoto: onPhoto) { cook.start(recipe, scale: scale) }
+                    tile("Cook", systemImage: "frying.pan", prominent: true, onPhoto: onPhoto) { cook.start(recipe, scale: scale, overItsPage: pageTint != nil && !reduceMotion) }
                         .disabled(recipe.steps.isEmpty)
                     tile("Groceries", systemImage: "checklist", onPhoto: onPhoto) { addingToGroceries = true }
                         .disabled(recipe.ingredients.isEmpty)
@@ -788,20 +857,19 @@ struct RecipeDetailView: View {
     }
 
     private func tile(_ title: String, systemImage: String, prominent: Bool = false, onPhoto: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
+        return Button(action: action) {
+            layout {
                 Image(systemName: systemImage).appFont(.title3)
                 Text(title).appFont(.caption, weight: .medium)
             }
             .frame(maxWidth: .infinity, minHeight: 58)
-            .foregroundStyle(prominent || onPhoto ? AnyShapeStyle(Color.white) : AnyShapeStyle(Theme.accent))
-            .glassEffect(
-                prominent ? .regular.tint(accent).interactive() : .regular.tint(onPhoto ? Color.white.opacity(0.08) : accent.opacity(0.1)).interactive(),
-                in: RoundedRectangle(cornerRadius: 18)
-            )
+            .modifier(ActionTileSurface(prominent: prominent, band: onPhoto ? pageColor : nil))
         }
         .buttonStyle(.plain)
     }
+
+    private var pageAccent: Color { pageTint ?? accent }
 
     private var ideaNote: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -818,6 +886,7 @@ struct RecipeDetailView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(Theme.onAccent)
                     .disabled(findingVideoRecipe)
                 }
                 Button("Add Ingredients and Steps", systemImage: "pencil") { editing = true }
@@ -966,6 +1035,28 @@ struct AddToCalendarSheet: View {
         #if os(macOS)
         .sheetFrame(minWidth: 380, minHeight: 240)
         #endif
+    }
+}
+
+/// Flat white on a band of color, which glass turns muddy, and glass on a plain page.
+private struct ActionTileSurface: ViewModifier {
+    @Environment(\.appAccent) private var accent
+    @Environment(\.onAccent) private var onAccent
+    let prominent: Bool
+    let band: RecipeColor?
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
+        if let band {
+            content
+                .foregroundStyle(prominent ? band.band(for: .light).color : .white)
+                .background(prominent ? .white : RecipeDetailView.bandTile, in: shape)
+                .contentShape(shape)
+        } else {
+            content
+                .foregroundStyle(prominent ? onAccent : accent)
+                .glassEffect(.regular.tint(prominent ? accent : accent.opacity(0.1)).interactive(), in: shape)
+        }
     }
 }
 
