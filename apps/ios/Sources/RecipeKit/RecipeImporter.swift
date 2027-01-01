@@ -74,14 +74,9 @@ public enum RecipeImporter {
 
     /// The photo link for each instruction step, parallel to the recipe's steps.
     static func stepImageURLs(fromHTML html: String) -> [String?] {
-        for block in jsonLDBlocks(in: html) {
-            guard let data = block.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: data),
-                  let object = findRecipe(in: json) else { continue }
-            let links = instructionSteps(object["recipeInstructions"]).map(\.image)
-            return links.contains { $0 != nil } ? links : []
-        }
-        return []
+        guard let object = recipeObject(inHTML: html) else { return [] }
+        let links = instructionSteps(object["recipeInstructions"]).map(\.image)
+        return links.contains { $0 != nil } ? links : []
     }
 
     private static func downloadStepImages(_ links: [String?], relativeTo base: URL) async -> [Data?] {
@@ -97,16 +92,11 @@ public enum RecipeImporter {
     }
 
     public static func recipe(fromHTML html: String, sourceURL: URL?) throws -> Recipe {
-        for block in jsonLDBlocks(in: html) {
-            guard let data = block.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: data),
-                  let object = findRecipe(in: json) else { continue }
-            if var recipe = makeRecipe(from: object, sourceURL: sourceURL) {
-                if recipe.imageURL == nil { recipe.imageURL = openGraphImage(in: html, base: sourceURL) }
-                return recipe
-            }
+        guard let object = recipeObject(inHTML: html), var recipe = makeRecipe(from: object, sourceURL: sourceURL) else {
+            throw RecipeError.invalid(noRecipeMessage)
         }
-        throw RecipeError.invalid(noRecipeMessage)
+        if recipe.imageURL == nil { recipe.imageURL = openGraphImage(in: html, base: sourceURL) }
+        return recipe
     }
 
     static func openGraphImage(in html: String, base: URL?) -> String? {
@@ -130,7 +120,7 @@ public enum RecipeImporter {
     }
 
     static func jsonLDBlocks(in html: String) -> [String] {
-        let pattern = #"<script[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>(.*?)</script>"#
+        let pattern = #"<script[^>]*type\s*=\s*["']?application/ld\+json["']?[^>]*>(.*?)</script>"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators, .caseInsensitive]) else {
             return []
         }
@@ -150,20 +140,27 @@ public enum RecipeImporter {
         return t.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func findRecipe(in json: Any) -> [String: Any]? {
-        if let array = json as? [Any] {
-            return array.lazy.compactMap { findRecipe(in: $0) }.first
-        }
-        guard let object = json as? [String: Any] else { return nil }
-        if isRecipe(object["@type"]) { return object }
-        if let graph = object["@graph"] { return findRecipe(in: graph) }
-        return nil
+    /// The page's recipe. Some pages list an empty one before the real one.
+    private static func recipeObject(inHTML html: String) -> [String: Any]? {
+        let named = jsonLDBlocks(in: html).flatMap { block in json(block).map { recipes(in: $0) } ?? [] }.filter { text($0["name"])?.isEmpty == false }
+        return named.first { !strings($0["recipeIngredient"] ?? $0["ingredients"]).isEmpty || !instructions($0["recipeInstructions"]).isEmpty } ?? named.first
+    }
+
+    /// Sites often leave raw line breaks inside strings, which JSON doesn't allow.
+    private static func json(_ block: String) -> Any? {
+        let plain = String(String.UnicodeScalarView(block.unicodeScalars.map { $0.value < 0x20 ? " " : $0 }))
+        return [block, plain].lazy.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }.first
+    }
+
+    private static func recipes(in json: Any) -> [[String: Any]] {
+        if let array = json as? [Any] { return array.flatMap { recipes(in: $0) } }
+        guard let object = json as? [String: Any] else { return [] }
+        if isRecipe(object["@type"]) { return [object] }
+        return ["@graph", "mainEntity", "mainEntityOfPage"].compactMap { object[$0] }.flatMap { recipes(in: $0) }
     }
 
     private static func isRecipe(_ type: Any?) -> Bool {
-        if let string = type as? String { return string == "Recipe" }
-        if let array = type as? [Any] { return array.contains { ($0 as? String) == "Recipe" } }
-        return false
+        ((type as? [Any]) ?? [type as Any]).contains { ($0 as? String)?.split(separator: "/").last == "Recipe" }
     }
 
     private static func makeRecipe(from object: [String: Any], sourceURL: URL?) -> Recipe? {
