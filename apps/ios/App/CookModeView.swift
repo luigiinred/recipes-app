@@ -93,11 +93,11 @@ struct CookModeView: View {
                                     Divider()
                                     #endif
                                 }
-                                stepContent(recipe, fontSize: short ? 28 : 36)
+                                stepContent(recipe, fontSize: short ? 28 : 36, fillsLeading: false)
                             }
                             .modifier(CookPageShape(hasBand: hasBand))
                         } else {
-                            stepContent(recipe, fontSize: phone ? 28 : 36)
+                            stepContent(recipe, fontSize: phone ? 28 : 36, fillsLeading: hasBand)
                                 .modifier(CookPageShape(hasBand: hasBand))
                         }
                     } else {
@@ -233,7 +233,7 @@ struct CookModeView: View {
         min(session.stepIndex[recipe.id] ?? 0, max(recipe.steps.count - 1, 0))
     }
 
-    private func stepContent(_ recipe: Recipe, fontSize: CGFloat) -> some View {
+    private func stepContent(_ recipe: Recipe, fontSize: CGFloat, fillsLeading: Bool) -> some View {
         let steps = recipe.steps
         return Group {
             if steps.isEmpty {
@@ -250,6 +250,7 @@ struct CookModeView: View {
                         .appTheme()
                 }
                 .ignoresSafeArea(edges: hasBand ? [.bottom, .trailing] : [.top, .bottom, .trailing])
+                .ignoresSafeArea(edges: fillsLeading ? .leading : [])
                 .id(recipe.id)
                 #else
                 stepPage(recipe, index: stepIndex(recipe), fontSize: fontSize)
