@@ -59,6 +59,8 @@ public struct MealieSync: Sendable {
         var imageToken: String?
         var imageMtime: Double?
         var imageSize: Int?
+        /// The app id on the Mealie recipe, empty when it has none. Nil until it's needed.
+        var appID: String?
     }
 
     struct HashLink: Codable, Equatable {
@@ -159,7 +161,8 @@ public struct MealieSync: Sendable {
 
     /// Returns the ids of the recipes Mealie has.
     private func syncRecipes(_ state: inout State, user: MealieUser, report: inout Report) async throws -> Set<String> {
-        let summaries = try await api.recipeList()
+        // In one order everywhere, with "stew" before "stew-1", so devices sharing a library pair recipes the same way.
+        let summaries = try await api.recipeList().sorted { ($0.slug.count, $0.slug) < ($1.slug.count, $1.slug) }
         report.serverRecipes = summaries.count
         let ratings = try await api.ratings()
         let remoteByID = Dictionary(summaries.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
@@ -176,7 +179,15 @@ public struct MealieSync: Sendable {
             state.recipes[key] = nil
         }
         let unfilledRemotes = Set(unfilled.values.map(\.id))
-        let unlinkedKeys = Set(local.values.filter { state.recipes[$0.recipe.id.uuidString] == nil }.map { RecipeDuplicates.contentKey($0.recipe) })
+        let localKeys = local.mapValues { RecipeDuplicates.contentKey($0.recipe) }
+        let unlinkedKeys = Set(localKeys.filter { state.recipes[$0.key.uuidString] == nil }.values)
+        var knownKeys = Set(localKeys.values)
+        /// Whether the library already has this Mealie recipe under another id.
+        func isCopy(_ detail: MealieObject) -> Bool {
+            if knownKeys.contains(Self.contentKey(of: detail)) { return true }
+            guard let original = MealieRecipeMapping.appID(in: detail).flatMap({ local[$0] }) else { return false }
+            return RecipeDuplicates.baseTitle(original.recipe.title) == RecipeDuplicates.baseTitle(detail.string("name") ?? "")
+        }
 
         for (key, link) in state.recipes.sorted(by: { $0.key < $1.key }) {
             guard let id = UUID(uuidString: key), !scan.placeholders.contains(id) else { continue }
@@ -186,7 +197,12 @@ public struct MealieSync: Sendable {
             case (nil, nil): state.recipes[key] = nil
             case (nil, let theirs?):
                 if remoteChanged {
-                    steps.append(.pull(theirs, localID: id, detail: nil, expectedHash: nil))
+                    let detail = try await api.recipe(slug: theirs.slug)
+                    if isCopy(detail) {
+                        state.recipes[key]?.remoteStamp = theirs.updatedAt.timeIntervalSince1970
+                    } else {
+                        steps.append(.pull(theirs, localID: id, detail: detail, expectedHash: nil))
+                    }
                 } else if !unlinkedKeys.isEmpty, unlinkedKeys.contains(Self.contentKey(of: try await api.recipe(slug: theirs.slug))) {
                     // A copy of it is still here, so a duplicate was removed, not the recipe. The copy takes over below.
                     state.recipes[key] = nil
@@ -217,13 +233,13 @@ public struct MealieSync: Sendable {
         }
 
         // The surest match first across all recipes, so a lookalike can't take a recipe's place.
-        // A recipe pulled from Mealie keeps Mealie's id and has no app id there until it's edited here.
+        // Mealie's own id never changes, while the app id there is whichever device wrote last.
         let matchers: [(MealieRecipeSummary, MealieObject) -> UUID?] = [
-            { _, detail in MealieRecipeMapping.appID(in: detail) },
             { remote, _ in UUID(uuidString: remote.id) },
+            { _, detail in MealieRecipeMapping.appID(in: detail) },
             { _, detail in
                 let key = Self.contentKey(of: detail)
-                return unlinkedLocal.values.filter { RecipeDuplicates.contentKey($0.recipe) == key }.min { $0.recipe.createdAt < $1.recipe.createdAt }?.recipe.id
+                return unlinkedLocal.values.filter { localKeys[$0.recipe.id] == key }.min { $0.recipe.createdAt < $1.recipe.createdAt }?.recipe.id
             },
         ]
         for matcher in matchers {
@@ -239,11 +255,12 @@ public struct MealieSync: Sendable {
             unmatched = rest
         }
 
-        var linkedKeys = Set(local.values.filter { state.recipes[$0.recipe.id.uuidString] != nil }.map { RecipeDuplicates.contentKey($0.recipe) })
+        var linkedKeys = Set(localKeys.filter { state.recipes[$0.key.uuidString] != nil }.values)
+        let alreadyInMealie = unlinkedLocal.isEmpty ? [] : try await idsInMealie(remoteByID, state: &state)
         var held = 0
         for mine in unlinkedLocal.values.sorted(by: { $0.recipe.createdAt < $1.recipe.createdAt }) {
             let id = mine.recipe.id
-            guard linkedKeys.insert(RecipeDuplicates.contentKey(mine.recipe)).inserted else {
+            guard unfilled[id] != nil || !alreadyInMealie.contains(id), linkedKeys.insert(localKeys[id] ?? "").inserted else {
                 held += 1
                 continue
             }
@@ -262,7 +279,8 @@ public struct MealieSync: Sendable {
             report.problems.append("\(held) duplicate \(held == 1 ? "recipe stays" : "recipes stay") on this device and \(held == 1 ? "isn't" : "aren't") sent to Mealie.")
         }
 
-        for (remote, detail) in unmatched where !MealieRecipeMapping.isUntouchedPlaceholder(detail) {
+        for (remote, detail) in unmatched where !MealieRecipeMapping.isUntouchedPlaceholder(detail) && !isCopy(detail) {
+            knownKeys.insert(Self.contentKey(of: detail))
             let id = [MealieRecipeMapping.appID(in: detail), UUID(uuidString: remote.id)].compactMap { $0 }.first { !claimed.contains($0) } ?? UUID()
             claimed.insert(id)
             steps.append(.pull(remote, localID: id, detail: detail, expectedHash: nil))
@@ -288,6 +306,22 @@ public struct MealieSync: Sendable {
             }
         }
         return Set(tokens.keys)
+    }
+
+    /// Every recipe id Mealie knows, whether its own or an app's. A local recipe with one of these is already there,
+    /// even when another device paired it with a different recipe.
+    private func idsInMealie(_ remoteByID: [String: MealieRecipeSummary], state: inout State) async throws -> Set<UUID> {
+        var ids = Set(remoteByID.keys.compactMap(UUID.init))
+        for (key, link) in state.recipes {
+            guard let remote = remoteByID[link.remoteID] else { continue }
+            var appID = link.appID
+            if appID == nil {
+                appID = MealieRecipeMapping.appID(in: try await api.recipe(slug: remote.slug))?.uuidString ?? ""
+                state.recipes[key]?.appID = appID
+            }
+            if let id = appID.flatMap(UUID.init) { ids.insert(id) }
+        }
+        return ids
     }
 
     private func adopt(
@@ -334,6 +368,11 @@ public struct MealieSync: Sendable {
             report.recipes.sent += 1
         case .push(let mine, let remote):
             let detail = try await api.recipe(slug: remote.slug)
+            if MealieRecipeMapping.matches(mine.recipe, detail, rating: ratings[remote.id]) {
+                state.recipes[mine.recipe.id.uuidString]?.localHash = mine.hash
+                state.recipes[mine.recipe.id.uuidString]?.remoteStamp = Self.stamp(of: detail)
+                return
+            }
             try await push(mine, to: detail, current: ratings[remote.id], user: user, labels: labels, state: &state, tokens: &tokens)
             report.recipes.sent += 1
         case .pull(let remote, let id, let known, let expected):
@@ -342,6 +381,13 @@ public struct MealieSync: Sendable {
             let existing = readLocalRecipe(id)
             guard existing?.hash == expected else {
                 report.problems.append("\(existing?.recipe.title ?? remote.slug) changed while syncing; it will sync on the next pass.")
+                return
+            }
+            // Rewriting a file another device also syncs would look like an edit there, and the two would never settle.
+            if let existing, state.recipes[id.uuidString] != nil, MealieRecipeMapping.matches(existing.recipe, detail, rating: ratings[remote.id]) {
+                state.recipes[id.uuidString]?.localHash = existing.hash
+                state.recipes[id.uuidString]?.remoteStamp = Self.stamp(of: detail)
+                state.recipes[id.uuidString]?.slug = detail.string("slug") ?? remote.slug
                 return
             }
             let recipe = MealieRecipeMapping.recipe(from: detail, rating: ratings[remote.id], existing: existing?.recipe, id: id)
@@ -420,7 +466,12 @@ public struct MealieSync: Sendable {
         let remoteChanged = remoteToken != link.imageToken
         guard localChanged || remoteChanged else { return }
 
-        if localChanged, let local {
+        if let local, let remoteToken, let original = try await api.recipeImage(id: link.remoteID), RecipeImageProcessing.looksSame(local.data, original) {
+            link.imageToken = remoteToken
+            link.imageHash = local.hash
+            link.imageMtime = local.mtime
+            link.imageSize = local.data.count
+        } else if localChanged, let local {
             let before = try await api.recipe(slug: link.slug)
             let unchanged = Self.stamp(of: before) == link.remoteStamp
             try await api.setRecipeImage(slug: link.slug, data: local.data)

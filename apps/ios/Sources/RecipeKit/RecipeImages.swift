@@ -66,6 +66,31 @@ public enum RecipeImageProcessing {
         return CGImageDestinationFinalize(destination) ? output as Data : nil
     }
 
+    /// Whether two files show the same picture, however each was compressed or sized.
+    static func looksSame(_ a: Data, _ b: Data) -> Bool {
+        if a == b { return true }
+        guard let first = thumbnail(from: a, maxPixelSize: 256), let second = thumbnail(from: b, maxPixelSize: 256) else { return false }
+        let shapes = [first, second].map { Double($0.width) / Double(max($0.height, 1)) }
+        guard abs(shapes[0] - shapes[1]) < 0.03 * shapes[0], let left = samples(of: first), let right = samples(of: second) else { return false }
+        let differences = zip(left, right).map { abs(Int($0) - Int($1)) }
+        return differences.reduce(0, +) < 4 * differences.count && (differences.max() ?? 0) < 48
+    }
+
+    private static func samples(of image: CGImage) -> [UInt8]? {
+        let side = 32
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            ) else { return false }
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        return drawn ? pixels : nil
+    }
+
     public static func thumbnail(from data: Data, maxPixelSize: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [

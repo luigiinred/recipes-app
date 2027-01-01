@@ -325,6 +325,118 @@ final class MealieSyncTests: XCTestCase {
         }
     }
 
+    private func syncFromTwoDevices(passes: Int = 4) async throws -> [MealieSync.Report] {
+        let second = root.appendingPathComponent("second-state.json")
+        var last: [MealieSync.Report] = []
+        for _ in 0..<passes { last = [try await makeSync(state: second).sync(), try await makeSync().sync()] }
+        return last
+    }
+
+    /// Two Mealie copies made from one app recipe, as left by devices that each sent it.
+    private func addCopies(of recipe: Recipe, ingredients: [[String]]) async throws {
+        for (index, list) in ingredients.enumerated() {
+            let name = index == 0 ? recipe.title : "\(recipe.title) (\(index))"
+            mealie.add(name: name, ingredients: list, steps: recipe.steps)
+            let extras = MealieRecipeMapping.body(for: recipe, patching: [:], tags: [], categories: [])["extras"]
+            mealie.edit(name) { $0["extras"] = extras }
+        }
+    }
+
+    func testTwoDevicesDoNotMultiplyCopiesAlreadyInMealie() async throws {
+        for _ in 0..<12 {
+            try tearDownWithError()
+            try setUpWithError()
+            let mine = try save(Recipe(title: "Eggrolls", ingredients: ["1 tbsp oil"], steps: ["Fry."]))
+            try await addCopies(of: mine, ingredients: [["1 tbsp oil"], ["1 tbsp oil"], ["1 cup oil"]])
+            let last = try await syncFromTwoDevices()
+            XCTAssertEqual(mealie.recipeNames, ["Eggrolls", "Eggrolls (1)", "Eggrolls (2)"])
+            XCTAssertEqual(try recipes().count, 1)
+            XCTAssertFalse(last.contains { $0.changedAnything }, "\(last)")
+        }
+    }
+
+    func testAnEditedCopySharedByTwoDevicesIsNotSentAsANewRecipe() async throws {
+        for _ in 0..<12 {
+            try tearDownWithError()
+            try setUpWithError()
+            let mine = try save(Recipe(title: "Eggrolls", ingredients: ["1 tbsp oil"], steps: ["Fry."]))
+            try await addCopies(of: mine, ingredients: [["1 tbsp oil"], ["1 cup oil"]])
+            let copyID = try XCTUnwrap(mealie.remote(named: "Eggrolls (1)")?.string("id").flatMap(UUID.init))
+            try save(Recipe(id: copyID, title: "Eggrolls (1)", ingredients: ["1 cup oil"], steps: ["Fry."]))
+            _ = try await syncFromTwoDevices()
+            var edited = try XCTUnwrap(recipes().first { $0.id == copyID })
+            edited.ingredients = ["2 cups oil"]
+            edited.updatedAt = Date(timeIntervalSinceNow: 5)
+            try save(edited)
+            let last = try await syncFromTwoDevices()
+            XCTAssertEqual(mealie.recipeNames, ["Eggrolls", "Eggrolls (1)"])
+            XCTAssertEqual(try recipes().count, 2)
+            XCTAssertFalse(last.contains { $0.changedAnything }, "\(last)")
+        }
+    }
+
+    /// Mealie keeps the words it was first given; the app tidies them when it saves.
+    func testTidiedWordingIsNotTakenForAnotherRecipe() async throws {
+        mealie.add(name: "Eggrolls", ingredients: ["1 tbs oil"], steps: ["Heat oil and fry"])
+        try save(Recipe(title: "Eggrolls", ingredients: ["1 tbs oil"], steps: ["Heat oil and fry"]))
+        XCTAssertEqual(try recipes().first?.ingredients, ["1 tbsp oil"])
+        _ = try await syncFromTwoDevices()
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+        XCTAssertEqual(try recipes().count, 1)
+    }
+
+    /// Another device brought this copy into the shared library; here, its Mealie recipe is matched to a different one.
+    func testACopyMatchedDifferentlyOnAnotherDeviceIsNotSentAgain() async throws {
+        let mine = try save(Recipe(title: "Eggrolls", ingredients: ["1 tbsp oil"], steps: ["Fry."]))
+        try await makeSync().sync()
+        let remote = try XCTUnwrap(mealie.remote(named: "Eggrolls"))
+        let twinID = try XCTUnwrap(remote.string("id").flatMap(UUID.init))
+        try save(Recipe(id: twinID, title: "Eggrolls", ingredients: ["1 cup oil"], steps: ["Fry."]))
+        for _ in 0..<3 { try await makeSync().sync() }
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+        XCTAssertEqual(Set(try recipes().map(\.id)), [mine.id, twinID])
+    }
+
+    func testACopyWhoseMealieRecipeWasMadeByAnotherDeviceIsNotSentAgain() async throws {
+        let mine = try save(Recipe(title: "Eggrolls", ingredients: ["1 tbsp oil"], steps: ["Fry."]))
+        try await makeSync().sync()
+        let other = Recipe(title: "Eggrolls", ingredients: ["1 cup oil"], steps: ["Fry."])
+        let extras = MealieRecipeMapping.body(for: other, patching: [:], tags: [], categories: [])["extras"]
+        mealie.edit("Eggrolls") { $0["extras"] = extras }
+        try await makeSync().sync()
+        try save(other)
+        for _ in 0..<3 { try await makeSync().sync() }
+        XCTAssertEqual(mealie.recipeNames, ["Eggrolls"])
+        XCTAssertEqual(Set(try recipes().map(\.id)), [mine.id, other.id])
+    }
+
+    func testRemovedDuplicatesStayRemovedAfterMealieTouchesThem() async throws {
+        let mine = try save(Recipe(title: "Eggrolls", ingredients: ["1 tbsp oil"], steps: ["Fry."]))
+        mealie.add(name: "Eggrolls (1)", ingredients: mine.ingredients, steps: mine.steps)
+        let copyID = try XCTUnwrap(mealie.remote(named: "Eggrolls (1)")?.string("id").flatMap(UUID.init))
+        let copy = try save(Recipe(id: copyID, title: "Eggrolls (1)", ingredients: mine.ingredients, steps: mine.steps))
+        _ = try await syncFromTwoDevices()
+        try library.deleteRecipe(copy)
+        mealie.edit("Eggrolls (1)") { $0["description"] = "Crispy" }
+        _ = try await syncFromTwoDevices()
+        XCTAssertEqual(try recipes().map(\.title), ["Eggrolls"])
+    }
+
+    func testTwoDevicesSettleAfterAnEditAndAPhoto() async throws {
+        mealie.recompressesPhotos = true
+        var mine = try save(Recipe(title: "Pasta", ingredients: ["pasta"], steps: ["Boil."], tags: ["Dinner"]))
+        try library.images.save(try XCTUnwrap(Self.jpeg(width: 64)), for: mine.id)
+        _ = try await syncFromTwoDevices()
+        mine = try XCTUnwrap(recipes().first)
+        mine.summary = "Quick"
+        mine.updatedAt = Date(timeIntervalSinceNow: 5)
+        try save(mine)
+        let last = try await syncFromTwoDevices()
+        XCTAssertFalse(last.contains { $0.changedAnything }, "\(last)")
+        XCTAssertEqual(try recipes().first?.summary, "Quick")
+        XCTAssertEqual(mealie.remote(named: "Pasta")?.string("description"), "Quick")
+    }
+
     func testDifferentRecipesWithTheSameTitleBothReachMealie() async throws {
         try save(Recipe(title: "Chili", ingredients: ["beef"], steps: ["Simmer."]))
         try save(Recipe(title: "Chili", ingredients: ["beans"], steps: ["Simmer."]))
