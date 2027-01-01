@@ -7,7 +7,19 @@
       "layers": [
         {
           "glass": false,
-          "image-name": "art.svg",
+          "image-name-specializations": [
+            {
+              "value": "art.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "art-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "art-tinted.svg"
+            }
+          ],
           "name": "art"
         }
       ],

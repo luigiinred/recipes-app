@@ -1,13 +1,25 @@
 {
   "fill": {
-    "solid": "srgb:0.47843,0.29412,0.69020,1.00000"
+    "solid": "srgb:0.48235,0.29412,0.69020,1.00000"
   },
   "groups": [
     {
       "layers": [
         {
           "glass": false,
-          "image-name": "art.svg",
+          "image-name-specializations": [
+            {
+              "value": "art.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "art-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "art-tinted.svg"
+            }
+          ],
           "name": "art"
         }
       ],

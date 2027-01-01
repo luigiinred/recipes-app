@@ -6,7 +6,7 @@ const ring = (color, x, y, r, seed = 1) => sheet(color, round(x, y, r, { seed })
 export const dishes = {
   bowl: { paper: 'lemon', pieces: () => [
     sheet(C.brick, cut('-116,250! 110,244! 110,350! -106,354!')), sheet(C.tomato, cut('-370,-80! -250,-170 0,-200 250,-176 370,-90! 330,90 220,230 110,290! 104,340! -100,344! -110,294! -240,230 -340,90')), sheet(C.butter, round(0, -84, 316, { ry: 86, seed: 4, wob: .012, n: 9 })),
-    sheet(C.white, strip('20,-60 200,-250 320,-440', 46, { seed: 2, vary: .05, taper0: 1.5, step: 200 })), ...[[-170, -90, 20], [-60, -60, 70], [-110, -120, -10], [170, -50, 40]].map(([x, y, r], i) => sheet(C.leaf, round(x, y, 32, { ry: 22, rot: r, seed: i + 2 }))),
+    sheet(C.white, strip('20,-60 200,-250 320,-440', 46, { seed: 2, vary: .05, taper0: 1.5, step: 200 })), sheet(C.butter, cut('-70,-70! 10,-92 110,-72! 90,-24 10,-14 -60,-30'), [], { flat: true }), ...[[-170, -90, 20], [-60, -60, 70], [-110, -120, -10], [170, -50, 40]].map(([x, y, r], i) => sheet(C.leaf, round(x, y, 32, { ry: 22, rot: r, seed: i + 2 }))),
   ] },
   soup: { paper: 'basil', pieces: () => [
     plate(C.white, 336), sheet(C.orange, round(0, 0, 276, { seed: 6 })),
@@ -32,9 +32,10 @@ export const dishes = {
     ring(C.leaf, 140, 150, 50, 3), ring(C.leaf, 40, 216, 40, 6),
   ] },
   noodles: { paper: 'pea', pieces: () => [
+    sheet(C.brick, at(strip('-330,0 400,0', 32, { seed: 3, taper: .6, vary: .04, step: 200 }), 0, -240, -9)),
     ...[-130, -66, 0, 62, 122].map((x, i) => sheet(i % 2 ? C.butter : C.amber, strip(`${x},-190 ${x - 16 + i * 6},-60 ${x + 14 - i * 5},80 ${x * 1.2},190`, 58, { seed: i + 2, vary: .08 }))),
     sheet(C.amber, cut('-170,-170! -150,-250 -70,-280 20,-270 110,-284 160,-240 166,-170! 120,-200 60,-190 0,-204 -70,-190 -120,-204')),
-    sheet(C.brick, at(strip('-330,0 400,0', 32, { seed: 3, taper: .6, vary: .04, step: 200 }), 0, -250, -9)), sheet(C.brick, at(strip('-330,0 400,0', 32, { seed: 5, taper: .6, vary: .04, step: 200 }), 6, -180, -3)),
+    sheet(C.brick, at(strip('-330,0 400,0', 32, { seed: 5, taper: .6, vary: .04, step: 200 }), 6, -180, -3)),
     sheet(C.sky, cut('-320,130! 0,156 322,124! 290,270 190,370! -180,376! -290,280')),
   ] },
   curry: { paper: 'sky', pieces: () => [
