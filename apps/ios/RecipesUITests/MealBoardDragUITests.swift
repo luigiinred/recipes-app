@@ -159,12 +159,30 @@ final class MealBoardDragUITests: XCTestCase {
 
     func testDraggingAnUpNextCardOntoAnotherMovesItAhead() throws {
         launch()
-        drag(card("Queued Chili", in: "board.upNext"), onto: card("Queued Curry", in: "board.upNext"))
+        drag(card("Queued Curry", in: "board.upNext"), onto: card("Queued Chili", in: "board.upNext"))
         waitFor({
             let chili = try self.recipe("Queued Chili")?.queuedAt ?? .distantFuture
             let curry = try self.recipe("Queued Curry")?.queuedAt ?? .distantPast
-            return chili < curry
-        }, "Queued Chili moves ahead of Queued Curry")
+            return curry > chili
+        }, "Queued Curry moves ahead of Queued Chili")
+    }
+
+    func testRemovingFromUpNextCanBeUndone() throws {
+        launch()
+        let remove = app.buttons["board.remove.Queued Curry"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        press(remove)
+        waitFor({ try self.recipe("Queued Curry")?.wantToCook == false }, "Queued Curry leaves Up Next")
+        press(app.buttons["Undo"].firstMatch)
+        waitFor({ try self.recipe("Queued Curry")?.queuedAt == Date(timeIntervalSince1970: 1) }, "Queued Curry goes back where it was")
+    }
+
+    private func press(_ element: XCUIElement) {
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
     }
 }
 

@@ -37,9 +37,9 @@ final class WidgetSnapshotTests: XCTestCase {
     func testUpNextFollowsTheQueueOrder() {
         let early = Date(timeIntervalSince1970: 1_000), late = Date(timeIntervalSince1970: 2_000)
         let recipes = [
-            Recipe(title: "Second", wantToCook: true, queuedAt: late),
+            Recipe(title: "First", wantToCook: true, queuedAt: late),
             Recipe(title: "Skipped"),
-            Recipe(title: "First", wantToCook: true, queuedAt: early),
+            Recipe(title: "Second", wantToCook: true, queuedAt: early),
         ]
         XCTAssertEqual(make(recipes: recipes).upNext.map(\.title), ["First", "Second"])
     }

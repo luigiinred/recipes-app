@@ -43,11 +43,11 @@ public enum UpNextItem: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// Queued recipes and notes together, in the order they joined.
+    /// Queued recipes and notes together, the latest to join first.
     public static func queue(recipes: [Recipe], notes: [UpNextNote]) -> [UpNextItem] {
         let queued = RecipeCollection.wantToCook.filter(recipes).map(UpNextItem.recipe)
         return (queued + notes.map(UpNextItem.note)).enumerated()
-            .sorted { ($0.element.queuedAt, $0.offset) < ($1.element.queuedAt, $1.offset) }
+            .sorted { ($1.element.queuedAt, $0.offset) < ($0.element.queuedAt, $1.offset) }
             .map(\.element)
     }
 }

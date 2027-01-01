@@ -2,7 +2,7 @@ import XCTest
 @testable import RecipeKit
 
 final class UpNextNoteTests: XCTestCase {
-    func testQueueMixesRecipesAndNotesInTheOrderTheyJoined() {
+    func testQueueMixesRecipesAndNotesWithTheLatestFirst() {
         let start = Date(timeIntervalSince1970: 1_000)
         var tacos = Recipe(title: "Tacos")
         tacos.wantToCook = true
@@ -15,7 +15,7 @@ final class UpNextNoteTests: XCTestCase {
 
         let queue = UpNextItem.queue(recipes: [soup, notQueued, tacos], notes: [eggs])
 
-        XCTAssertEqual(queue.map(\.title), ["Tacos", "Eggs", "Soup"])
+        XCTAssertEqual(queue.map(\.title), ["Soup", "Eggs", "Tacos"])
     }
 
     func testNotesRoundTripThroughTheLibrary() throws {

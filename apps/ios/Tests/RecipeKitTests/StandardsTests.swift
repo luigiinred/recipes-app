@@ -260,7 +260,7 @@ final class RatingAndQueueTests: XCTestCase {
         let q2 = Recipe(title: "Q2", wantToCook: true, queuedAt: early)
         let all = [c, b, a, q1, q2]
         XCTAssertEqual(RecipeCollection.topRated.filter(all).map(\.title), ["A", "B"])
-        XCTAssertEqual(RecipeCollection.wantToCook.filter(all).map(\.title), ["Q2", "Q1"])
+        XCTAssertEqual(RecipeCollection.wantToCook.filter(all).map(\.title), ["Q1", "Q2"])
         XCTAssertEqual(RecipeCollection.smart(for: .favorites), [.recent, .favorites, .uncategorized])
         XCTAssertEqual(RecipeCollection.smart(for: .stars), [.recent, .topRated, .uncategorized])
     }
