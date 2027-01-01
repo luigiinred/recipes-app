@@ -30,6 +30,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
     @State private var position = ScrollPosition(idType: Highlights.Kind.self)
     /// Only a finger changes the page from here; jumps pass over the pages between.
     @State private var isDragged = false
+    @State private var travel = PagerTravel()
     @FocusState private var isFocused: Bool
     let pages: [KitchenPage]
     @Binding var showing: Highlights.Kind
@@ -43,7 +44,6 @@ struct KitchenHighlights<RecipeMenu: View>: View {
 
     private var index: Int { pages.firstIndex { $0.id == showing } ?? 0 }
 
-    // The dots sit beside the scroll view rather than in its overlay, where VoiceOver can lose them.
     var body: some View {
         ZStack(alignment: .bottom) {
             scroller
@@ -77,6 +77,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / max($0.containerSize.width, 1)).rounded()) } action: { _, index in
             if isDragged, pages.indices.contains(index) { showing = pages[index].id }
         }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { travel.offset = $1 }
         .scrollIndicators(.hidden)
         .scrollDisabled(pages.count < 2)
         .frame(width: width)
@@ -89,10 +90,11 @@ struct KitchenHighlights<RecipeMenu: View>: View {
     private var dots: some View {
         HStack(spacing: 9) {
             ForEach(pages) { page in
-                Circle().fill(pages[index].look.label).opacity(page.id == showing ? 1 : 0.6).frame(width: 7, height: 7)
+                Circle().opacity(page.id == showing ? 1 : 0.6).frame(width: 7, height: 7)
             }
         }
         .animation(reduceMotion ? Motion.reduced : Motion.turn, value: showing)
+        .modifier(PagerTint(colors: pages.map(\.look.label), width: width, travel: travel))
         .padding(.horizontal, 24)
         .padding(.vertical, 10)
         .overlay {
@@ -132,6 +134,30 @@ struct KitchenHighlights<RecipeMenu: View>: View {
             withAnimation(.easeOut(duration: 0.1)) { isSwapping = false }
         }
         return .handled
+    }
+}
+
+/// Kept out of the pager's own state, so a swipe redraws only the dots.
+@Observable
+private final class PagerTravel {
+    var offset: CGFloat = 0
+}
+
+/// Fills its content with the color of whichever page is behind each part of it.
+private struct PagerTint: ViewModifier {
+    let colors: [Color]
+    let width: CGFloat
+    let travel: PagerTravel
+
+    func body(content: Content) -> some View {
+        content.opacity(0).overlay {
+            HStack(spacing: 0) {
+                ForEach(colors.indices, id: \.self) { Rectangle().fill(colors[$0]).frame(width: width) }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .offset(x: CGFloat(colors.count - 1) * width / 2 - travel.offset)
+        }
+        .mask { content }
     }
 }
 

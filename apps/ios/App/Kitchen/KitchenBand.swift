@@ -107,33 +107,19 @@ struct BandButton: View {
     }
 }
 
-/// Keeps the tiles under the week clear of the buttons floating over the page's foot, by how tall the band is.
+/// Ends the page links and the week above the buttons floating over the page's foot, by how tall the band is.
 struct BandRoom: Equatable {
-    /// The least photo above the words that still shows a dish.
-    private static let least: CGFloat = 110
+    /// Under the bar buttons, which a long title would otherwise reach.
+    private static let least: CGFloat = 86
     private static let most: CGFloat = 520
 
-    /// The tallest band that leaves the tiles above the buttons.
+    /// The tallest band that leaves them above the buttons.
     let above: CGFloat
-    /// The shortest that puts them below, when there isn't room for that.
-    let below: CGFloat
 
-    /// `tiles` is where they are on the page, and `buttons` the top of the buttons on the screen.
-    init(tiles: ClosedRange<CGFloat>, buttons: CGFloat) {
-        above = buttons - 12 - tiles.upperBound
-        below = buttons + Self.buttonGap - Self.extraGap - tiles.lowerBound
-    }
+    /// `end` is where they end on the page, and `buttons` the top of the buttons on the screen.
+    init(end: CGFloat, buttons: CGFloat) { above = buttons - 10 - end }
 
-    private static let buttonGap: CGFloat = 55
-    /// What the gap over the tiles grows by when they're below, so the buttons rest in it.
-    static let extraGap: CGFloat = buttonGap - KitchenSpace.section
-
-    func isBelow(band: CGFloat) -> Bool { band > above + 1 }
-
-    func height(words: CGFloat) -> CGFloat {
-        let needed = words + Self.least
-        return needed <= above ? min(above, max(Self.most, needed)) : max(below, needed)
-    }
+    func height(words: CGFloat) -> CGFloat { max(words + Self.least, min(above, Self.most)) }
 }
 
 private extension ProposedViewSize {

@@ -14,16 +14,16 @@ struct KitchenTests {
         return HomeSection.order(order, tabs: tabs ?? self.tabs).filter { !off.contains($0) }
     }
 
-    @Test("a new Kitchen starts with the next meal and the week")
+    @Test("a new Kitchen starts with the next meal, every page, and the week")
     func newSetup() {
-        #expect(Array(shown("").prefix(4)) == [.today, .week, .groceriesPage, .discoverPage])
-        #expect(HomeSection.hidden("", order: "") == [.planPage, .recipesPage, .discover])
+        #expect(Array(shown("").prefix(7)) == [.today, .groceriesPage, .discoverPage, .planPage, .recipesPage, .drinksPage, .week])
+        #expect(HomeSection.hidden("", order: "") == [.discover])
+        #expect(HomeSection.hidden("", order: "", tabs: [.home, .feeds, .plan, .groceries]) == [.discover])
     }
 
-    @Test("Today under the page tiles was the old default, so it moves to the top")
+    @Test("Today under the pages was the old default, so it moves over them and the week follows")
     func oldDefaultOrder() {
-        #expect(Array(HomeSection.order(oldDefault, tabs: tabs).prefix(4)) == [.today, .week, .discoverPage, .planPage])
-        #expect(!shown(oldDefault).contains(.planPage))
+        #expect(Array(HomeSection.order(oldDefault, tabs: tabs).prefix(7)) == [.today, .discoverPage, .planPage, .groceriesPage, .recipesPage, .drinksPage, .week])
     }
 
     @Test("a Today someone moved stays where it was put, with the week after it")
@@ -36,7 +36,8 @@ struct KitchenTests {
 
     @Test("hidden sections stay hidden, and the week is off only when both Today and Plan were")
     func hiddenStaysHidden() {
-        #expect(HomeSection.hidden("today,tags", order: oldDefault, tabs: tabs).isSuperset(of: [.today, .tags, .planPage]))
+        #expect(HomeSection.hidden("today,tags", order: oldDefault, tabs: tabs) == [.today, .tags])
+        #expect(HomeSection.hidden("page.plan,page.recipes", order: oldDefault, tabs: tabs) == [.planPage])
         #expect(!HomeSection.hidden("today", order: oldDefault, tabs: tabs).contains(.week))
         #expect(HomeSection.hidden("today,page.plan", order: oldDefault, tabs: tabs).contains(.week))
     }
@@ -91,15 +92,11 @@ struct KitchenTests {
         #expect(days(noon.addingTimeInterval(9 * 3600)).first == "2026-11-05")
     }
 
-    @Test("the tiles under the week end above the floating buttons, or start below them on a short phone", arguments: [812.0, 874, 956])
-    func tilesClearTheButtons(screen: Double) {
-        let tiles: ClosedRange<CGFloat> = 328...392, buttons = CGFloat(screen) - 77
-        let room = BandRoom(tiles: tiles, buttons: buttons)
-        for words in [180.0, 220, 262] {
-            let band = room.height(words: words)
-            #expect(band >= words + 110)
-            #expect(band + tiles.upperBound <= buttons || (room.isBelow(band: band) && band + tiles.lowerBound + BandRoom.extraGap >= buttons + 51))
-        }
+    @Test("the page links and the week end above the floating buttons where the words leave room", arguments: [844.0, 874, 956])
+    func clearsTheButtons(screen: Double) {
+        let buttons = CGFloat(screen) - 74, room = BandRoom(end: 416, buttons: buttons)
+        #expect(room.height(words: 220) + 416 <= buttons)
+        #expect(room.height(words: 400) == 486)
     }
 
     @Test("with room, two short lists share a row")

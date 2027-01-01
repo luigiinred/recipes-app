@@ -3,10 +3,10 @@ import SwiftUI
 
 /// A part of the Kitchen, in its usual order. Edit Kitchen orders them and hides any.
 enum HomeSection: String, CaseIterable, Identifiable {
-    case today, week
+    case today
     case groceriesPage = "page.groceries", discoverPage = "page.feeds", planPage = "page.plan",
          recipesPage = "page.recipes", drinksPage = "page.drinks"
-    case upNext, recent, favorites, tags, discover, feeds, drinks, recipes
+    case week, upNext, recent, favorites, tags, discover, feeds, drinks, recipes
 
     var isPage: Bool { rawValue.hasPrefix("page.") }
 
@@ -79,8 +79,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Plan is off because the week already leads there.
-    var isOnByDefault: Bool { self != .discover && self != .recipesPage && self != .planPage }
+    var isOnByDefault: Bool { self != .discover }
 
     private static func parse(_ raw: String) -> [HomeSection] {
         raw.split(separator: ",").compactMap { HomeSection(rawValue: String($0)) }
@@ -136,7 +135,8 @@ enum HomeSection: String, CaseIterable, Identifiable {
             if let today = order.firstIndex(of: .today) {
                 // Pages always led the old order, so a Today right under them was never moved.
                 if order[..<today].allSatisfy(\.isPage) { order.insert(order.remove(at: today), at: 0) }
-                order.insert(.week, at: (order.firstIndex(of: .today) ?? 0) + 1)
+                let after = (order.firstIndex(of: .today) ?? 0) + 1
+                order.insert(.week, at: after + order[after...].prefix(while: \.isPage).count)
             }
             return order
         }
@@ -148,7 +148,8 @@ enum HomeSection: String, CaseIterable, Identifiable {
                 return section == .discover
             })
             if hidden.contains(.today), hidden.contains(.planPage) { hidden.insert(.week) }
-            return hidden.union([.planPage])
+            // It started off, and any edit wrote that down, so it isn't a choice.
+            return hidden.subtracting([.recipesPage])
         }
 
         /// In the old tab order.
@@ -196,6 +197,8 @@ enum HomeBlock: Identifiable {
     case pages([HomeSection])
     case pair(HomeSection, HomeSection)
     case section(HomeSection)
+
+    var isPages: Bool { if case .pages = self { true } else { false } }
 
     var hasHeading: Bool {
         switch self {

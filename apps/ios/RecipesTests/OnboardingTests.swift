@@ -33,19 +33,19 @@ struct OnboardingTests {
     func homeSections() {
         UserDefaults.standard.removeObject(forKey: AppSettings.Key.tabOrder)
         var (order, hidden) = HomeSection.showing(.tags, false, order: "", hidden: "")
-        #expect(HomeSection.hidden(hidden, order: order) == [.recipesPage, .planPage, .tags, .discover])
+        #expect(HomeSection.hidden(hidden, order: order) == [.tags, .discover])
         (order, hidden) = HomeSection.showing(.discover, true, order: order, hidden: hidden)
-        #expect(HomeSection.hidden(hidden, order: order) == [.recipesPage, .planPage, .tags])
+        #expect(HomeSection.hidden(hidden, order: order) == [.tags])
         #expect(HomeSection.order(order) == HomeSection.allCases)
     }
 
-    @Test("an older Home order gets the next meal, the week, then the page tiles in the old tab order and visibility")
+    @Test("an older Home order gets the next meal, the page links, then the week, in the old tab order and visibility")
     func homePagesCarryOver() {
         let tabs: [TabItem] = [.home, .groceries, .feeds]
         let order = HomeSection.order("favorites,tags", tabs: tabs)
-        #expect(Array(order.prefix(7)) == [.today, .week, .groceriesPage, .discoverPage, .planPage, .recipesPage, .drinksPage])
+        #expect(Array(order.prefix(7)) == [.today, .groceriesPage, .discoverPage, .planPage, .recipesPage, .drinksPage, .week])
         let hidden = HomeSection.hidden("", order: "favorites,tags", tabs: tabs)
-        #expect(hidden.contains(.planPage) && hidden.contains(.recipesPage) && !hidden.contains(.groceriesPage))
+        #expect(hidden.contains(.planPage) && !hidden.contains(.recipesPage) && !hidden.contains(.groceriesPage))
     }
 
     @Test("tiles next to each other share a grid")

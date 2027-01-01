@@ -32,9 +32,8 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     @State private var clock = Date()
     @State private var colorsLoaded = 0
     @State private var isPastTop = false
-    /// The tiles under the week, from the page's top.
-    @State private var tiles: ClosedRange<CGFloat>?
-    @State private var tilesAreBelow = false
+    /// Where the page links and the week end, from the page's top.
+    @State private var firstEnd: CGFloat?
     @State private var sheet: KitchenSheet?
     @State private var swapping: (entry: MealPlanEntry, before: PlanValues)?
 
@@ -156,13 +155,14 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                 if leads {
                     top(shown, style: style(arrangement, space), width: space.size.width, insets: space.safeAreaInsets, room: room(space))
                         .overlay(alignment: .top) { statusShade(shown.page?.look) }
-                        .onGeometryChange(for: Bool.self) { [room = room(space)] in room?.isBelow(band: $0.size.height - Radius.page) ?? false } action: { tilesAreBelow = $0 }
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).maxY < space.safeAreaInsets.top + Radius.page } action: { isPastTop = $0 }
                 }
                 VStack(alignment: .leading, spacing: KitchenSpace.section) {
                     if !leads { title }
+                    let blocks = HomeSection.blocks(rest(shown), pairs: arrangement == .wide), links = blocks.first?.isPages == true ? 1 : 0
+                    ForEach(blocks.prefix(links)) { block($0, shown, arrangement) }
                     KitchenRatingSlot()
-                    blocks(rest(shown), shown, arrangement)
+                    ForEach(blocks.dropFirst(links)) { block($0, shown, arrangement) }
                 }
                 .padding(.top, leads ? KitchenSpace.top : 8)
                 .padding(.bottom, KitchenSpace.section)
@@ -191,16 +191,16 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                           now: now, insets: insets, margin: margin, room: room, recipeMenu: recipeMenu)
     }
 
-    /// Only where the buttons float over the page, and the tiles come right after the week.
+    /// Only where the buttons float over the page, and the page links and the week come first, in either order.
     private func room(_ space: GeometryProxy) -> BandRoom? {
-        guard space.size.width < 500, !typeSize.isAccessibilitySize, tilesAfterWeek != nil else { return nil }
-        return BandRoom(tiles: tiles ?? 328...392, buttons: space.size.height + space.safeAreaInsets.top + 16)
+        guard space.size.width < 500, !typeSize.isAccessibilitySize, lastOfFirst != nil else { return nil }
+        return BandRoom(end: firstEnd ?? 416, buttons: space.size.height + space.safeAreaInsets.top + 16)
     }
 
-    private var tilesAfterWeek: HomeSection? {
-        let blocks = HomeSection.blocks(sections)
-        if blocks.count > 2, case .section(.week) = blocks[1], case .pages(let pages) = blocks[2] { return pages.first }
-        return nil
+    /// The second of the page links and the week.
+    private var lastOfFirst: HomeBlock.ID? {
+        let blocks = HomeSection.blocks(sections).dropFirst().prefix(2)
+        return blocks.count == 2 && blocks.contains(where: \.isPages) && blocks.contains { $0.id == HomeSection.week.rawValue } ? blocks.last?.id : nil
     }
 
     private func style(_ arrangement: Arrangement, _ space: GeometryProxy) -> NextMealView.Style {
@@ -288,19 +288,16 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     // MARK: Sections
 
-    private func blocks(_ sections: [HomeSection], _ shown: Shown, _ arrangement: Arrangement) -> some View {
-        ForEach(HomeSection.blocks(sections, pairs: arrangement == .wide)) { block($0, shown, arrangement) }
+    private func block(_ block: HomeBlock, _ shown: Shown, _ arrangement: Arrangement, linkBesideTitle: Bool = false) -> some View {
+        content(block, shown, arrangement, linkBesideTitle: linkBesideTitle)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("kitchen.page")).maxY.rounded() } action: { if block.id == lastOfFirst { firstEnd = $0 } }
     }
 
     @ViewBuilder
-    private func block(_ block: HomeBlock, _ shown: Shown, _ arrangement: Arrangement, linkBesideTitle: Bool = false) -> some View {
+    private func content(_ block: HomeBlock, _ shown: Shown, _ arrangement: Arrangement, linkBesideTitle: Bool = false) -> some View {
         switch block {
         case .pages(let pages):
-            KitchenPages(pages: pages).padding(.horizontal, margin)
-                .onGeometryChange(for: ClosedRange<CGFloat>.self) { let frame = $0.frame(in: .named("kitchen.page")); let extra = tilesAreBelow ? BandRoom.extraGap : 0; return (frame.minY - extra).rounded()...(max(frame.minY, frame.maxY) - extra).rounded() } action: { place in
-                    if pages.first == tilesAfterWeek { tiles = place }
-                }
-                .padding(.top, tilesAreBelow && self.sections.first == .today && pages.first == tilesAfterWeek ? BandRoom.extraGap : 0)
+            KitchenPages(pages: pages, margin: margin)
         case .pair(let first, let second):
             if isEmpty(first, shown) || isEmpty(second, shown) {
                 section(first, shown, arrangement)

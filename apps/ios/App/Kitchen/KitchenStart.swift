@@ -91,7 +91,7 @@ struct KitchenStart: View {
     private var rest: some View {
         VStack(alignment: .leading, spacing: KitchenSpace.section) {
             SampleRecipes(margin: margin)
-            KitchenPages(pages: [.discoverPage, .planPage, .groceriesPage], explains: true).padding(.horizontal, margin)
+            KitchenPages(pages: [.discoverPage, .planPage, .groceriesPage], margin: margin, explains: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
