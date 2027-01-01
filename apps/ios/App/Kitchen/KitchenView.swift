@@ -240,7 +240,9 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     @ViewBuilder
     private func statusShade(_ look: DishLook?) -> some View {
         if let look, look.food == nil {
-            LinearGradient(colors: [.black.opacity(0.36), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 90).allowsHitTesting(false)
+            LinearGradient(colors: [.black.opacity(0.36), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 90)
+                .visualEffect { content, proxy in content.offset(y: -max(proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)) }
+                .allowsHitTesting(false)
         }
     }
 
@@ -324,8 +326,8 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                 section(second, shown, arrangement)
             } else {
                 HStack(alignment: .top, spacing: 40) {
-                    section(first, shown, arrangement, margin: 0).frame(maxWidth: .infinity)
-                    section(second, shown, arrangement, margin: 0).frame(maxWidth: .infinity)
+                    section(first, shown, arrangement, margin: 0).frame(maxWidth: .infinity).clipShape(ColumnClip(leading: margin))
+                    section(second, shown, arrangement, margin: 0).frame(maxWidth: .infinity).clipShape(ColumnClip(trailing: margin))
                 }
                 .padding(.horizontal, margin)
             }
@@ -392,6 +394,16 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         case .mealtimes: MealtimesSheet()
         case .settings: SettingsView()
         }
+    }
+}
+
+/// Lets a row of cards run to the page's edge, but not over the section beside it.
+private struct ColumnClip: Shape {
+    var leading: CGFloat = 0
+    var trailing: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - leading, y: rect.minY - 20, width: rect.width + leading + trailing, height: rect.height + 40))
     }
 }
 

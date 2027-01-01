@@ -41,7 +41,7 @@ final class KitchenUITests: XCTestCase {
         swipe(-app.frame.width * 0.6)
         waitForPage("Page 2 of 3, Up Next")
         app.buttons["Lentil Salad"].firstMatch.tap()
-        let back = app.navigationBars.buttons.element(boundBy: 0)
+        let back = app.buttons["BackButton"].firstMatch
         XCTAssertTrue(app.staticTexts["Toss."].firstMatch.waitForExistence(timeout: 10))
         back.tap()
         waitForPage("Page 2 of 3, Up Next")

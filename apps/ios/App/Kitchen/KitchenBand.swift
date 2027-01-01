@@ -54,7 +54,13 @@ struct KitchenBand<Words: View, Photo: View>: View {
                 }
             } else {
                 // A photo fills past its frame, so it's held to the band before it fades.
-                Color.clear.overlay { photo }.clipped().mask { fade }
+                let held = Color.clear.overlay { photo }.clipped()
+                if style.isWide {
+                    // Fades where the words start even when it's pulled taller.
+                    held.growsWhenPulled(from: .bottomLeading).mask { fade.padding(.top, -2000) }
+                } else {
+                    held.mask { fade }.growsWhenPulled(from: .bottom)
+                }
             }
         }
         .id(look.dishID)
@@ -80,6 +86,16 @@ struct KitchenBand<Words: View, Photo: View>: View {
                                        .init(color: .black.opacity(0), location: 1)],
                                startPoint: .top, endPoint: .bottom).frame(height: TallBand.fade + TallBand.settle)
             }
+        }
+    }
+}
+
+extension View {
+    /// Fills the gap a pull down would open above it.
+    func growsWhenPulled(from anchor: UnitPoint) -> some View {
+        visualEffect { content, proxy in
+            let pulled = max(proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)
+            return content.scaleEffect(1 + pulled / max(proxy.size.height, 1), anchor: anchor)
         }
     }
 }
@@ -173,7 +189,8 @@ private struct WideBand: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width * 0.48, height: bounds.height))
+        // The page's rounded corner lies over the end of the picture.
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width * 0.48, height: bounds.height + Radius.page))
         let size = words(subviews, bounds.width)
         // Centered in what's left under the bars, so a one-line dish doesn't sink to the page.
         let y = topClearance + max((bounds.height - topClearance - size.height) / 2, 0)
