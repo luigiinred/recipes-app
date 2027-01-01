@@ -178,17 +178,25 @@ struct WeekGrid<Piece: View>: View {
         let id = PlanSpace.key(key, lane.meal)
         let isTargeted = targeted == id
         let offers = isEmpty && (offersEverySpace || chosen == key)
-        return Button { if offers { add(day, lane.meal) } else { choose(day) } } label: {
-            RoundedRectangle(cornerRadius: look.trackRadius, style: .continuous)
-                .fill(accent.opacity(isTargeted ? 0.18 : 0))
-                .overlay {
-                    if offers, !isTargeted { Image(systemName: "plus").appFont(.headline).foregroundStyle(accent).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
-                }
-                .padding(.top, lane.y - top)
-                .padding(.bottom, max(0, bottom - lane.bottom))
-                .contentShape(Rectangle())
+        let area = RoundedRectangle(cornerRadius: look.trackRadius, style: .continuous)
+            .fill(accent.opacity(isTargeted ? 0.18 : 0))
+            .overlay {
+                if offers, !isTargeted { Image(systemName: "plus").appFont(.headline).foregroundStyle(accent).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+            }
+            .padding(.top, lane.y - top)
+            .padding(.bottom, max(0, bottom - lane.bottom))
+            .contentShape(Rectangle())
+        return Group {
+            if offers {
+                Button { add(day, lane.meal) } label: { area }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add \(lane.meal.title)")
+                    .accessibilityIdentifier("board.space.\(id)")
+            } else {
+                // The date already offers this, so VoiceOver needn't stop at every space of every day.
+                area.onTapGesture { choose(day) }.accessibilityHidden(true)
+            }
         }
-        .buttonStyle(.plain)
         .frame(height: bottom - top)
         .overlay(alignment: .top) {
             if isTargeted, isEmpty {
@@ -201,9 +209,6 @@ struct WeekGrid<Piece: View>: View {
         }
         .dropDestination(for: BoardCard.self) { cards, _ in drop(cards, day, lane.meal, nil) } isTargeted: { target(id, $0) }
         .padding(.top, top)
-        .accessibilityLabel("Add \(lane.meal.title)")
-        .accessibilityHidden(!offers)
-        .accessibilityIdentifier("board.space.\(id)")
     }
 
     @ViewBuilder

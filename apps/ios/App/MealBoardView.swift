@@ -382,6 +382,10 @@ struct MealBoardView: View {
             .lands(order: piece.column, once: "plan")
             .accessibilityLabel(describe(entry, runs: runs, withDay: true))
             .accessibilityHint(isChosen ? "" : "Shows this day")
+            .accessibilityActions {
+                if !isChosen { Button("Open") { openMeal(entry) } }
+                Button("Remove") { Task { await library.removeWithUndo(entry) } }
+            }
     }
 
     private func chosenDate(_ entry: MealPlanEntry) -> Date { DayKey.date(from: entry.day, calendar: calendar) ?? chosenDay }
