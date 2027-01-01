@@ -68,6 +68,7 @@ struct RecipeDetailView: View {
     @State private var editingTags = false
     @State private var scale = 1.0
     @AppStorage(AppSettings.Key.ratingStyle) private var ratingStyleRaw = RatingStyle.favorites.rawValue
+    @AppStorage(AppSettings.Key.recentlyViewed) private var recentlyViewedRaw = ""
     @AppStorage(AppSettings.Key.suggestCleanups) private var suggestsCleanups = true
     private var ratingStyle: RatingStyle { RatingStyle(rawValue: ratingStyleRaw) ?? .favorites }
     private var scaled: Recipe { recipe.scaled(by: scale) }
@@ -234,6 +235,7 @@ struct RecipeDetailView: View {
         .task(id: heroPhotoStamp) { await sampleHeroTints() }
         .task(id: recipe.id) {
             guard previewSave == nil else { return }
+            recentlyViewedRaw = RecentlyViewed.adding(recipe.id, to: recentlyViewedRaw)
             shareThumbnail = await library.loadThumbnail(for: recipe.id)
             mealieURL = await MealieRecipeLink.url(for: recipe)
         }
