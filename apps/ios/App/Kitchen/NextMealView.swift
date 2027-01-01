@@ -79,7 +79,7 @@ struct NextMealView: View {
                 Text(line).appFont(.body).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
             if dish.showsTimer, let timer = timers.timers.filter({ $0.endsAt > now }).min(by: { $0.endsAt < $1.endsAt }) {
-                TimerWedge(timer: timer, fixedNow: fixedNow).padding(.top, 8)
+                TimerLine(timer: timer, fixedNow: fixedNow).padding(.top, 8)
             }
             if let recipe = dish.shopsFor, let line = ShoppingLine(recipe, groceries: library.groceries) {
                 shopping(line, recipe)
@@ -282,7 +282,7 @@ private struct MealTabs: View {
 }
 
 /// The soonest timer: what's left of it as a wedge, and as a time.
-private struct TimerWedge: View {
+private struct TimerLine: View {
     let timer: CookTimer
     let fixedNow: Date?
 
@@ -293,7 +293,7 @@ private struct TimerWedge: View {
     private func wedge(at now: Date) -> some View {
         let left = timer.remaining(at: now)
         return HStack(spacing: 12) {
-            Wedge(fraction: timer.duration > 0 ? Double(left) / Double(timer.duration) : 0)
+            TimerWedge(fraction: timer.duration > 0 ? Double(left) / Double(timer.duration) : 0)
                 .frame(width: 40, height: 40)
                 .background(.white.opacity(0.25), in: Circle())
             Text(formatTimer(left)).appFont(.title2, weight: .heavy).monospacedDigit().contentTransition(.numericText(countsDown: true))
@@ -301,18 +301,5 @@ private struct TimerWedge: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Timer, \(timer.label)")
         .accessibilityValue(Duration.seconds(left).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
-    }
-
-    private struct Wedge: Shape {
-        let fraction: Double
-
-        func path(in rect: CGRect) -> Path {
-            Path { path in
-                let center = CGPoint(x: rect.midX, y: rect.midY)
-                path.move(to: center)
-                path.addArc(center: center, radius: rect.width / 2, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * min(max(fraction, 0), 1)), clockwise: false)
-                path.closeSubpath()
-            }
-        }
     }
 }

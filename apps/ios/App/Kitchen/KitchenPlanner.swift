@@ -231,8 +231,7 @@ enum MenuThumbnail {
     }
 }
 
-/// Stands in for Settings' Meals & Notifications page, which brings its own way to set these times.
-struct MealtimesStandIn: View {
+struct MealtimesSheet: View {
     @SheetDismiss private var dismiss
     @AppStorage(AppSettings.Key.mealtimes) private var raw = ""
 

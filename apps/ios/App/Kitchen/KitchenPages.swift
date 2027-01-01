@@ -1,20 +1,19 @@
 import RecipeKit
 import SwiftUI
 
-/// A quiet row that opens a place: a food on its disc, a name and a line.
+/// A quiet row that opens a page: its picture, a name and a line.
 struct WellRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var hovered = false
     let title: String
     let detail: String
-    let food: Food
-    var paper: Paper?
+    let icon: PageIcon
     var showsChevron = false
 
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
         HStack(spacing: 12) {
-            FoodDisc(food: food, paper: paper, size: 40)
+            PageDisc(icon: icon)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).appFont(.body, weight: .semibold).lineLimit(isLarge ? 2 : 1).minimumScaleFactor(0.85)
                 Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.85)
@@ -42,12 +41,11 @@ struct WellRow: View {
 private struct PageLink: View {
     let title: String
     let count: String?
-    let food: Food
-    let paper: Paper
+    let icon: PageIcon
 
     var body: some View {
         VStack(spacing: 2) {
-            FoodDisc(food: food, paper: paper, size: 52).padding(.bottom, 6)
+            PageDisc(icon: icon, size: 52).padding(.bottom, 6)
             Text(title).appFont(.footnote, weight: .semibold)
             if let count {
                 Text(count).appFont(.caption).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
@@ -76,7 +74,7 @@ struct KitchenPages: View {
             if typeSize.isAccessibilitySize {
                 VStack(spacing: 10) {
                     ForEach(pages) { page in
-                        link(page) { WellRow(title: page.title, detail: detail(page), food: food(page).food, paper: food(page).paper) }
+                        link(page) { WellRow(title: page.title, detail: detail(page), icon: page.icon ?? .recipes) }
                     }
                 }
                 .padding(.horizontal, margin)
@@ -96,7 +94,7 @@ struct KitchenPages: View {
     private var discs: some View {
         HStack(alignment: .top, spacing: 10) {
             ForEach(pages) { page in
-                link(page) { PageLink(title: page.title, count: count(page), food: food(page).food, paper: food(page).paper) }
+                link(page) { PageLink(title: page.title, count: count(page), icon: page.icon ?? .recipes) }
             }
         }
     }
@@ -119,16 +117,6 @@ struct KitchenPages: View {
     private var groceriesLeft: Int { library.groceries.count { !$0.isChecked } }
     private var newPosts: Int { feeds.items(for: library.feeds).count { !feeds.isViewed($0.entry) } }
     private var newPostsText: String { newPosts > 99 ? "99+ new" : "\(newPosts) new" }
-
-    private func food(_ page: HomeSection) -> (food: Food, paper: Paper) {
-        switch page {
-        case .groceriesPage: (.radish, .pea)
-        case .discoverPage: (.kiwi, .sky)
-        case .planPage: (.egg, .lemon)
-        case .drinksPage: (.glass, .berry)
-        default: (.farfalle, .tomato)
-        }
-    }
 
     private func detail(_ page: HomeSection) -> String {
         switch page {

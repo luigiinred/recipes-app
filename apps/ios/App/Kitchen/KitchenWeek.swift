@@ -32,7 +32,7 @@ struct KitchenWeek: View {
             if week.isUnused {
                 SectionHeader(title: week.title).padding(.horizontal, margin)
                 Button { router.destination = .plan } label: {
-                    WellRow(title: "Plan", detail: "Give each \(week.meal.rawValue) a day", food: .lemon, showsChevron: true)
+                    WellRow(title: "Plan", detail: "Give each \(week.meal.rawValue) a day", icon: .plan, showsChevron: true)
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, margin)

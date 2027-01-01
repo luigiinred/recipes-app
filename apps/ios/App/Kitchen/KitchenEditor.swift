@@ -112,11 +112,12 @@ struct KitchenEditor: View {
                 .overlay { Text("Edit Kitchen").appFont(.headline).accessibilityAddTraits(.isHeader) }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
-                KitchenSectionsList(hasSidebar: hasSidebar)
+                KitchenSectionsList(hasSidebar: hasSidebar).themedCanvas()
             }
         } else {
             NavigationStack {
                 KitchenSectionsList(hasSidebar: hasSidebar)
+                    .themedCanvas()
                     .panelTitle("Edit Kitchen")
                     #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
@@ -163,6 +164,7 @@ private struct KitchenMenu: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appAccent) private var accent
+    @Environment(\.appearance) private var appearance
     @Environment(HomeBrowsing.self) private var browsing
     @State private var isEditing = false
     @State private var hasRoomBeside = false
@@ -218,7 +220,7 @@ private struct KitchenMenu: ViewModifier {
                     Divider()
                     KitchenEditor(hasSidebar: hasSidebar, isBeside: true) { isEditing = false }.frame(width: 360).tint(accent)
                 }
-                .background { Color(.systemGroupedBackground).ignoresSafeArea() }
+                .background { (appearance.canvas ?? Color(.systemGroupedBackground)).ignoresSafeArea() }
                 .transition(reduceMotion ? .opacity : .move(edge: .trailing))
             }
         }

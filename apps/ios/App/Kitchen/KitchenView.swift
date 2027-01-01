@@ -386,7 +386,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         case .allRecipes(let day, let meal, _): AddToPlanSheet(destination: .day(day), meal: meal)
         case .groceries(let recipe): AddToGroceriesSheet(recipe: recipe)
         case .anotherDay(let recipe): AddToCalendarSheet(recipe: recipe)
-        case .mealtimes: MealtimesStandIn()
+        case .mealtimes: MealtimesSheet()
         case .settings: SettingsView()
         }
     }

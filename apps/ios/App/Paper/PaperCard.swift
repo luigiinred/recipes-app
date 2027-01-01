@@ -74,49 +74,6 @@ private struct PaperCardLayout: Layout {
     }
 }
 
-/// A tile that opens one of the app's pages: its picture in the top right corner, a name, and an optional line under it.
-struct PaperTile: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let title: String
-    var detail: String?
-    let icon: PageIcon
-    var height: CGFloat = 108
-    var style: Font.TextStyle = .headline
-
-    var body: some View {
-        let paper = icon.paper
-        Group {
-            if typeSize.isAccessibilitySize {
-                HStack(spacing: 12) {
-                    words.padding(.vertical, 16)
-                    Spacer(minLength: 0)
-                    PageArt(icon: icon, size: 72)
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 8)
-                .frame(maxWidth: .infinity, minHeight: 72)
-            } else {
-                words
-                    .padding(16)
-                    .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .bottomLeading)
-                    .background(alignment: .topTrailing) { PageArt(icon: icon, size: height * 0.74) }
-            }
-        }
-        .foregroundStyle(paper.label)
-        .background(paper.fill)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var words: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).appFont(style, weight: .bold).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
-            if let detail { Text(detail).appFont(.subheadline).lineLimit(1) }
-        }
-    }
-}
-
 /// A food on its paper, filling the frame it's given: a thumbnail, or the space a photo would take.
 struct PaperPicture: View {
     @Environment(\.redactionReasons) private var redaction
