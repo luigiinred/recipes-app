@@ -18,12 +18,14 @@ final class PlanUITests: XCTestCase {
         _ = try library.recipes.save(Recipe(title: "Lentil Stew", ingredients: ["1 cup lentils"], steps: ["Stew."]))
     }
 
-    private func launch(pinsComingDays: Bool = true) {
+    private func launch(pinsComingDays: Bool = true, dinnerIsOver: Bool = false) {
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
+        // Dinner just before or after now, so the time the tests run doesn't matter.
+        app.launchArguments += ["-mealtimes", dinnerIsOver ? "dinner:0" : "dinner:1439"]
         // A launch argument outranks what the app saves, so it would hold the month button still.
-        if pinsComingDays { app.launchArguments += ["-planShowsMonth", "NO"] }
+        if pinsComingDays { app.launchArguments += ["-comingUpShowsMonth", "NO"] }
         app.launch()
         openPlan()
         XCTAssertTrue(element("board.upNext").waitForExistence(timeout: 15), "Plan opens with Up Next on the page")
@@ -137,6 +139,28 @@ final class PlanUITests: XCTestCase {
         press(app.buttons["board.add.\(day(2))"].firstMatch)
         XCTAssertTrue(app.searchFields["Search recipes or type a meal"].waitForExistence(timeout: 5), "each day can take a meal of its own")
     }
+
+    func testOnceDinnerIsOverTomorrowIsOffered() throws {
+        launch(dinnerIsOver: true)
+        XCTAssertTrue(app.buttons["board.add.\(day(1))"].firstMatch.waitForExistence(timeout: 5), "tomorrow stands apart from the folded days")
+        press(app.buttons["board.plan.Queued Curry"].firstMatch)
+        waitFor({ try self.plan().contains { $0.title == "Queued Curry" && $0.day == self.day(1) } }, "and takes the next dish")
+    }
+
+    #if os(iOS)
+    func testLeftoversCanBeRemovedOnTheirOwn() throws {
+        let stew = try XCTUnwrap(recipe("Lentil Stew"))
+        for offset in 0...1 { try Library(root: root).mealPlan.save(MealPlanEntry(recipeID: stew.id, title: stew.title, day: day(offset), meal: .dinner)) }
+        launch()
+        let joined = card("Lentil Stew", in: "board.day.\(today)")
+        XCTAssertTrue(joined.waitForExistence(timeout: 5))
+        joined.press(forDuration: 1.2)
+        press(app.buttons["Remove Leftovers"].firstMatch)
+        waitFor({ try self.plan().map(\.day) == [self.today] }, "only the day it's cooked stays")
+        press(app.buttons["Undo"].firstMatch)
+        waitFor({ try self.plan().count == 2 }, "and they come back")
+    }
+    #endif
 
     func testTheMonthAddsToAnyDay() throws {
         launch(pinsComingDays: false)

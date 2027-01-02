@@ -47,8 +47,8 @@ struct AppScreenSnapshotTests {
 
     @Test("iPad: Plan, the month")
     func iPadPlan() {
-        SampleData.defaults.set(true, forKey: "planShowsMonth")
-        defer { SampleData.defaults.removeObject(forKey: "planShowsMonth") }
+        SampleData.defaults.set(true, forKey: "comingUpShowsMonth")
+        defer { SampleData.defaults.removeObject(forKey: "comingUpShowsMonth") }
         assertPageSnapshots(of: RootView(tab: .plan), inNavigationStack: false, coverage: .iPad)
     }
 

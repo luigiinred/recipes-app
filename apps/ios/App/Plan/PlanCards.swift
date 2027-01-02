@@ -104,6 +104,8 @@ struct PlanDishCard: View {
     private let palette = RecipePalette()
     let entry: MealPlanEntry
     let recipe: Recipe?
+    /// Whether a circle to check it off sits on its corner.
+    var hasMark = false
     let detail: String
     let height: CGFloat
     @State private var wordsHeight: CGFloat = 0
@@ -113,7 +115,7 @@ struct PlanDishCard: View {
     var body: some View {
         let look = DishLook(KitchenDish(title: entry.title, recipe: recipe, entry: entry, dishName: entry.title), library: library, palette: palette, scheme: scheme)
         VStack(alignment: .leading, spacing: 3) {
-            Text(recipe?.title ?? entry.title).appFont(.title3, weight: .heavy).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+            Text(recipe?.title ?? entry.title).appFont(.title3, weight: .heavy).lineLimit(typeSize.isAccessibilitySize ? 5 : look.food == nil ? 2 : 3)
             Text(detail).appFont(.subheadline, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
         }
         .foregroundStyle(look.label)
@@ -137,13 +139,15 @@ struct PlanDishCard: View {
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.large, style: .continuous) }
-    private var foodSize: CGFloat { 104 }
+    private var foodSize: CGFloat { hasMark ? 76 : 104 }
 
     @ViewBuilder
     private func backdrop(_ look: DishLook) -> some View {
         if let food = look.food {
-            look.band.overlay(alignment: .trailing) { FoodArt(food, size: foodSize, angle: look.tilt).padding(.trailing, 12) }
-                .accessibilityHidden(true)
+            look.band.overlay(alignment: hasMark ? .bottomTrailing : .trailing) {
+                FoodArt(food, size: foodSize, angle: look.tilt).padding(.trailing, 12).padding(.bottom, hasMark ? 8 : 0)
+            }
+            .accessibilityHidden(true)
         } else if let recipe {
             GeometryReader { space in
                 PhotoBand(band: look.band, reflection: look.reflection, axis: .vertical, words: max(space.size.height - wordsHeight, 1), grows: false) { RecipeImageView(recipe: recipe) }
@@ -193,6 +197,7 @@ struct PlanMealLine: View {
             Text(title).fontWeight(.semibold).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         }
         .appFont(.subheadline)
+        .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .contentShape(.dragPreview, RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
@@ -225,30 +230,36 @@ struct PlanFreeLine: View {
     }
 }
 
-/// Tonight with nothing on it yet: foods set down on paper, and what to do about it.
-struct PlanTonightCard: View {
+/// The next night with nothing on it: foods set down on paper, and what to do about it.
+struct PlanOpenCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
-    let meal: Meal
+    let title: String
     let hint: String
     let height: CGFloat
 
     private static let foods: [(food: Food, share: CGFloat, angle: Double)] = [(.farfalle, 1, -9), (.tomato, 0.84, 11), (.basil, 0.8, 24)]
 
     var body: some View {
-        let art = height * 0.44
         VStack(alignment: .leading, spacing: 3) {
             if !typeSize.isAccessibilitySize {
-                HStack(spacing: -art * 0.04) {
-                    ForEach(Array(Self.foods.enumerated()), id: \.offset) { order, piece in
-                        FoodArt(piece.food, size: art * piece.share, angle: .degrees(piece.angle))
-                            .lands(order: order, once: "plan.tonight.\(order)")
+                GeometryReader { space in
+                    let art = min(height * 0.44, space.size.width / 2.7)
+                    HStack(spacing: -art * 0.04) {
+                        ForEach(Array(Self.foods.enumerated()), id: \.offset) { order, piece in
+                            FoodArt(piece.food, size: art * piece.share, angle: .degrees(piece.angle))
+                                .lands(order: order, once: "plan.tonight.\(order)")
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityHidden(true)
             }
-            Text(meal == .dinner ? "Nothing for tonight" : "Nothing for \(meal.rawValue)").appFont(.title3, weight: .heavy)
-            Text(hint).appFont(.subheadline, weight: .semibold)
+            Text(title).appFont(.title3, weight: .heavy)
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
+                Text(hint).appFont(.subheadline, weight: .semibold)
+                Spacer(minLength: 0)
+                Image(systemName: "plus").appFont(.headline).accessibilityHidden(true)
+            }
         }
         .foregroundStyle(Paper.sky.label)
         .multilineTextAlignment(.leading)

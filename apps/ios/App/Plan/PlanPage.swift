@@ -21,7 +21,7 @@ struct PlanPage: View {
     @AppStorage(AppSettings.Key.hiddenMeals) private var hiddenMeals = ""
     @AppStorage(AppSettings.Key.mealtimes) private var mealtimes = ""
     @AppStorage(AppSettings.Key.weekStart) private var weekStart = AppSettings.WeekStart.system.rawValue
-    @AppStorage("planShowsMonth") private var showsMonth = false
+    @AppStorage("comingUpShowsMonth") private var showsMonth = false
     let open: (UUID) -> Void
 
     @State private var clock = Date()
@@ -70,8 +70,11 @@ struct PlanPage: View {
         calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now) > Mealtimes(rawValue: mealtimes)[meal]
     }
 
+    /// The first night there's still time to plan, which gets the inviting card when it's free.
+    private var offered: Date { todayIsOver ? day(1) : today }
+
     private func agenda(from first: Date, through last: Date) -> [PlanAgenda.Row] {
-        PlanAgenda(library.mealPlan, from: first, through: last, leading: meal, apart: unfolded.union([key(today)]), calendar: calendar) {
+        PlanAgenda(library.mealPlan, from: first, through: last, leading: meal, apart: unfolded.union([key(today), key(offered)]), calendar: calendar) {
             library.recipe(id: $0.recipeID)?.totalMinutes
         }.rows
     }
@@ -125,13 +128,13 @@ struct PlanPage: View {
             if fold != nil || (space.size.width >= 600 && !typeSize.isAccessibilitySize), !windowSearchIsShowing {
                 let side = min(max(space.size.width * 0.38, 270), 400)
                 HStack(spacing: 0) {
-                    scroll { days(margin: 20) }.frame(width: fold?.minX ?? space.size.width - side)
+                    scroll(movesTitle: true) { days(margin: 20) }.frame(width: fold?.minX ?? space.size.width - side)
                     if let fold { Color.clear.frame(width: fold.width) }
-                    scroll { upNext(isColumn: true, margin: 20).padding(.trailing, isShort ? 0 : 8) }
+                    scroll { upNext(isColumn: true, margin: 20, isNarrow: !isShort && (fold.map { space.size.width - $0.maxX } ?? side) < 300).padding(.trailing, isShort ? 0 : 8) }
                         .frame(maxWidth: .infinity)
                 }
             } else {
-                scroll {
+                scroll(movesTitle: true) {
                     VStack(alignment: .leading, spacing: section) {
                         days(margin: 20)
                         upNext(isColumn: false, margin: 20)
@@ -186,8 +189,9 @@ struct PlanPage: View {
     private var toolbar: some ToolbarContent {
         #if os(iOS)
         ToolbarItem(placement: .principal) {
-            Text(title).appFont(.headline).opacity(isShort || titleIsAway ? 1 : 0).animation(Motion.turn, value: titleIsAway)
-                .accessibilityHidden(!isShort && !titleIsAway)
+            let shows = titleIsAway || (isShort && !showsMonth)
+            Text(title).appFont(.headline).opacity(shows ? 1 : 0).animation(Motion.turn, value: titleIsAway)
+                .accessibilityHidden(!shows)
         }
         #endif
         if isShort, !showsMonth, !earlier.isEmpty {
@@ -206,7 +210,7 @@ struct PlanPage: View {
         }
     }
 
-    private func scroll(@ViewBuilder _ content: @escaping () -> some View) -> some View {
+    private func scroll(movesTitle: Bool = false, @ViewBuilder _ content: @escaping () -> some View) -> some View {
         ScrollViewReader { reader in
             ScrollView {
                 content()
@@ -214,7 +218,7 @@ struct PlanPage: View {
                     .padding(.bottom, 24)
             }
             .scrollIndicators(.never)
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, away in titleIsAway = away }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, away in if movesTitle { titleIsAway = away } }
             .onChange(of: showsEarlier) {
                 guard showsEarlier, let last = earlier.last else { return }
                 Task { withAnimation(Motion.turn) { reader.scrollTo(last.id, anchor: .top) } }
@@ -222,9 +226,9 @@ struct PlanPage: View {
         }
     }
 
-    private func upNext(isColumn: Bool, margin: CGFloat) -> some View {
-        let next = PlanAgenda.nextOpen(for: meal, in: library.mealPlan, from: todayIsOver ? day(1) : today, calendar: calendar)
-        return PlanUpNext(isColumn: isColumn, margin: margin, next: (next, name(next)), choices: choices, editor: editor, open: openRecipe,
+    private func upNext(isColumn: Bool, margin: CGFloat, isNarrow: Bool = false) -> some View {
+        let next = PlanAgenda.nextOpen(for: meal, in: library.mealPlan, from: offered, calendar: calendar)
+        return PlanUpNext(isColumn: isColumn, isNarrow: isNarrow, margin: margin, next: (next, name(next)), choices: choices, editor: editor, open: openRecipe,
                           openNote: { openNote = $0 }, add: { adding = .upNext }, dragging: $dragging, target: $target)
             .padding(.top, isColumn && !isShort ? 8 : 0)
     }
@@ -240,7 +244,8 @@ struct PlanPage: View {
     }
 
     private func days(margin: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 28 : 16) {
+        let runs = PlanRuns(library.mealPlan, calendar: calendar)
+        return VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 28 : 16) {
             if !isShort || showsMonth {
                 let arrangement = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
                 arrangement {
@@ -259,10 +264,10 @@ struct PlanPage: View {
                     .padding(.horizontal, -8)
                     .padding(.bottom, 8)
                     .rises(once: "plan.month")
-                ForEach(agenda(from: chosenDay, through: chosenDay)) { row($0) }
+                ForEach(agenda(from: chosenDay, through: chosenDay)) { row($0, runs) }
             } else {
-                if showsEarlier { ForEach(earlier) { row($0) } }
-                ForEach(coming) { row($0) }
+                if showsEarlier { ForEach(earlier) { row($0, runs) } }
+                ForEach(coming) { row($0, runs) }
             }
         }
         .padding(.leading, typeSize.isAccessibilitySize ? margin : margin - 8)
@@ -284,11 +289,11 @@ struct PlanPage: View {
 
     private func aim(_ id: String, _ isOn: Bool) { target = isOn ? id : target == id ? nil : target }
 
-    private func row(_ row: PlanAgenda.Row) -> some View {
+    private func row(_ row: PlanAgenda.Row, _ runs: PlanRuns) -> some View {
         let dates = row.days.map(date), isToday = row.days[0] == key(today), isPast = dates[0] < today
         return PlanDayRow(id: row.id, days: dates, isFolded: row.isFolded, isToday: isToday, isTargeted: target == row.id,
                           add: row.isFree || row.days.count > 1 ? nil : { adding = .day(dates[0]) }) {
-            if row.isFree { free(row, dates, isToday: isToday) } else { planned(row, isToday: isToday, isPast: isPast) }
+            if row.isFree { free(row, dates, isToday: isToday) } else { planned(row, runs, isToday: isToday, isPast: isPast) }
         }
         .modifier(DayDrop(days: dates, isJoined: !row.isFree && dates.count > 1, drop: { cards, day in
             editor.drop(cards, on: day, leading: row.dishes.first { $0.day == key(day) })
@@ -302,29 +307,34 @@ struct PlanPage: View {
         .id(row.id)
     }
 
+    private var openTitle: String {
+        guard offered == today else { return "Nothing for \(offered.formatted(.dateTime.weekday(.wide)))" }
+        return meal == .dinner ? "Nothing for tonight" : "Nothing for \(meal.rawValue)"
+    }
+
     @ViewBuilder
     private func free(_ row: PlanAgenda.Row, _ dates: [Date], isToday: Bool) -> some View {
-        let offersTonight = isToday && !todayIsOver
+        let isOffered = dates == [offered]
         Button {
             if row.isFolded { unfolded.formUnion(row.days) } else { adding = .day(dates[0], meal) }
         } label: {
-            if offersTonight {
-                PlanTonightCard(meal: meal, hint: library.upNext.isEmpty ? "Find something to cook." : "Pick something from Up Next.", height: isShort ? 170 : 220)
+            if isOffered {
+                PlanOpenCard(title: openTitle, hint: library.upNext.isEmpty ? "Find something to cook." : "Pick something from Up Next.", height: isShort ? 170 : 220)
             } else {
                 PlanFreeLine(title: isToday ? "Nothing planned" : PlanFreeLine.title(row.days.count, meal), isFolded: row.isFolded)
             }
         }
         .buttonStyle(.plain)
-        .modifier(FreeEntrance(name: "plan.free.\(row.id)", isCard: offersTonight))
+        .modifier(FreeEntrance(name: "plan.free.\(row.id)", isCard: isOffered))
         .accessibilityHint(row.isFolded ? "Shows each day" : "Adds a meal")
         .accessibilityIdentifier(row.isFolded ? "board.free.\(row.id)" : "board.add.\(row.id)")
     }
 
-    private func planned(_ row: PlanAgenda.Row, isToday: Bool, isPast: Bool) -> some View {
-        let entry = row.dishes[0], recipe = library.recipe(id: entry.recipeID), runs = PlanRuns(library.mealPlan, calendar: calendar)
+    private func planned(_ row: PlanAgenda.Row, _ runs: PlanRuns, isToday: Bool, isPast: Bool) -> some View {
+        let entry = row.dishes[0], recipe = library.recipe(id: entry.recipeID)
         return VStack(alignment: .leading, spacing: 0) {
-            mealButton(entry) {
-                PlanDishCard(entry: entry, recipe: recipe, detail: detail(row, runs), height: isShort ? 160 : isToday ? 216 : isPast ? 120 : 172)
+            mealButton(entry, leftovers: Array(row.dishes.dropFirst())) {
+                PlanDishCard(entry: entry, recipe: recipe, hasMark: canBeMade(entry), detail: detail(row, runs), height: isShort ? 160 : isToday ? 216 : isPast ? 120 : 172)
                     .zoomSource(recipe, cornerRadius: Radius.large)
             }
             .overlay(alignment: .topTrailing) { made(entry, isOnPhoto: true).padding(6) }
@@ -357,10 +367,13 @@ struct PlanPage: View {
         }
     }
 
+    private func canBeMade(_ entry: MealPlanEntry) -> Bool { date(entry.day) <= today && library.recipe(id: entry.recipeID) != nil }
+
     @ViewBuilder
     private func made(_ entry: MealPlanEntry, isOnPhoto: Bool) -> some View {
-        if date(entry.day) <= today, library.recipe(id: entry.recipeID) != nil {
+        if canBeMade(entry) {
             MadeItButton(title: title(entry), isMade: editor.isMade(entry), isOnPhoto: isOnPhoto) { editor.toggleMade(entry) }
+                .opacity(dragging == .meal(entry.id) ? 0 : 1)
         }
     }
 
@@ -401,7 +414,7 @@ struct PlanPage: View {
     }
 
     /// Whatever a meal looks like, it opens, drags and offers the same menu.
-    private func mealButton(_ entry: MealPlanEntry, @ViewBuilder label: () -> some View) -> some View {
+    private func mealButton(_ entry: MealPlanEntry, leftovers: [MealPlanEntry] = [], @ViewBuilder label: () -> some View) -> some View {
         let recipe = library.recipe(id: entry.recipeID)
         return Button {
             #if os(macOS)
@@ -432,8 +445,9 @@ struct PlanPage: View {
                     Button("Plan Leftovers Tomorrow", systemImage: "takeoutbag.and.cup.and.straw") { Task { await library.planLeftovers(of: entry, calendar: calendar) } }
                 }
                 Button("Add Another Meal", systemImage: "plus") { adding = .day(date(entry.day)) }
-                Button("Back to Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") { Task { await library.unplan(entry) } }
+                Button("Back to Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") { KitchenPlanner(library: library, cook: cook).skip(entry) }
                 Divider()
+                if !leftovers.isEmpty { Button("Remove Leftovers", systemImage: "takeoutbag.and.cup.and.straw", role: .destructive) { editor.remove(leftovers) } }
                 Button("Remove", systemImage: "trash", role: .destructive) { Task { await library.removeWithUndo(entry) } }
             }
     }

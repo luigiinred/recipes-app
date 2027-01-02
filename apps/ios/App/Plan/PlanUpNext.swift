@@ -9,6 +9,8 @@ struct PlanUpNext: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// A list down the page's side, rather than a row under the days.
     let isColumn: Bool
+    /// Every button goes under its words, so rows match where only some would fit beside them.
+    var isNarrow = false
     let margin: CGFloat
     /// Where the buttons send a dish, and what they call it.
     let next: (day: Date, name: String)
@@ -94,10 +96,12 @@ struct PlanUpNext: View {
                     .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                     .zoomSource(recipe(item), cornerRadius: Radius.small)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.title).appFont(.body, weight: .semibold).lineLimit(isLarge ? 4 : 2)
+                    Text(item.title).appFont(.body, weight: .semibold).lineLimit(isLarge ? 4 : isNarrow ? 3 : 2)
                     let words = Text(detail(item) ?? " ").appFont(.subheadline).foregroundStyle(.secondary)
                     if isLarge {
                         words.padding(.bottom, 60)
+                    } else if isNarrow {
+                        words.padding(.bottom, 46)
                     } else {
                         // Keeps the words clear of the button laid over the row's foot.
                         ViewThatFits(in: .horizontal) {
@@ -147,7 +151,7 @@ struct PlanUpNext: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("board.card.\(item.title)")
             .accessibilityAction(named: "Remove from Up Next") { editor.remove(item) }
-            .movable(recipe(item) == nil ? .note(item.id) : .recipe(item.id), dragging: $dragging) { PlanDragPreview(title: item.title, recipe: recipe(item)).dragPreviewEnvironment(library, accent: accent, appearance: appearance) }
+            .movable(card(for: item), dragging: $dragging) { PlanDragPreview(title: item.title, recipe: recipe(item)).dragPreviewEnvironment(library, accent: accent, appearance: appearance) }
             .contextMenu { menu(item) }
     }
 
@@ -158,7 +162,9 @@ struct PlanUpNext: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Plan \(item.title) for \(next.day.formatted(.dateTime.weekday(.wide)))")
+        .opacity(dragging == card(for: item) ? 0 : 1)
+        .accessibilityLabel("Plan \(item.title) for \(next.day.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
+        .accessibilityInputLabels([next.name, "Plan \(item.title)"])
         .accessibilityIdentifier("board.plan.\(item.title)")
     }
 
@@ -185,6 +191,7 @@ struct PlanUpNext: View {
         Button("Remove from Up Next", systemImage: "minus.circle", role: .destructive) { editor.remove(item) }
     }
 
+    private func card(for item: UpNextItem) -> BoardCard { recipe(item) == nil ? .note(item.id) : .recipe(item.id) }
     private func recipe(_ item: UpNextItem) -> Recipe? { if case .recipe(let recipe) = item { recipe } else { nil } }
     private func detail(_ item: UpNextItem) -> String? { recipe(item).map { $0.totalMinutes.map(NextMeal.duration) } ?? "No recipe yet" }
 

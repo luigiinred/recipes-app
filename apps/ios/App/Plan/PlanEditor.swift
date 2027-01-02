@@ -35,7 +35,7 @@ struct PlanEditor {
             Haptic.drop.play()
             Task {
                 let undo = await library.undoable { await library.plan(note, on: day, meal: meal) }
-                ToastCenter.shared.show("\(meal.title) on \(day.formatted(.dateTime.weekday(.wide))) is \(note.title)", symbol: "calendar.badge.checkmark", undo: undo)
+                ToastCenter.shared.show("\(meal.title) on \(KitchenPlanner.name(of: day)) is \(note.title)", symbol: "calendar.badge.checkmark", undo: undo)
             }
         }
     }
@@ -44,6 +44,13 @@ struct PlanEditor {
         Task {
             await library.removeFromUpNext(item)
             ToastCenter.shared.show("Removed “\(item.title)” from Up Next", symbol: "minus.circle.fill") { await library.restoreToUpNext(item) }
+        }
+    }
+
+    func remove(_ leftovers: [MealPlanEntry]) {
+        Task {
+            let undo = await library.undoable { for entry in leftovers { await library.remove(entry) } }
+            ToastCenter.shared.show("Removed the leftovers", symbol: "trash", undo: undo)
         }
     }
 
