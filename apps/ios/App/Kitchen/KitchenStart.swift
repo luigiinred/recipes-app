@@ -23,7 +23,7 @@ struct KitchenStart: View {
                 .fruitRefreshable { await refresh() }
                 .task { for await path in NWPathMonitor() { isOffline = path.status == .unsatisfied } }
         } else {
-            GeometryReader { space in first(space) }.fruitRefreshable { await refresh() }
+            GeometryReader { space in first(space) }.fruitRefreshable(fruit: .watermelon) { await refresh() }
         }
     }
 

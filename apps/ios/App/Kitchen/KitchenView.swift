@@ -164,7 +164,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         if case .beside(let side, let fold) = arrangement {
             beside(shown, space, side: side, fold: fold)
         } else {
-            scroll(inset: leads ? space.safeAreaInsets.top : 0) {
+            scroll(inset: leads ? space.safeAreaInsets.top : 0, fruit: leads ? shown.page?.look.pulledFruit : nil) {
                 if leads {
                     top(shown, style: style(arrangement, space), width: space.size.width + bar, insets: space.safeAreaInsets, room: room(space))
                         .overlay(alignment: .top) { statusShade(shown.page?.look) }
@@ -224,12 +224,12 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     /// Before a theme sets one, the page is the system's background, which has to be drawn where the dish's color runs behind it.
     private var canvas: AnyShapeStyle { appearance.canvas.map(AnyShapeStyle.init) ?? AnyShapeStyle(.background) }
 
-    private func scroll(inset: CGFloat, @ViewBuilder content: () -> some View) -> some View {
+    private func scroll(inset: CGFloat, fruit: SliceMotion.Fruit? = nil, @ViewBuilder content: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content() }
         }
         .modifier(KeptScroll(browsing: browsing))
-        .fruitRefreshable(inset: inset) {
+        .fruitRefreshable(inset: inset, fruit: fruit ?? .orange) {
             await refresh()
             choosePages(keepingPlace: true)
         }
