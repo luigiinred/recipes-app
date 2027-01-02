@@ -12,25 +12,38 @@ struct DiscoverSnapshotTests {
         assertPageSnapshots(of: RecipesHomeView(selection: .constant(nil)).environment(HomeBrowsing()).environmentObject(SampleData.discover()))
     }
 
-    @Test("iPad recipes home has a Discover tile and sidebar row")
+    @Test("iPad recipes home with a friend's cookbook followed")
     func iPadHome() {
         assertPageSnapshots(of: RootView(tab: .recipes).environmentObject(SampleData.discover()), inNavigationStack: false, coverage: .iPad)
     }
 
-    @Test("a category on the shared server")
-    func category() {
-        assertPageSnapshots(of: page(.collection(.category("Dinner"))))
+    @Test("a friend's link opens Discover on their cookbook")
+    func friendsLink() {
+        assertPageSnapshots(of: OpenedFriendsLink().environmentObject(SampleData.discover()), inNavigationStack: false, coverage: .adaptive)
     }
     #endif
 
-    @Test("the shared server's recipes, read-only")
-    func serverHome() {
-        assertPageSnapshots(of: page(.home))
+    @Test("a friend's cookbook, chosen by name")
+    func cookbook() {
+        assertPageSnapshots(of: DiscoverPage(selected: .cookbook(SampleData.discoverSource.id)).environmentObject(SampleData.discover()))
     }
 
-    @Test("a shared recipe offers to add it to yours")
+    @Test("a friend's recipe offers to save it")
     func recipe() {
-        assertPageSnapshots(of: page(.recipe(SampleData.chili.id)))
+        let found = FoundRecipe(recipe: SampleData.chili, in: SampleData.discoverSource)
+        let read = ImportResult(recipe: SampleData.chili, imageData: SampleData.images[SampleData.chili.id])
+        assertPageSnapshots(of: FoundRecipePage(found: found, result: read).environmentObject(RecipeLibrary(recipes: [])).environmentObject(SampleData.discover()))
+    }
+
+    @Test("a friend's link asks before following")
+    func followCookbook() throws {
+        let link = try #require(SampleData.discoverSource.link)
+        assertPageSnapshots(of: FriendsLinkSheet(link: link).environmentObject(SampleData.discover()), inNavigationStack: false, coverage: .sheet)
+    }
+
+    @Test("everything followed, cookbooks first")
+    func following() {
+        assertPageSnapshots(of: FollowingPage().environmentObject(SampleData.discover()), coverage: .screen)
     }
 
     @Test("Mealie settings list the Discover servers")
@@ -41,7 +54,7 @@ struct DiscoverSnapshotTests {
         )
     }
 
-    @Test("Mealie sharing offers three links and lists the servers")
+    @Test("Mealie sharing leads to a link and to the cookbooks you follow")
     func sharing() {
         let mealie = MealieSyncController(previewing: .idle, address: "https://mealie.example.com", username: "timmy")
         assertPageSnapshots(
@@ -50,15 +63,15 @@ struct DiscoverSnapshotTests {
         )
     }
 
-    @Test("Add Server asks only for an address, with the token optional")
-    func addServer() {
-        assertPageSnapshots(of: AddDiscoverSheet().environmentObject(SampleData.discover()), inNavigationStack: false, coverage: .sheet)
+    @Test("following a cookbook asks for an address, a name and maybe a key")
+    func connect() {
+        assertPageSnapshots(of: ConnectCookbookSheet().environmentObject(SampleData.discover()), inNavigationStack: false, coverage: .sheet)
     }
 
-    @Test("each share link says what it gives and can be sent, copied or opened here", arguments: MealieLink.Kind.shareable)
-    func shareLink(_ kind: MealieLink.Kind) {
-        let link = MealieLink(server: URL(string: "https://mealie.example.com")!, token: "sample-token", kind: kind)
-        assertPageSnapshots(of: MealieShareLinkSheet(link: link), named: kind.rawValue, inNavigationStack: false, coverage: .sheet)
+    @Test("sharing says what a friend can do, and never shows the link", arguments: MealieLink.Kind.shareable)
+    func share(_ kind: MealieLink.Kind) {
+        let mealie = MealieSyncController(previewing: .idle, address: "https://mealie.example.com", username: "sam")
+        assertPageSnapshots(of: ShareCookbookSheet(kind: kind).environmentObject(mealie), named: kind.rawValue, inNavigationStack: false, coverage: .sheet)
     }
 
     @Test("an invite link asks for the new user's account")
@@ -76,14 +89,18 @@ struct DiscoverSnapshotTests {
                 .environmentObject(SampleData.discover())
         )
     }
-
-    @Test("the Discover tab lists Mealie servers")
-    func discoverTab() {
-        assertPageSnapshots(of: FeedStreamView().environmentObject(SampleData.discover()))
-    }
     #endif
+}
 
-    private func page(_ route: DiscoverRoute) -> some View {
-        DiscoverPage(sourceID: SampleData.discoverSource.id, route: route) { _ in }.environmentObject(SampleData.discover())
+#if os(iOS)
+/// Opening a link uses it up, so each canvas needs a router of its own.
+private struct OpenedFriendsLink: View {
+    @StateObject private var router = AppRouter()
+
+    var body: some View {
+        RootView()
+            .environmentObject(router)
+            .onAppear { router.open(cookbook: SampleData.discoverSource.id) }
     }
 }
+#endif

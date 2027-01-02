@@ -477,6 +477,7 @@ struct RecipeEditorView: View {
         recipe.stepImages = kept.contains { $0.line.imageID != nil } ? kept.map(\.line.imageID) : []
         recipe.tags = tags
         let trimmedSource = source.trimmingCharacters(in: .whitespaces)
+        if trimmedSource != recipe.sourceURL ?? "" { recipe.sourceName = nil }
         recipe.sourceURL = trimmedSource.isEmpty ? nil : trimmedSource
         recipe.notes = notes
         recipe.isFavorite = isFavorite

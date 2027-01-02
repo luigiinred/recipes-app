@@ -51,4 +51,19 @@ final class MealieBrowserTests: XCTestCase {
         XCTAssertTrue(copy.timeline.isEmpty)
         XCTAssertFalse(copy.isFavorite)
     }
+
+    func testCopyKeepsTheOriginalAddressAndOtherwisePointsAtItsPage() throws {
+        var recipe = try XCTUnwrap(MealieBrowser.entry(from: summary())).recipe
+        let page = URL(string: "https://mealie.example.com/g/home/r/tomato-soup")!
+        XCTAssertEqual(MealieBrowser.copy(of: recipe, page: page, from: "Sam's Cookbook").sourceURL, page.absoluteString)
+        XCTAssertEqual(MealieBrowser.copy(of: recipe, page: page, from: "Sam's Cookbook").sourceName, "Sam's Cookbook")
+        recipe.sourceURL = "https://example.com/soup"
+        XCTAssertEqual(MealieBrowser.copy(of: recipe, page: page).sourceURL, "https://example.com/soup")
+    }
+
+    func testARecipesPageNeverCarriesTheKey() async {
+        let server = URL(string: "https://sam:hunter2@mealie.example.com/food?key=sesame")!
+        let page = await MealieBrowser(server: server, token: "sesame", group: "home").page(slug: "tomato-soup").absoluteString
+        XCTAssertEqual(page, "https://mealie.example.com/food/g/home/r/tomato-soup")
+    }
 }

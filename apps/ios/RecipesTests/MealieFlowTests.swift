@@ -42,12 +42,16 @@ struct MealieFlowTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let mine = RecipeLibrary(opening: Library(root: root))
-        await catalog.add(browsed.id, to: mine)
+        let found = FoundRecipe(recipe: browsed, in: source)
+        try await mine.found.save(found) { try await catalog.copy(of: browsed.id) }
+        try await mine.found.save(found) { try await catalog.copy(of: browsed.id) }
 
-        #expect(catalog.problem == nil)
-        #expect(catalog.added.contains(browsed.id))
         let copy = try #require(mine.recipes.first)
         #expect(mine.recipes.count == 1)
+        #expect(mine.found.state(of: found) == .saved(copy.id))
+        #expect(copy.sourceName == "mealie.test")
+        #expect(copy.sourceURL?.hasPrefix("https://mealie.test/") == true)
+        #expect(copy.sourceURL?.contains(shared) == false)
         #expect(copy.id != browsed.id)
         #expect(copy.title == "Smoky Chili")
         #expect(copy.steps == ["Simmer for 20 minutes."])
@@ -96,6 +100,44 @@ struct MealieFlowTests {
         #expect(discover.sources.map(\.name) == ["Friend's view"])
     }
 
+    @Test("a friend's link is followed once, and a newer one replaces its key")
+    func friendsLinkFollowedOnce() async throws {
+        let discover = DiscoverController(previewing: [], session: session)
+        let first = try await discover.follow(MealieLink(server: server, token: "one", kind: .discover))
+        #expect(try await discover.follow(MealieLink(server: server, token: "one", kind: .discover)).id == first.id)
+        let renewed = try await discover.follow(MealieLink(server: server, token: "two", kind: .discover))
+        #expect(renewed.id == first.id)
+        #expect(discover.sources.map(\.token) == ["two"])
+        #expect(try await discover.follow(MealieLink(server: server, token: "token-for-tester", kind: .discover)).id != first.id)
+
+        let open = try await discover.follow(MealieLink(server: server, token: "", kind: .discover, group: "home"))
+        #expect(try await discover.follow(MealieLink(server: server, token: "", kind: .discover)).id == open.id)
+        #expect(discover.sources.count == 3)
+    }
+
+    @Test("an old key says so, and a new one brings the cookbook back where it was")
+    func replacedKey() async throws {
+        let discover = DiscoverController(previewing: [], session: session)
+        let source = try await discover.add(address: server.absoluteString, token: "friend", label: "Sam's Cookbook")
+        let other = try await discover.add(address: server.absoluteString, token: "owner")
+        FakeMealieServer.expired = ["Bearer friend"]
+        let catalog = try #require(discover.catalog(for: source.id))
+        await catalog.load()
+        #expect(catalog.isDenied)
+
+        await #expect(throws: MealieError.unauthorized) { try await discover.replaceKey(of: source, with: "friend") }
+        try await discover.replaceKey(of: source, with: "fresh")
+        #expect(discover.sources.map(\.id) == [source.id, other.id])
+        #expect(discover.sources.first?.name == "Sam's Cookbook")
+        let reopened = try #require(discover.catalog(for: source.id))
+        await reopened.load()
+        #expect(reopened.state == .loaded)
+
+        discover.remove(source)
+        discover.restore(source, at: 0)
+        #expect(discover.sources.map(\.id) == [source.id, other.id])
+    }
+
     @Test("an invite link signs up a new user who then gets a token of their own")
     func inviteLink() async throws {
         let invitation = try await MealieClient(server: server, token: "owner", session: session).createInvitation()
@@ -123,11 +165,13 @@ private final class FakeMealieServer: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requests: [Request] = []
     nonisolated(unsafe) static var isPublic = true
     nonisolated(unsafe) static var registeredWith: String?
+    nonisolated(unsafe) static var expired: Set<String> = []
 
     static func reset() {
         requests = []
         isPublic = true
         registeredWith = nil
+        expired = []
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -176,7 +220,7 @@ private final class FakeMealieServer: URLProtocol, @unchecked Sendable {
             let json = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
             registeredWith = json?["groupToken"] as? String
             return (201, ["id": "u-tester", "username": "tester"])
-        case _ where !signedIn:
+        case _ where !signedIn || expired.contains(authorization ?? ""):
             return (401, ["detail": "Not authenticated"])
         case ("GET", "/api/users/self"):
             let tester = authorization == "Bearer token-for-tester"

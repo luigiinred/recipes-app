@@ -10,12 +10,20 @@ public struct MealieBrowser: Sendable {
     }
 
     private let client: MealieClient
+    private let server: URL
     private let group: String?
 
     /// With a `group` and no token, reads that group's public recipes, as anyone without an account can.
     public init(server: URL, token: String, group: String? = nil, session: URLSession = .shared) {
         client = MealieClient(server: server, token: token, session: session)
+        self.server = RecipeAddress.bare(server)
         self.group = group
+    }
+
+    /// The recipe's page on its server, which never carries the key. Signed-in cookbooks don't say their group until asked.
+    public func page(slug: String) async -> URL {
+        let slugOfGroup = if let group { group } else { try? await client.currentUser().groupSlug }
+        return MealieClient.recipePageURL(server: server, groupSlug: slugOfGroup, slug: slug)
     }
 
     public func currentUser() async throws -> MealieUser { try await client.currentUser() }
@@ -53,8 +61,8 @@ public struct MealieBrowser: Sendable {
         return Entry(recipe: recipe, slug: slug, hasImage: remote.string("image")?.trimmed.nonEmpty != nil)
     }
 
-    /// The recipe as a new one of your own, unlinked from the server it was browsed on.
-    public static func copy(of recipe: Recipe, now: Date = Date()) -> Recipe {
+    /// The recipe as a new one of your own. `page` stands in for the original address when it has none.
+    public static func copy(of recipe: Recipe, page: URL? = nil, from name: String? = nil, now: Date = Date()) -> Recipe {
         var copy = recipe
         copy.id = UUID()
         copy.createdAt = now
@@ -65,6 +73,8 @@ public struct MealieBrowser: Sendable {
         copy.wantToCook = false
         copy.queuedAt = nil
         copy.stepImages = []
+        if copy.sourceURL?.isEmpty != false { copy.sourceURL = page?.absoluteString }
+        copy.sourceName = copy.sourceName ?? name
         return copy
     }
 }

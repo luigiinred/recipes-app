@@ -52,8 +52,8 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .recent: "Recently Viewed"
         case .favorites: "Favorites"
         case .tags: "Shelves"
-        case .discover: "Shared Recipes"
-        case .feeds: "Feeds"
+        case .discover: "Cookbooks"
+        case .feeds: "New in Discover"
         case .drinks: "Favorite Drinks"
         case .recipes: "Recipes"
         }
@@ -72,8 +72,8 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .recent: "clock.arrow.circlepath"
         case .favorites: "heart"
         case .tags: "tag"
-        case .discover: "binoculars"
-        case .feeds: "dot.radiowaves.up.forward"
+        case .discover: "book"
+        case .feeds: "safari"
         case .drinks: "wineglass"
         case .recipes: "books.vertical"
         }

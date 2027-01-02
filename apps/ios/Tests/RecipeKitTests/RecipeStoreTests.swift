@@ -21,6 +21,15 @@ final class RecipeStoreTests: XCTestCase {
         XCTAssertTrue(try store.list().isEmpty)
     }
 
+    func testMakersNameIsKeptAndOlderFilesReadWithoutOne() throws {
+        let store = RecipeStore(directory: directory)
+        try store.save(Recipe(title: "Soup", sourceURL: "https://example.com/soup", sourceName: "Salt and Stove"))
+        XCTAssertEqual(try store.list().first?.sourceName, "Salt and Stove")
+        let plain = try RecipeCoding.makeEncoder().encode(Recipe(title: "Toast"))
+        XCTAssertFalse(String(decoding: plain, as: UTF8.self).contains("sourceName"))
+        XCTAssertNil(try RecipeCoding.makeDecoder().decode(Recipe.self, from: plain).sourceName)
+    }
+
     func testListHandsOverRecipesBeforeItFinishes() throws {
         let store = RecipeStore(directory: directory)
         for index in 0..<30 { try store.save(Recipe(title: "Recipe \(index)")) }

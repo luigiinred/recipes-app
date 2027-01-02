@@ -54,6 +54,7 @@ struct RecipesApp: App {
                         mealie.refresh(); mealie.request(); discover.refresh(); rescheduleReminders()
                         MealCalendarSync.shared.request(plan: library.mealPlan)
                         Task { await feeds.refreshOffline(library.feeds); await feeds.publishWidget(library.feeds) }
+                        Task { await VideoRecipeFinder.lookAgain(in: library) }
                     #if os(iOS)
                     case .background:
                         FeedRefresh.schedule()
@@ -62,6 +63,7 @@ struct RecipesApp: App {
                     default: break
                     }
                 }
+                .onChange(of: library.isLoaded) { Task { await VideoRecipeFinder.lookAgain(in: library) } }
                 .onChange(of: library.feeds) { Task { await feeds.refreshOffline(library.feeds); await feeds.publishWidget(library.feeds) } }
                 .onOpenURL(perform: open)
                 .task {
@@ -91,7 +93,10 @@ struct RecipesApp: App {
         else if let id = RecipeLink.cookRecipeID(from: url) { router.cookRecipeID = id }
         else if let id = RecipeLink.recipeID(from: url) { router.recipeID = id }
         else if let destination = RecipeLink.destination(from: url) { router.destination = destination }
-        else if let entry = RecipeLink.feedEntry(from: url) { router.feedPost = entry }
+        else if let entry = RecipeLink.feedEntry(from: url) {
+            let known = (WidgetStore.shared?.loadFeeds().posts.map(\.link) ?? []) + feeds.states.values.flatMap { $0.entries ?? [] }.map(\.link)
+            if known.contains(entry.link) { router.feedPost = entry } else { router.unknownPost = entry }
+        }
     }
 
     private func rescheduleReminders() {

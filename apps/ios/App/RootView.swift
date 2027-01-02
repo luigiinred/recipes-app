@@ -4,7 +4,6 @@ import SwiftUI
 #if os(iOS)
 struct RootView: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var discover: DiscoverController
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
     @EnvironmentObject private var cook: CookSession
     @EnvironmentObject private var router: AppRouter
@@ -56,7 +55,6 @@ struct RootView: View {
             let primary = tab == librarySection
             RecipesTab(path: primary ? $recipesPath : $otherLibraryPath, query: primary ? $query : $otherLibraryQuery,
                        showsAllRecipes: tab == .recipes)
-        case .discover: RecipesTab(root: .discoverHome(discover.sources))
         case .feeds: FeedStreamTab()
         case .plan: PlanTab(showsSmartPlan: showsSmartPlan)
         case .groceries: GroceriesTab()
@@ -116,7 +114,12 @@ struct RootView: View {
             }
             if usesHomeScreen { recipesPath = [Self.route(target)] }
             else if inBar(target) { tab = AppSection(target) }
-            else { tab = librarySection; recipesPath = [Self.route(target)] }
+            else {
+                tab = librarySection
+                // Discover may be hidden from the sidebar; a friend's cookbook still opens.
+                recipesPath = [router.cookbook.map { .cookbook($0) } ?? Self.route(target)]
+                router.cookbook = nil
+            }
             router.destination = nil
         }
         .onChange(of: router.recipeID, initial: true) { _, id in
@@ -150,7 +153,7 @@ struct RootView: View {
     /// A page taken out of the sidebar falls back to the library.
     private func keepTabShown() {
         let shown = switch tab {
-        case .discover, .settings: sizeClass == .regular
+        case .settings: sizeClass == .regular
         default: barTabs.map { AppSection($0) }.contains(tab)
         }
         if !shown { tab = librarySection }
@@ -278,6 +281,7 @@ struct AllRecipesPage: View {
 /// Where a pushed `RecipesRoute` lands, in any stack that pushes them.
 struct RecipesRouteDestination: View {
     @EnvironmentObject private var library: RecipeLibrary
+    @EnvironmentObject private var loader: FeedLoader
     @EnvironmentObject private var router: AppRouter
     let route: RecipesRoute
     @Binding var selection: Recipe.ID?
@@ -294,23 +298,21 @@ struct RecipesRouteDestination: View {
         case .collection(let collection):
             RecipeListView(collection: .constant(collection), selection: $selection)
         case .recipe(let id):
-            if let recipe = library.recipe(id: id) { RecipeDetailView(recipe: recipe).id(id) }
-        case .discoverSources:
-            DiscoverSourcesView()
-        case .discover(let source, let route):
-            DiscoverPage(sourceID: source, route: route) { push(.discover(source, .recipe($0))) }
+            if let recipe = library.recipe(id: id) { RecipeDetailView(recipe: recipe).id(id) } else { RemovedRecipe() }
         case .tag(let path):
             ShelfPage(path: path, selection: $selection).id(path)
         case .allRecipes:
             AllRecipesPage(selection: $selection)
         case .feeds:
-            FeedStreamView()
+            DiscoverPage()
+        case .cookbook(let id):
+            DiscoverPage(selected: .cookbook(id))
         case .drinks:
             DrinksView()
         case .drink(let id):
             DrinkPage(drinks: DrinksController(), id: id)
         case .feedPost(let entry):
-            FeedEntryPreview(entry: entry)
+            FoundRecipePage(found: FoundRecipe(entry: entry, feed: library.feeds.first { loader.states[$0.url]?.entries?.contains { $0.id == entry.id } == true }))
         case .plan:
             MealBoardView { push(.recipe($0)) }
                 .navigationTitle("Plan")
@@ -322,6 +324,18 @@ struct RecipesRouteDestination: View {
         case .homeSettings:
             HomeSettingsPage()
         }
+    }
+}
+
+/// A recipe that's gone, as when its saving was undone: goes back to where it was opened from.
+private struct RemovedRecipe: View {
+    @EnvironmentObject private var library: RecipeLibrary
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Color.clear
+            .themedCanvas()
+            .onChange(of: library.isLoaded, initial: true) { _, isLoaded in if isLoaded { dismiss() } }
     }
 }
 
@@ -390,7 +404,6 @@ struct GroceriesBoard: View {
 #if os(macOS)
 struct RootView: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @EnvironmentObject private var discover: DiscoverController
     @EnvironmentObject private var cook: CookSession
     @EnvironmentObject private var router: AppRouter
     @AppStorage(AppSettings.Key.tabOrder) private var tabOrderRaw = ""
@@ -440,7 +453,7 @@ struct RootView: View {
         }
         .onChange(of: tabOrderRaw) {
             switch shownSection {
-            case .discover, .settings: break
+            case .settings: break
             default: if !tabs.map({ AppSection($0) }).contains(shownSection) { choose(librarySection) }
             }
         }
@@ -462,7 +475,8 @@ struct RootView: View {
                 choose(page)
             } else {
                 choose(librarySection)
-                path = [destination == .plan ? .plan : destination == .groceries ? .groceries : .feeds]
+                path = [router.cookbook.map { .cookbook($0) } ?? (destination == .plan ? .plan : destination == .groceries ? .groceries : .feeds)]
+                router.cookbook = nil
             }
             router.destination = nil
         }
@@ -502,7 +516,7 @@ struct RootView: View {
                 .environment(\.windowSearchIsShowing, isSearching)
             if isSearching {
                 Divider()
-                DiscoverSearchResults(query: query) { path.append(.recipe($0)) }
+                RecipeSearchResults(query: query) { path.append(.recipe($0)) }
                     .frame(minWidth: 0, idealWidth: 340, maxWidth: 340)
                     .accessibilityIdentifier("search.results")
                     .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -516,8 +530,7 @@ struct RootView: View {
         switch shownSection {
         case .home: RecipesHomeView(selection: $selection, isTabRoot: true)
         case .recipes: AllRecipesPage(selection: $selection)
-        case .discover: RecipesRouteDestination(route: .discoverHome(discover.sources), selection: $selection) { path.append($0) }
-        case .feeds: FeedStreamView()
+        case .feeds: DiscoverPage()
         case .plan: MealBoardView { path.append(.recipe($0)) }.navigationTitle("Plan")
         case .groceries: GroceriesBoard()
         case .settings: EmptyView()

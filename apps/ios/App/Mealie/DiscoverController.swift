@@ -52,8 +52,51 @@ final class DiscoverController: ObservableObject {
     /// Checks the token against the server first. A server can be added more than once, even the one you sync with,
     /// so each entry is its own way in.
     @discardableResult
-    /// With no token, reads the public recipes of the group the address names (`…/g/<group>`), or the server's default group.
     func add(address: String, token: String, label: String? = nil) async throws -> DiscoverSource {
+        let source = try await checked(address: address, token: token, label: label)
+        sources.append(source)
+        save()
+        return source
+    }
+
+    /// Follows the cookbook a link points to. One you follow already is kept, and takes the link's newer key.
+    func follow(_ link: MealieLink) async throws -> DiscoverSource {
+        if let known = sources.first(where: { $0.link?.server == link.server && $0.token == link.token && $0.group == link.group }) { return known }
+        let address = link.group.map { link.server.appendingPathComponent("g").appendingPathComponent($0) } ?? link.server
+        let new = try await checked(address: address.absoluteString, token: link.token, label: nil)
+        let known = sources.firstIndex {
+            $0.server == new.server && $0.group == new.group
+                && ($0.token.isEmpty ? new.token.isEmpty : !new.token.isEmpty && new.username?.isEmpty == false && $0.username == new.username)
+        }
+        guard let known else {
+            sources.append(new)
+            save()
+            return new
+        }
+        sources[known].token = new.token
+        catalogs[sources[known].id] = nil
+        save()
+        return sources[known]
+    }
+
+    /// Checks a new key against the server, then reads the cookbook with it.
+    func replaceKey(of source: DiscoverSource, with token: String) async throws {
+        let new = try await checked(address: source.server, token: token, label: source.label)
+        guard let index = sources.firstIndex(where: { $0.id == source.id }) else { return }
+        (sources[index].token, sources[index].username, sources[index].group) = (new.token, new.username, new.group)
+        catalogs[source.id] = nil
+        save()
+    }
+
+    /// Puts back a cookbook that was just unfollowed.
+    func restore(_ source: DiscoverSource, at index: Int?) {
+        guard !sources.contains(where: { $0.id == source.id }) else { return }
+        sources.insert(source, at: min(index ?? sources.count, sources.count))
+        save()
+    }
+
+    /// With no token, reads the public recipes of the group the address names (`…/g/<group>`), or the server's default group.
+    private func checked(address: String, token: String, label: String?) async throws -> DiscoverSource {
         let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
         let server: URL
         var group: String?
@@ -73,8 +116,6 @@ final class DiscoverController: ObservableObject {
             server: server.absoluteString, token: token, label: label?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty, group: group
         )
         source.username = try await source.browser(session: session)?.check()
-        sources.append(source)
-        save()
         return source
     }
 
@@ -123,8 +164,8 @@ final class DiscoverCatalog: ObservableObject {
     let library: RecipeLibrary
     @Published private(set) var state = State.loading
     @Published private(set) var detailed: Set<UUID> = []
-    @Published private(set) var added: Set<UUID> = []
-    @Published var problem: String?
+    /// The server turned the key away.
+    private(set) var isDenied = false
 
     private let browser: MealieBrowser?
     private var slugs: [UUID: String] = [:]
@@ -156,10 +197,12 @@ final class DiscoverCatalog: ObservableObject {
             let entries = try await browser.recipes()
             slugs = Dictionary(entries.map { ($0.recipe.id, $0.slug) }, uniquingKeysWith: { first, _ in first })
             detailed = []
+            isDenied = false
             library.browse(entries.map(\.recipe), imageIDs: Set(entries.filter(\.hasImage).map(\.recipe.id)))
             state = .loaded
         } catch {
-            if state != .loaded { state = .failed(error.localizedDescription) }
+            isDenied = error as? MealieError == .unauthorized
+            if isDenied || state != .loaded { state = .failed(error.localizedDescription) }
         }
     }
 
@@ -178,17 +221,14 @@ final class DiscoverCatalog: ObservableObject {
         return data
     }
 
-    /// Saves a copy to your own recipes, with its photo.
-    func add(_ id: UUID, to mine: RecipeLibrary) async {
-        do {
-            try await loadDetails(id)
-            guard let recipe = library.recipe(id: id) else { return }
-            let photo = await photo(for: id).flatMap { RecipeImageProcessing.jpegData(from: $0) }
-            await mine.save(MealieBrowser.copy(of: recipe), image: photo.map(ImageChange.set) ?? .unchanged)
-            added.insert(id)
-        } catch {
-            problem = error.localizedDescription
-        }
+    /// The recipe with its photo, as a new one for your own library.
+    func copy(of id: UUID) async throws -> ImportResult {
+        try await loadDetails(id)
+        guard let recipe = library.recipe(id: id) else { throw MealieError.notMealie }
+        let photo = await photo(for: id).flatMap { RecipeImageProcessing.jpegData(from: $0) }
+        var page: URL?
+        if recipe.sourceURL?.isEmpty != false, let browser, let slug = slugs[id] { page = await browser.page(slug: slug) }
+        return ImportResult(recipe: MealieBrowser.copy(of: recipe, page: page, from: source.name), imageData: photo)
     }
 }
 

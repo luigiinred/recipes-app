@@ -34,7 +34,7 @@ enum SearchSetting: String, CaseIterable, Identifiable {
         case .searchWeb: "Google's results, read in a hidden browser, shown as a clean list. DuckDuckGo fills in when Google gives none."
         case .searchGoogle: "A last row that opens Google; tapping a result shows it as a recipe."
         case .searchFollowedSites: "Posts from the WordPress sites in your feeds."
-        case .searchYouTube: "Recipe videos, with Find Recipe Later."
+        case .searchYouTube: "Recipe videos."
         }
     }
 }
@@ -59,368 +59,40 @@ struct SearchSettingsPage: View {
     }
 }
 
-/// Online recipes for a query, from each source that's switched on; each list fills in as its source answers.
-@MainActor @Observable
-final class OnlineRecipeSearch {
-    enum Group: String, CaseIterable, Identifiable {
-        case web = "From the Web"
-        case videos = "YouTube"
-        case sites = "From Sites You Follow"
-        var id: Self { self }
-    }
-
-    private(set) var results: [Group: [RecipeSearchResult]] = [:]
-    private(set) var isSearching = false
-    /// The last query searched to the end, so coming back to the page from a result doesn't search it again.
-    private var finished: String?
-
-    init(seed: [Group: [RecipeSearchResult]] = [:]) {
-        results = seed
-    }
-
-    var isEmpty: Bool { results.values.allSatisfy(\.isEmpty) }
-
-    func results(in group: Group) -> [RecipeSearchResult] { results[group] ?? [] }
-
-    func clear() {
-        results = [:]
-        isSearching = false
-        finished = nil
-    }
-
-    /// Call from a `.task(id:)` so a newer query cancels this one.
-    func run(_ query: String, feeds: [Feed]) async {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text != finished else { return }
-        results = [:]
-        guard !text.isEmpty, SearchSetting.discoverSearch.isOn else {
-            isSearching = false
-            finished = nil
-            return
-        }
-        isSearching = true
-        let wantsWeb = SearchSetting.searchWeb.isOn, wantsYouTube = SearchSetting.searchYouTube.isOn
-        let followed = SearchSetting.searchFollowedSites.isOn ? Array(Set(feeds.compactMap { RecipeSearch.site(ofFeed: $0.url) })).prefix(12) : []
-        await withTaskGroup(of: (Group, [RecipeSearchResult]).self) { group in
-            if wantsWeb { group.addTask { (.web, await GoogleResults.search(text)) } }
-            if wantsYouTube { group.addTask { (.videos, await RecipeSearch.youTube(text)) } }
-            if !followed.isEmpty {
-                group.addTask {
-                    await withTaskGroup(of: [RecipeSearchResult].self) { sites in
-                        for site in followed { sites.addTask { await RecipeSearch.wordPress(site: site, query: text) } }
-                        var all: [RecipeSearchResult] = []
-                        for await found in sites { all += found }
-                        return (.sites, all)
-                    }
-                }
-            }
-            for await (kind, found) in group {
-                guard !Task.isCancelled else { return }
-                withAnimation(.snappy) { results[kind] = found }
-            }
-        }
-        if !Task.isCancelled {
-            finished = text
-            withAnimation(.snappy) { isSearching = false }
-        }
-    }
-}
-
-/// The app's one search: your recipes that match, then what each online source found, with Google at the end.
-/// An empty query lists all your recipes. Your recipes drag onto the Plan board.
-struct DiscoverSearchResults: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @Environment(\.appAccent) private var accent
-    @Environment(\.appearance) private var appearance
-    let query: String
-    /// Opens one of your recipes; without it a recipe pushes onto the surrounding stack.
-    var openRecipe: ((UUID) -> Void)?
-    @State private var search: OnlineRecipeSearch
-    private let seeded: Bool
-
-    /// `seed` shows fixed results without searching, for previews and snapshots.
-    init(query: String, openRecipe: ((UUID) -> Void)? = nil, seed: [OnlineRecipeSearch.Group: [RecipeSearchResult]]? = nil) {
-        self.query = query
-        self.openRecipe = openRecipe
-        seeded = seed != nil
-        _search = State(initialValue: OnlineRecipeSearch(seed: seed ?? [:]))
-    }
-
-    private var text: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private var mine: [Recipe] {
-        library.recipes.filter { $0.matches(text) }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-    }
-
-    var body: some View {
-        List {
-            if !mine.isEmpty {
-                Section {
-                    ForEach(mine) { recipeLink($0).themedRow() }
-                } header: {
-                    SectionHeader(title: "My Recipes")
-                }
-            }
-            if !text.isEmpty {
-                ForEach(OnlineRecipeSearch.Group.allCases) { group in
-                    let results = search.results(in: group)
-                    if !results.isEmpty {
-                        Section {
-                            ForEach(results) { OnlineResultLink(result: $0).themedRow() }
-                        } header: {
-                            SectionHeader(title: group.rawValue)
-                        }
-                    }
-                }
-                if search.isSearching {
-                    Section { OnlineSearchProgress().themedRow() }
-                } else if search.isEmpty, mine.isEmpty {
-                    Section { Text("No recipes found.").foregroundStyle(.secondary).themedRow() }
-                }
-                Section { SearchTheWebLink(query: text).themedRow() }
-            }
-        }
-        .listStyle(.plain)
-        .overlay { if text.isEmpty, library.recipes.isEmpty { EmptyLibraryView() } }
-        .task(id: text) { if !seeded { await search.run(text, feeds: library.feeds) } }
-    }
-
-    @ViewBuilder
-    private func recipeLink(_ recipe: Recipe) -> some View {
-        Group {
-            if let openRecipe {
-                // A tap, not a Button: a Mac button holds the mouse and the row never starts dragging.
-                RecipeRow(recipe: recipe)
-                    .contentShape(Rectangle())
-                    .onTapGesture { openRecipe(recipe.id) }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { openRecipe(recipe.id) }
-            } else {
-                PushLink { RecipeDetailView(recipe: recipe) } label: { RecipeRow(recipe: recipe) }
-            }
-        }
-        .accessibilityIdentifier("search.recipe.\(recipe.title)")
-        .draggable(RecipeDragItem(id: recipe.id)) {
-            RecipeRow(recipe: recipe).padding(8).dragPreviewEnvironment(library, accent: accent, appearance: appearance)
-        }
-    }
-}
-
-/// An online result laid out like a recipe in the library list, opening in the app's recipe preview.
-struct OnlineResultLink: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    let result: RecipeSearchResult
-    var asCard = false
-    /// In a shelf every result is a row, videos too, and each row is its own link.
-    var inShelf = false
-    @State private var preview: PagePreview?
-
-    var body: some View {
-        PushLink(inList: !asCard && !inShelf) {
-            FeedEntryPreview(entry: FeedEntry(title: result.title, link: result.link, imageURL: result.imageURL ?? preview?.imageURL))
-        } label: {
-            if inShelf { OnlineResultRow(result: result) }
-            else if result.kind == .video { VideoResultCard(result: result) }
-            else if asCard { OnlineResultCard(result: result) }
-            else { OnlineResultRow(result: result) }
-        }
-        .contextMenu {
-            if result.kind == .video {
-                Button("Find Recipe Later", systemImage: "play.rectangle.on.rectangle") {
-                    Task { await VideoRecipeFinder.saveForLater(title: result.title, link: result.link, imageURL: result.imageURL, library: library) }
-                }
-            }
-            Link(destination: result.link) { Label("Open in Browser", systemImage: "safari") }
-        }
-        .task(id: result.link) { preview = await OnlineResultPreviews.shared.preview(for: result) }
-        .draggable(BoardCard.web(result.link, result.title)) {
-            Label(result.title, systemImage: "globe")
-                .appFont(.subheadline, weight: .semibold)
-                .lineLimit(2)
-                .padding(12)
-                .frame(width: 220, alignment: .leading)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-    }
-}
-
-/// A link that pushes its page; in a list it leaves out the disclosure chevron, as library rows do.
-struct PushLink<Label: View, Destination: View>: View {
-    var inList = true
-    @ViewBuilder let destination: () -> Destination
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
-        if inList {
-            label().background { NavigationLink(destination: destination) { EmptyView() }.opacity(0) }
-        } else {
-            NavigationLink(destination: destination, label: label).buttonStyle(.plain)
-        }
-    }
-}
-
 /// Each result's page, read once as its row appears, for the photo and time a search engine leaves out.
 @MainActor
 final class OnlineResultPreviews {
     static let shared = OnlineResultPreviews()
     private var loading: [URL: Task<PagePreview?, Never>] = [:]
 
-    func preview(for result: RecipeSearchResult) async -> PagePreview? {
-        guard result.kind != .video else { return nil }
-        if let task = loading[result.link] { return await task.value }
-        let task = Task { await PagePreview.load(result.link) }
-        loading[result.link] = task
+    func preview(for link: URL) async -> PagePreview? {
+        if let task = loading[link] { return await task.value }
+        let task = Task { await PagePreview.load(link) }
+        loading[link] = task
         return await task.value
     }
 }
 
-struct OnlineResultRow: View {
-    let result: RecipeSearchResult
-    @State private var preview: PagePreview?
-
-    var body: some View {
-        ThumbnailRow(title: result.title) {
-            OnlineResultImage(result: result, preview: preview)
-                .recipeZoomSource(FeedEntry.zoomID(for: result.link), in: "webRow", cornerRadius: Radius.small)
-        } subtitle: {
-            OnlineResultSource(result: result, preview: preview)
-        }
-        .task(id: result.link) { preview = await OnlineResultPreviews.shared.preview(for: result) }
-    }
-}
-
-struct OnlineResultCard: View {
-    let result: RecipeSearchResult
-    @State private var preview: PagePreview?
-
-    var body: some View {
-        PhotoCard(title: result.title) {
-            OnlineResultImage(result: result, preview: preview)
-        } detail: {
-            OnlineResultSource(result: result, preview: preview, onPhoto: true)
-        }
-        .recipeZoomSource(FeedEntry.zoomID(for: result.link), in: "webCard", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
-        .task(id: result.link) { preview = await OnlineResultPreviews.shared.preview(for: result) }
-    }
-}
-
-/// A video as YouTube shows it: the picture first, at 16:9, with its running time, then the title and channel.
-struct VideoResultCard: View {
-    let result: RecipeSearchResult
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // The thumbnail is 4:3 with the video letterboxed inside; filling 16:9 crops the bars away.
-            Color.clear
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .overlay {
-                    AsyncImage(url: result.imageURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        ZStack {
-                            Rectangle().fill(.well)
-                            Image(systemName: "play.rectangle").appFont(.largeTitle).foregroundStyle(.tertiary)
-                        }
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(alignment: .bottomTrailing) {
-                    if let duration = result.duration {
-                        Text(duration)
-                            .appFont(.caption, weight: .semibold)
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .padding(8)
-                    }
-                }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(result.title).appFont(.headline).lineLimit(2)
-                Label {
-                    Text([result.source, result.detail].compactMap { $0 }.joined(separator: "  ·  "))
-                } icon: {
-                    Image(systemName: "play.rectangle")
-                }
-                .labelStyle(.titleAndIcon)
-                .appFont(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            }
-            .padding(.horizontal, 4)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Where a result came from, with a mark for its kind, in the same style as a library recipe's facts.
-private struct OnlineResultSource: View {
-    let result: RecipeSearchResult
-    let preview: PagePreview?
-    var onPhoto = false
-
-    var body: some View {
-        Label {
-            Text([result.source.isEmpty ? (result.link.host ?? "") : result.source, preview?.minutes.map { "\($0) min" }]
-                .compactMap { $0 }.joined(separator: "  ·  "))
-        } icon: {
-            Image(systemName: symbol)
-        }
-        .labelStyle(.titleAndIcon)
-        .appFont(.subheadline, weight: onPhoto ? .medium : nil)
-        .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-        .lineLimit(1)
-    }
-
-    private var symbol: String {
-        switch result.kind {
-        case .web: "globe"
-        case .site: "dot.radiowaves.up.forward"
-        case .video: "play.rectangle"
-        }
-    }
-}
-
-private struct OnlineResultImage: View {
-    let result: RecipeSearchResult
-    let preview: PagePreview?
-
-    var body: some View {
-        AsyncImage(url: result.imageURL ?? preview?.imageURL) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Rectangle().fill(.well)
-        }
-    }
-}
-
-struct OnlineSearchProgress: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "Searching online…")
-            VStack(spacing: 0) {
-                ForEach(0..<3, id: \.self) { _ in RecipeRow(recipe: .placeholder) }
-            }
-            .loadingPlaceholder()
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// Google in the app's browser, at the end of every online search.
+/// Google in the app's browser, at the end of every search.
 struct SearchTheWebLink: View {
     @AppStorage(SearchSetting.searchGoogle.key) private var enabled = true
     let query: String
-    var inList = true
 
     var body: some View {
         if enabled, let url = RecipeSearch.webSearchURL(query) {
-            PushLink(inList: inList) { RecipeWebBrowser(start: url, title: "“\(query)”") } label: {
-                LinkTile(symbol: "globe", title: "Search the Web", detail: "Google results for “\(query)”")
+            NavigationLink { RecipeWebBrowser(start: url, title: "“\(query)”") } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass")
+                    Text("Search Google for “\(query)”").lineLimit(2).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").appFont(.footnote, weight: .semibold).foregroundStyle(.tertiary)
+                }
+                .appFont(.body)
+                .padding(16)
+                .frame(minHeight: 52)
+                .tintedCard()
             }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -428,7 +100,7 @@ struct SearchTheWebLink: View {
 /// Google's results for a query, read from the page after it runs in a browser no one sees, since Google only builds them with JavaScript.
 @MainActor
 enum GoogleResults {
-    static func search(_ query: String) async -> [RecipeSearchResult] {
+    static func search(_ query: String) async throws -> [RecipeSearchResult] {
         async let fallback = RecipeSearch.web(query)
         var found: [RecipeSearchResult] = []
         if let url = RecipeSearch.webSearchURL(query) {
@@ -441,12 +113,10 @@ enum GoogleResults {
             }
         }
         guard found.count < 8 else { return found }
-        let pages = Set(found.map(Self.pageKey))
-        return found + (await fallback).filter { !pages.contains(Self.pageKey($0)) }
-    }
-
-    private static func pageKey(_ result: RecipeSearchResult) -> String {
-        (result.link.host?.replacingOccurrences(of: "www.", with: "") ?? "") + result.link.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        do { return found + (try await fallback) } catch {
+            guard found.isEmpty else { return found }
+            throw error
+        }
     }
 
     private static func finishLoading(_ page: WebPage, _ url: URL) async throws {
@@ -520,7 +190,7 @@ private final class StopAtRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// Google in the app. Tapping a result opens it in the app's own recipe layout, with Add to My Recipes, instead of the site.
+/// Google in the app. Tapping a result opens it in the app's own recipe layout, with Save to My Recipes, instead of the site.
 struct RecipeWebBrowser: View {
     let start: URL
     let title: String
@@ -546,7 +216,7 @@ struct RecipeWebBrowser: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .navigationDestination(item: $opened) { opened in
-            FeedEntryPreview(entry: FeedEntry(title: opened.url.host?.replacingOccurrences(of: "www.", with: "") ?? "", link: opened.url))
+            FoundRecipePage(found: FoundRecipe(link: opened.url))
         }
         .task {
             guard page == nil else { return }

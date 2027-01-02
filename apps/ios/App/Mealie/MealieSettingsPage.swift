@@ -47,7 +47,7 @@ struct MealieSettingsPage: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .panel(isPresented: $addingSync) { AddMealieServerSheet() }
-        .panel(isPresented: $addingShared) { AddDiscoverSheet() }
+        .panel(isPresented: $addingShared) { ConnectCookbookSheet() }
     }
 
     private var syncDetail: String {
@@ -344,96 +344,6 @@ struct MealieServerPage: View {
             }
         case .failed:
             Text("Didn't sync").foregroundStyle(.red)
-        }
-    }
-}
-
-struct AddDiscoverSheet: View {
-    @EnvironmentObject private var discover: DiscoverController
-    @EnvironmentObject private var mealie: MealieSyncController
-    @SheetDismiss private var dismiss
-    @State private var address = ""
-    @State private var token = ""
-    @State private var label = ""
-    @State private var isAdding = false
-    @State private var failure: String?
-
-    var body: some View {
-        NavigationStack {
-            ThemedForm {
-                Section {
-                    TextField("Server address", text: $address, prompt: Text(verbatim: "https://mealie.example.com"))
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        #endif
-                    TextField("Name (optional)", text: $label)
-                } footer: {
-                    if let failure {
-                        WarningLabel(message: failure)
-                    } else {
-                        Text("No account needed: Recipes shows the server's public recipes. Paste a group's page (…/g/name) to browse that group. A name tells apart servers added more than once.")
-                    }
-                }
-                Section {
-                    SecureField("API token (optional)", text: $token)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                } header: {
-                    Text("Private Recipes")
-                } footer: {
-                    Text("With a token, or a Share Read-Only link that fills it in, you see everything that user can see, not only public recipes.")
-                }
-                if let connection = mealie.connection {
-                    Section {
-                        Button {
-                            address = connection.server
-                            token = connection.token
-                            if label.isEmpty { label = "My Mealie" }
-                        } label: {
-                            Label("Use the Server I Sync With", systemImage: "arrow.triangle.2.circlepath")
-                        }
-                    } footer: {
-                        Text("Browses your own server read-only, the way someone you share it with would see it.")
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .panelTitle("Add Discover Server")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { CancelButton() }
-                ToolbarItem(placement: .confirmationAction) {
-                    if isAdding {
-                        ProgressView()
-                    } else {
-                        ConfirmButton(title: "Add", isDisabled: address.trimmingCharacters(in: .whitespaces).isEmpty) {
-                            Task { await add() }
-                        }
-                    }
-                }
-            }
-        }
-        #if os(macOS)
-        .sheetFrame(minWidth: 420, minHeight: 260)
-        #endif
-    }
-
-    private func add() async {
-        isAdding = true
-        failure = nil
-        defer { isAdding = false }
-        do {
-            try await discover.add(address: address, token: token, label: label)
-            dismiss()
-        } catch {
-            failure = error.localizedDescription
         }
     }
 }

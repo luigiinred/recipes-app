@@ -16,7 +16,7 @@ struct ImportProgressSnapshotTests {
         model.apply(.began(1))
         model.apply(.finished(1))
         model.apply(.began(2))
-        assertPageSnapshots(of: ImportProgressView(model: model).padding(24), inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
+        assertPageSnapshots(of: ImportProgressBar(model: model).padding(24), inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet)
     }
 
     @Test("progress fraction counts finished and skipped steps")

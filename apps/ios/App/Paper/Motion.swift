@@ -19,6 +19,19 @@ extension View {
     func lands(order: Int = 0, once name: String? = nil) -> some View { modifier(Landing(order: order, name: name)) }
 }
 
+extension View {
+    /// With Reduce Motion on, every change inside fades in place of springing.
+    func calmsMotion() -> some View { modifier(CalmMotion()) }
+}
+
+private struct CalmMotion: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.transaction { if reduceMotion, $0.animation != nil { $0.animation = Motion.reduced } }
+    }
+}
+
 private struct Landing: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let order: Int

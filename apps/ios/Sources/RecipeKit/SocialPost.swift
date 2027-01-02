@@ -35,6 +35,7 @@ enum SocialPostImporter {
         TranscriptRecipeExtractor.prewarm()
         progress?(.began(0))
         let post = try await fetch()
+        try Task.checkCancellation()
         progress?(.finished(0))
         progress?(.began(3))
         async let photo = RecipeImageProcessing.download(post.imageURL)
@@ -58,6 +59,7 @@ enum SocialPostImporter {
             progress?(.finished(2))
         }
         let image = await photo
+        try Task.checkCancellation()
         progress?(.finished(3))
         var message: String?
         if !complete {
@@ -106,6 +108,7 @@ enum SocialPostImporter {
         var recipe = RecipeTextParser.parse("Title\n" + body, requiresHeadings: true)
         recipe.title = title(for: post, line: titleLine)
         recipe.sourceURL = post.url
+        recipe.sourceName = post.author.isEmpty ? nil : post.author
         recipe.imageURL = post.imageURL
         if let extracted {
             if recipe.ingredients.count < 2 { recipe.ingredients = extracted.ingredients }

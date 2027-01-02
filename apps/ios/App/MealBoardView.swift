@@ -21,6 +21,7 @@ enum BoardCard: Codable, Hashable, Transferable {
 
 /// Up Next and the week as columns beside the library on wide screens, and as a strip of day pills on iPhone.
 struct MealBoardView: View {
+    private let finds = Finds()
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var router: AppRouter
     @Environment(\.referenceDate) private var referenceDate
@@ -1370,7 +1371,7 @@ struct MealBoardView: View {
                     await library.unplan(entry)
                     id = entry.recipeID ?? library.upNextNotes.first { $0.title.localizedCaseInsensitiveCompare(entry.title) == .orderedSame }?.id
                 case .web(let url, let title):
-                    await library.queue(importing: url, title: title, at: index)
+                    finds.queue(FoundRecipe(link: url, title: title), at: index)
                 }
                 if let id, let index { await library.moveQueued(id, to: index) }
             }
@@ -1399,7 +1400,7 @@ struct MealBoardView: View {
                         await library.place(retimed, on: DayKey.string(from: day, calendar: calendar), before: nil)
                     } else if target == nil { move(entry, to: day) } else { await library.place(entry, on: DayKey.string(from: day, calendar: calendar), before: target) }
                 case .web(let url, let title):
-                    await library.plan(importing: url, title: title, on: day, meal: meal, before: target)
+                    await finds.plan(FoundRecipe(link: url, title: title), on: day, meal: meal, before: target)
                 }
             }
         }

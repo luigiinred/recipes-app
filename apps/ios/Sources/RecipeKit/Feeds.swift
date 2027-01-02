@@ -117,12 +117,13 @@ private final class FeedXMLDelegate: NSObject, XMLParserDelegate {
 
     private func finishItem() {
         inItem = false
-        guard let link = URL(string: draft.link, relativeTo: baseURL)?.absoluteURL, !draft.title.isEmpty else { return }
+        guard let link = URL(string: draft.link, relativeTo: baseURL)?.absoluteURL, link.isWeb, !draft.title.isEmpty else { return }
         var image = URL(string: Self.unescape(draft.image), relativeTo: baseURL)?.absoluteURL
         if image == nil, let tag = draft.summary.range(of: #"<img\b[^>]*>"#, options: .regularExpression).map({ String(draft.summary[$0]) }) {
             image = (Self.largestSource(inSrcset: tag) ?? Self.attribute("src", in: tag))
                 .flatMap { URL(string: Self.unescape($0), relativeTo: baseURL)?.absoluteURL }
         }
+        if image?.isWeb == false { image = nil }
         let summary = RecipeImporter.clean(draft.summary)
         entries.append(FeedEntry(
             title: RecipeImporter.clean(draft.title),
@@ -271,6 +272,7 @@ public enum FeedService {
     }
 
     private static func download(_ url: URL) async throws -> (Data, URLResponse) {
+        guard url.isWeb else { throw URLError(.unsupportedURL) }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue("Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
         let result = try await URLSession.shared.data(for: request)

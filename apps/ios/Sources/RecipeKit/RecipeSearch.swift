@@ -53,10 +53,10 @@ public enum RecipeSearch {
     }
 
     /// Web results from DuckDuckGo's HTML page, the one search page built to be read without a browser.
-    public static func web(_ query: String, limit: Int = 10) async -> [RecipeSearchResult] {
+    public static func web(_ query: String, limit: Int = 10) async throws -> [RecipeSearchResult] {
         var parts = URLComponents(string: "https://html.duckduckgo.com/html/")!
         parts.queryItems = [URLQueryItem(name: "q", value: query.trimmingCharacters(in: .whitespacesAndNewlines) + " recipe")]
-        guard let url = parts.url, let data = await download(url, timeout: 12) else { return [] }
+        let data = try await download(parts.url, timeout: 12)
         return Array(webResults(inPage: String(decoding: data, as: UTF8.self)).prefix(limit))
     }
 
@@ -94,14 +94,17 @@ public enum RecipeSearch {
     }
 
     /// Posts matching the query through a WordPress site's REST API, newest first. Sites that aren't WordPress give nothing.
-    public static func wordPress(site: URL, query: String, limit: Int = 4) async -> [RecipeSearchResult] {
+    public static func wordPress(site: URL, query: String, limit: Int = 4) async throws -> [RecipeSearchResult] {
         guard var parts = URLComponents(url: site.appendingPathComponent("wp-json/wp/v2/posts"), resolvingAgainstBaseURL: false) else { return [] }
         parts.queryItems = [
             URLQueryItem(name: "search", value: query), URLQueryItem(name: "per_page", value: String(limit)),
             URLQueryItem(name: "_embed", value: "wp:featuredmedia"), URLQueryItem(name: "_fields", value: "title,link,_links,_embedded"),
         ]
-        guard let url = parts.url, let data = await download(url, timeout: 10) else { return [] }
-        return wordPressPosts(data, site: site)
+        do {
+            return wordPressPosts(try await download(parts.url, timeout: 10), site: site)
+        } catch is Refusal {
+            return []
+        }
     }
 
     static func wordPressPosts(_ data: Data, site: URL) -> [RecipeSearchResult] {
@@ -116,11 +119,11 @@ public enum RecipeSearch {
         }
     }
 
-    public static func youTube(_ query: String, limit: Int = 8) async -> [RecipeSearchResult] {
+    public static func youTube(_ query: String, limit: Int = 8) async throws -> [RecipeSearchResult] {
         var parts = URLComponents(string: "https://www.youtube.com/results")!
         // `sp` limits the results to videos.
         parts.queryItems = [URLQueryItem(name: "search_query", value: query + " recipe"), URLQueryItem(name: "sp", value: "EgIQAQ==")]
-        guard let url = parts.url, let data = await download(url, timeout: 15) else { return [] }
+        let data = try await download(parts.url, timeout: 15)
         return Array(youTubeVideos(inSearchPage: String(decoding: data, as: UTF8.self)).prefix(limit))
     }
 
@@ -157,12 +160,20 @@ public enum RecipeSearch {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func download(_ url: URL, timeout: TimeInterval) async -> Data? {
+    /// The server answered, but not with results.
+    private struct Refusal: LocalizedError {
+        let status: Int
+        var errorDescription: String? { "The site answered with an error (\(status))." }
+    }
+
+    private static func download(_ url: URL?, timeout: TimeInterval) async throws -> Data {
+        guard let url else { throw URLError(.badURL) }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.setValue("Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
         request.setValue("en-US,en", forHTTPHeaderField: "Accept-Language")
-        guard let response = try? await URLSession.shared.data(for: request),
-              (response.1 as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else { return nil }
-        return response.0
+        let (data, response) = try await URLSession.shared.data(for: request)
+        // DuckDuckGo answers 202 with a "are you human" page instead of results.
+        if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) || status == 202 { throw Refusal(status: status) }
+        return data
     }
 }

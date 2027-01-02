@@ -7,21 +7,21 @@ import XCTest
 @MainActor
 final class FeedStreamSnapshotTests: XCTestCase {
     func testStream() {
-        assertPageSnapshots(of: FeedStreamView(), coverage: .adaptive)
+        assertPageSnapshots(of: DiscoverPage(), coverage: .adaptive)
     }
 
     func testNoFeeds() {
-        assertPageSnapshots(of: FeedStreamView().environmentObject(RecipeLibrary(recipes: [])))
+        assertPageSnapshots(of: DiscoverPage().environmentObject(RecipeLibrary(recipes: [])))
     }
 
     func testFeedPreview() {
-        assertPageSnapshots(of: FeedPreviewPage(url: SampleData.feeds[0].url, title: "Simply Recipes", seed: SampleData.feedEntries))
+        assertPageSnapshots(of: SitePage(url: SampleData.feeds[0].url, title: "Simply Recipes"))
     }
 
     func testDrinksCard() {
         SampleData.defaults.set(true, forKey: AppSettings.Key.drinksEnabled)
         defer { SampleData.defaults.removeObject(forKey: AppSettings.Key.drinksEnabled) }
-        assertPageSnapshots(of: FeedStreamView().environmentObject(RecipeLibrary(recipes: [])), coverage: .sheet)
+        assertPageSnapshots(of: DiscoverPage(), coverage: .sheet)
     }
 
     func testDiscoverSettings() {
@@ -29,7 +29,7 @@ final class FeedStreamSnapshotTests: XCTestCase {
     }
 
     func testPostAsRecipe() {
-        assertPageSnapshots(of: FeedEntryPreview(entry: SampleData.feedEntries[0]))
+        assertPageSnapshots(of: FoundRecipePage(found: FoundRecipe(entry: SampleData.feedEntries[0], feed: SampleData.feeds[0])))
     }
 
     #if os(iOS)
@@ -38,15 +38,22 @@ final class FeedStreamSnapshotTests: XCTestCase {
     }
     #endif
 
-    func testDiscover() {
-        assertPageSnapshots(of: FeedDiscoverPage())
+    func testFindSites() {
+        assertPageSnapshots(of: FindSitesPage())
+    }
+
+    func testSiteShelf() {
+        let posts = Dictionary(uniqueKeysWithValues: PopularFeed.all.map { ($0.url, FeedLoader.State.loaded(SampleData.feedEntries)) })
+        assertPageSnapshots(of: SiteShelfPage(kind: .weeknight).environmentObject(FeedLoader(seed: posts)), coverage: .screen)
+    }
+
+    func testOneAtATime() {
+        SampleData.defaults.set(FeedLayout.swipe.rawValue, forKey: AppSettings.Key.feedLayout)
+        defer { SampleData.defaults.removeObject(forKey: AppSettings.Key.feedLayout) }
+        assertPageSnapshots(of: DiscoverPage(), coverage: .screen)
     }
 
     func testRecipeLoading() {
         assertPageSnapshots(of: RecipeDetailSkeleton(), coverage: .sheet)
-    }
-
-    func testFeedsPage() {
-        assertPageSnapshots(of: RecipeFeedsPage(), coverage: .sheet)
     }
 }

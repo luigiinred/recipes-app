@@ -49,7 +49,7 @@ struct TagScan: Identifiable {
 @MainActor
 final class RecipeLibrary: ObservableObject {
     @Published private(set) var recipes: [Recipe] = [] {
-        didSet { (recipesByID, builtTree, builtUpNext) = (nil, nil, nil) }
+        didSet { (recipesByID, recipesByAddress, builtTree, builtUpNext) = (nil, nil, nil, nil) }
     }
     @Published private(set) var mealPlan: [MealPlanEntry] = []
     @Published private(set) var upNextNotes: [UpNextNote] = [] { didSet { builtUpNext = nil } }
@@ -71,6 +71,11 @@ final class RecipeLibrary: ObservableObject {
 
     /// Worked out once per change; the Kitchen asks for these many times each time it draws.
     private var recipesByID: [UUID: Recipe]?
+    private var recipesByAddress: [String: Recipe]?
+    private var addressKeys: [String: String] = [:]
+    #if !SHARE_EXTENSION
+    private(set) lazy var found = FoundRecipes(library: self)
+    #endif
     private var builtTree: [CategoryNode]?
     private var builtUpNext: [UpNextItem]?
     private var library: Library?
@@ -182,6 +187,22 @@ final class RecipeLibrary: ObservableObject {
         let index = Dictionary(recipes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         recipesByID = index
         return index[id]
+    }
+
+    /// The recipe saved from a web address, however that address was written.
+    func recipe(at address: URL?) -> Recipe? { address.flatMap { RecipeAddress.key($0) }.flatMap(recipe(atKey:)) }
+
+    func recipe(atKey key: String) -> Recipe? {
+        if let recipesByAddress { return recipesByAddress[key] }
+        var index: [String: Recipe] = [:]
+        for recipe in recipes {
+            guard let address = recipe.sourceURL, let key = addressKeys[address] ?? RecipeAddress.key(address) else { continue }
+            addressKeys[address] = key
+            if let other = index[key], other.createdAt <= recipe.createdAt { continue }
+            index[key] = recipe
+        }
+        recipesByAddress = index
+        return index[key]
     }
 
     func hasImage(_ id: UUID) -> Bool { imageStamps[id] != nil }
@@ -595,7 +616,8 @@ final class RecipeLibrary: ObservableObject {
         await perform { try $0.feeds.delete(feed) }
     }
 
-    func plan(_ recipe: Recipe, on day: Date, meal: Meal, before target: MealPlanEntry? = nil) async {
+    @discardableResult
+    func plan(_ recipe: Recipe, on day: Date, meal: Meal, before target: MealPlanEntry? = nil) async -> MealPlanEntry {
         let entry = MealPlanEntry(recipeID: recipe.id, title: recipe.title, day: DayKey.string(from: day), meal: meal)
         let placed = placing(entry, on: entry.day, before: target)
         var dequeued = recipe
@@ -607,6 +629,7 @@ final class RecipeLibrary: ObservableObject {
             for entry in placed { try library.mealPlan.save(entry) }
             if wasQueued { try library.recipes.save(dequeued) }
         }
+        return placed.first { $0.id == entry.id } ?? entry
     }
 
     /// Moves a meal to `day`, just before `target` or after the rest of its kind, renumbering the day so the order sticks.
@@ -786,40 +809,28 @@ final class RecipeLibrary: ObservableObject {
     }
 
     /// Puts typed words on the calendar as they are, without making a recipe of them.
-    func plan(text: String, on day: Date, meal: Meal) async {
+    @discardableResult
+    func plan(text: String, on day: Date, meal: Meal, before target: MealPlanEntry? = nil) async -> MealPlanEntry {
         let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return }
         let entry = MealPlanEntry(title: title, day: DayKey.string(from: day), meal: meal)
-        let placed = placing(entry, on: entry.day, before: nil)
-        show(entries: placed)
-        await perform { library in for entry in placed { try library.mealPlan.save(entry) } }
-    }
-
-    /// Plans a dish from the web by its name at once, then imports its recipe and links the meal to it.
-    func plan(importing url: URL, title: String, on day: Date, meal: Meal, before target: MealPlanEntry? = nil) async {
-        let entry = MealPlanEntry(title: title, day: DayKey.string(from: day), meal: meal)
+        guard !title.isEmpty else { return entry }
         let placed = placing(entry, on: entry.day, before: target)
         show(entries: placed)
         await perform { library in for entry in placed { try library.mealPlan.save(entry) } }
-        guard let recipe = await importRecipe(from: url), var planned = mealPlan.first(where: { $0.id == entry.id }) else { return }
-        planned.recipeID = recipe.id
-        planned.title = recipe.title
-        await update(planned)
+        return placed.first { $0.id == entry.id } ?? entry
     }
 
-    /// Puts a dish from the web in Up Next by its name at once, then imports its recipe into the same place.
-    func queue(importing url: URL, title: String, at index: Int?) async {
+    /// Puts meals back as they were, order and all.
+    func restore(_ entries: [MealPlanEntry]) async {
+        show(entries: entries)
+        await perform { library in for entry in entries { try library.mealPlan.save(entry) } }
+    }
+
+    func queueNote(titled title: String) async -> UpNextNote {
         let note = UpNextNote(title: title)
         show(notes: [note])
         await perform { try $0.upNextNotes.save(note) }
-        if let index { await moveQueued(note.id, to: index) }
-        guard let recipe = await importRecipe(from: url), let placed = upNextNotes.first(where: { $0.id == note.id }) else { return }
-        await use(recipe, for: placed)
-    }
-
-    func importRecipe(from url: URL) async -> Recipe? {
-        guard let result = try? await RecipeImporter.importResult(from: url) else { return nil }
-        return await add(result)
+        return note
     }
 
     /// Planning a note takes it out of Up Next, as planning a recipe does.

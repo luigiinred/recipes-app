@@ -18,7 +18,6 @@ struct RecipeListView: View {
     #if os(macOS)
     @EnvironmentObject private var router: AppRouter
     #endif
-    @Environment(\.discover) private var scope
     @Binding var collection: RecipeCollection
     @Binding var selection: Recipe.ID?
 
@@ -65,7 +64,8 @@ struct RecipeListView: View {
                     .themedRow()
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                    .libraryRowActions(for: recipe, removingTagFrom: nil, readOnly: scope != nil)
+                    .recipeSwipeActions(for: recipe)
+                    .draggable(RecipeDragItem(id: recipe.id))
                     .contextMenu { recipeMenu(recipe) }
                 }
             }
@@ -79,9 +79,7 @@ struct RecipeListView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if library.recipes.isEmpty, let scope {
-            DiscoverStatusView(catalog: scope.catalog)
-        } else if library.recipes.isEmpty {
+        if library.recipes.isEmpty {
             EmptyLibraryView()
         } else if items.isEmpty {
             EmptyStateView(symbol: "tray", food: FoodMatcher.food(forShelf: collection.title) ?? .bowl, title: collection.title, message: "No recipes here yet.")
@@ -90,15 +88,6 @@ struct RecipeListView: View {
 
     @ViewBuilder
     private func recipeMenu(_ recipe: Recipe) -> some View {
-        if let scope {
-            DiscoverAddButton(catalog: scope.catalog, scope: scope, id: recipe.id)
-        } else {
-            libraryMenu(recipe)
-        }
-    }
-
-    @ViewBuilder
-    private func libraryMenu(_ recipe: Recipe) -> some View {
         RecipeQuickActions(recipe: recipe)
         Button("Edit", systemImage: "pencil") {
             #if os(macOS)
@@ -120,7 +109,7 @@ struct RecipeListView: View {
                         ForEach(items) { recipe in
                             Button { selection = recipe.id } label: { RecipeCard(recipe: recipe) }
                                 .buttonStyle(.plain)
-                                .recipeDrag(recipe, enabled: scope == nil)
+                                .draggable(RecipeDragItem(id: recipe.id))
                                 .contextMenu { recipeMenu(recipe) }
                         }
                     }
@@ -312,7 +301,6 @@ struct FindRecipesAction {
 private struct RecipeActionsModifier: ViewModifier {
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.discover) private var scope
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSize
     #endif
@@ -333,7 +321,7 @@ private struct RecipeActionsModifier: ViewModifier {
     @State private var scanError: String?
 
     func body(content: Content) -> some View {
-        if scope == nil { actions(content) } else { content }
+        actions(content)
     }
 
     /// On Mac a new recipe and an import's preview take the page's place instead of opening over it.
@@ -424,17 +412,22 @@ private struct RecipeActionsModifier: ViewModifier {
         .panel(isPresented: $showingImport, onDismiss: { sample = nil }) {
             ImportURLView(
                 link: sample?.recipe.link,
-                onReview: { result in
-                    var result = result
-                    if let sample {
-                        result.recipe.title = sample.recipe.name
-                        if sample.recipe.photo != nil, let photo = sample.photo { result.imageData = photo }
+                importer: sample.map { sample in
+                    let (recipe, photo) = sample
+                    return { url, progress in
+                        var result = try await RecipeImporter.importResult(from: url, progress: progress)
+                        result.recipe.title = recipe.name
+                        if recipe.photo != nil, let photo { result.imageData = photo }
+                        return result
                     }
+                },
+                onReview: { result in
                     draft = ScanDraft(
                         recipe: library.filed(result.recipe), text: result.sourceText, textTitle: result.sourceTitle,
                         notice: result.message, imageData: result.imageData, stepImages: result.stepImageData
                     )
-                }
+                },
+                onOpen: { selection = $0.id }
             )
         }
         .panel(item: opensInPlace ? .constant(nil) : $draft) { draft in
@@ -530,21 +523,6 @@ private struct RecipeActionsModifier: ViewModifier {
 }
 
 extension View {
-    /// Inside Discover a row can only be added to your recipes; otherwise it swipes, drags and files like any of yours.
-    @ViewBuilder
-    func libraryRowActions(for recipe: Recipe, removingTagFrom category: String?, readOnly: Bool) -> some View {
-        if readOnly {
-            self
-        } else {
-            recipeSwipeActions(for: recipe, removingTagFrom: category).draggable(RecipeDragItem(id: recipe.id))
-        }
-    }
-
-    @ViewBuilder
-    func recipeDrag(_ recipe: Recipe, enabled: Bool) -> some View {
-        if enabled { draggable(RecipeDragItem(id: recipe.id)) } else { self }
-    }
-
     /// `addsBesideSearch` puts Add at the bottom left with the search button at the bottom right, on iPhone.
     func recipeActions(selection: Binding<Recipe.ID?>, findRecipes: FindRecipesAction? = nil, addsAtTrailing: Bool = false,
                        addsBesideSearch: Bool = false, movesUpWhenShort: Bool = false) -> some View {
@@ -556,13 +534,13 @@ extension View {
 enum RecipesRoute: Hashable {
     case collection(RecipeCollection)
     case recipe(UUID)
-    case discoverSources
-    case discover(UUID, DiscoverRoute)
     /// A tag's own home page.
     case tag(String)
     /// Every recipe, from the home's View All.
     case allRecipes
     case feeds
+    /// Discover with one friend's cookbook chosen.
+    case cookbook(UUID)
     case feedPost(FeedEntry)
     case plan
     case groceries
@@ -585,11 +563,10 @@ extension EnvironmentValues {
 
 struct CategoryRow: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @Environment(\.discover) private var scope
     let node: CategoryNode
 
     var body: some View {
-        NavigationLink(value: RecipesRoute.opening(.category(node.path), in: scope)) {
+        NavigationLink(value: RecipesRoute.collection(.category(node.path))) {
             LabeledContent {
                 Text("\(RecipeCollection.category(node.path).filter(library.recipes).count)").foregroundStyle(.secondary).monospacedDigit()
             } label: {
@@ -597,7 +574,7 @@ struct CategoryRow: View {
             }
         }
         // The row background only reaches the list from the outermost modifier.
-        .categoryDragAndDrop(scope == nil ? node.path : nil)
+        .categoryDragAndDrop(node.path)
         .themedRow(raised: true)
     }
 }
@@ -605,7 +582,6 @@ struct CategoryRow: View {
 /// A collection, category or Discover to open, as a tile.
 struct FolderTile: View {
     @EnvironmentObject private var library: RecipeLibrary
-    @Environment(\.discover) private var scope
     private let route: RecipesRoute
     private let title: String
     private let detail: String?
@@ -625,14 +601,14 @@ struct FolderTile: View {
             LinkTile(symbol: symbol, title: title, detail: detail)
         }
         .buttonStyle(.plain)
-        .categoryDragAndDrop(scope == nil ? categoryPath : nil, axis: .horizontal)
+        .categoryDragAndDrop(categoryPath, axis: .horizontal)
     }
 }
 
 extension FolderTile {
-    init(collection: RecipeCollection, symbol: String? = nil, recipes: [Recipe], scope: DiscoverScope?) {
+    init(collection: RecipeCollection, symbol: String? = nil, recipes: [Recipe]) {
         let count = collection.filter(recipes).count
-        route = .opening(collection, in: scope)
+        route = .collection(collection)
         title = collection.title
         detail = count == 1 ? "1 recipe" : "\(count) recipes"
         self.symbol = symbol ?? collection.symbol
@@ -693,7 +669,6 @@ enum RecipeDetail: String, CaseIterable {
 struct RecipeFacts: View {
     @AppStorage(AppSettings.Key.recipeDetails) private var raw = RecipeDetail.raw(RecipeDetail.defaults)
     @Environment(\.appAccent) private var accent
-    @Environment(\.discover) private var scope
     @Environment(\.recipeNotes) private var notes
     let recipe: Recipe
     /// Set over a photo or on paper, where every mark takes the one color that reads there.
@@ -737,7 +712,7 @@ struct RecipeFacts: View {
     private var facts: [Text] {
         let shown = RecipeDetail.parse(raw)
         var facts: [Text] = []
-        if recipe.isIdea, scope == nil { facts.append(Text("Idea")) }
+        if recipe.isIdea { facts.append(Text("Idea")) }
         if let notes {
             facts += notes.map { Text($0) }
         } else {
