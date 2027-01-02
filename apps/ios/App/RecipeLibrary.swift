@@ -531,6 +531,11 @@ final class RecipeLibrary: ObservableObject {
             for recipe in changed { try library.recipes.save(recipe) }
             try library.categoryOrder.save(order)
         }
+        let defaults = UserDefaults.standard, key = AppSettings.Key.declinedForShelves
+        guard let saved = defaults.string(forKey: key), recipes.contains(where: { $0.tags.contains { CategoryTree.tag($0, isIn: destination) } }) else { return }
+        var declined = DeclinedForShelves(rawValue: saved)
+        declined.rename(path, to: destination)
+        defaults.set(declined.rawValue, forKey: key)
     }
 
     /// Gives a category another path, carrying everything beneath it along, and returns what puts it back. Nil when it couldn't be saved.
