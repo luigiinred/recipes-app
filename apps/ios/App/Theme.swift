@@ -37,12 +37,12 @@ struct OnAccentStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color { environment.onAccent }
 }
 
-/// The one appearance setting. White and gray keep the values they had as Light and Dark, and older versions read sepia as light and black as dark.
+/// The one appearance setting. White and gray keep the values they had as Light and Dark. Older versions read sepia as light, black as dark and dark sepia as System.
 enum Appearance: String, CaseIterable, Identifiable {
     case system
     case white = "light"
     case gray = "dark"
-    case sepia, black
+    case sepia, darkSepia, black
 
     var id: String { rawValue }
 
@@ -52,6 +52,7 @@ enum Appearance: String, CaseIterable, Identifiable {
         case .white: "White"
         case .gray: "Gray"
         case .sepia: "Sepia"
+        case .darkSepia: "Dark Sepia"
         case .black: "Black"
         }
     }
@@ -63,6 +64,7 @@ enum Appearance: String, CaseIterable, Identifiable {
         case .white: [.white]
         case .gray: [.gray]
         case .sepia: [.sepia]
+        case .darkSepia: [.darkSepia]
         case .black: [.black]
         }
     }
@@ -94,13 +96,14 @@ extension Appearance {
 
 /// The page behind everything, and what sits on it.
 enum Shade: String, Identifiable {
-    case white, sepia, gray, black
+    case white, sepia, gray, darkSepia, black
 
     var id: String { rawValue }
-    var scheme: ColorScheme { self == .gray || self == .black ? .dark : .light }
+    var scheme: ColorScheme { self == .white || self == .sepia ? .light : .dark }
+    var isRaisedDark: Bool { self == .gray || self == .darkSepia }
     var page: Color { Color(hex: colors.page) ?? .clear }
     var card: Color { Color(hex: colors.card) ?? .clear }
-    /// Moved as far as sepia and gray need to read as well as it does on white and black.
+    /// Moved as far as each page needs to read as well as it does on white and black.
     var accent: Color { Color(hex: colors.accent) ?? .red }
 
     private var colors: (page: String, card: String, accent: String) {
@@ -108,6 +111,7 @@ enum Shade: String, Identifiable {
         case .white: ("FFFFFF", "F2F2F7", Theme.defaultAccentHex)
         case .sepia: ("F8F1E3", "FFFBF3", "CE3F30")
         case .gray: ("191919", "282828", "E65C4B")
+        case .darkSepia: ("221A13", "2F251C", "EB6A58")
         case .black: ("000000", "1C1C1E", Theme.defaultAccentHex)
         }
     }
@@ -130,7 +134,7 @@ struct ThemePalette {
         return shade
     }
 
-    var isGray: Bool { painted == .gray }
+    var isRaisedDark: Bool { painted?.isRaisedDark == true }
     var canvas: Color? { painted?.page }
     var surface: Color? { painted?.card }
 }
@@ -240,7 +244,7 @@ enum Radius {
 /// A quiet grouped area on the page.
 struct WellStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
-        Color.primary.opacity(environment.appearance.isGray ? 0.07 : environment.colorScheme == .dark ? 0.10 : 0.05)
+        Color.primary.opacity(environment.appearance.isRaisedDark ? 0.07 : environment.colorScheme == .dark ? 0.10 : 0.05)
     }
 }
 

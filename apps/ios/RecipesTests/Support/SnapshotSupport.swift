@@ -100,6 +100,8 @@ enum SnapshotEnvironment {
 enum SnapshotCoverage {
     /// Simple forms and pickers: one light capture.
     case sheet
+    /// A page color that's always dark: one dark capture.
+    case darkSheet
     /// A normal screen: light and dark on iPhone, light on the Mac.
     case screen
     /// A screen whose layout changes with width: adds landscape, an unfolded/iPad-sized canvas, and a narrow Mac window.
@@ -143,6 +145,7 @@ func assertPageSnapshots<Page: View>(
     let canvases: [(SnapshotEnvironment.Device, [UIUserInterfaceStyle])]
     switch coverage {
     case .sheet: canvases = [(SnapshotEnvironment.iPhone, [.light])]
+    case .darkSheet: canvases = [(SnapshotEnvironment.iPhone, [.dark])]
     case .screen: canvases = [(SnapshotEnvironment.iPhone, [.light, .dark])]
     case .iPad: canvases = [(SnapshotEnvironment.iPad, [.light]), (SnapshotEnvironment.iPadLandscape, [.light])]
     case .adaptive:

@@ -89,7 +89,7 @@ The system SHALL offer "Sync with Reminders" on the Groceries page, which keeps 
 
 ### Requirement: Appearance page
 The system SHALL offer Settings → Appearance with, in order:
-- Color scheme: five cards, System, White, Gray, Sepia and Black (key `appearance`, values `system`, `light`, `dark`, `sepia`, `black`; default System), each with a miniature phone drawn in that color, System showing half white and half gray; the chosen card has an accent border. They sit in one row, in fewer columns as text grows, so a name never breaks inside a word.
+- Color scheme: six cards, System, White, Gray, Sepia, Dark Sepia and Black (key `appearance`, values `system`, `light`, `dark`, `sepia`, `darkSepia`, `black`; default System), each with a miniature phone drawn in that color, System showing half white and half gray; the chosen card has an accent border. They sit in one row of six, or in rows of three, two or one where that's too narrow for the names, so no row is left part full and a name never breaks inside a word.
 - App icon: a grid of the default pot, nine more cut-paper icons and Classic (the earlier fork, spoon and book), with an accent ring on the one in use. Icons in a row share one line with their names starting below them, and the grid has fewer columns as text grows, so a name never breaks inside a word. On iPhone and iPad the choice changes the Home Screen icon. On Mac (key `macAppIcon`) it changes the Dock icon while the app is open.
 
 #### Scenario: Choose black
@@ -102,7 +102,7 @@ The system SHALL offer Settings → Appearance with, in order:
 - **THEN** pages go from white to gray
 
 ### Requirement: One look
-The system SHALL draw every screen, sheet and full-screen cover in one look: a page in the chosen color, white, sepia (F8F1E3, cards FFFBF3), gray (191919, cards 282828) or black, the tomato accent (DB4738, darker at CE3F30 on sepia and lighter at E65C4B on gray) on buttons, links, highlights and ratings, and the New York typeface throughout, including navigation titles and tab labels on iPhone and iPad. A recipe's own color stands in for the accent on its page and in Cook Mode. White and Sepia are always light, Gray and Black are always dark, and System is white or gray with the device; the share extension follows the same choice; text size follows the device. There is no choice of theme, accent or font, and values saved by versions that had them (`colorTheme`, `colorThemeDark`, `accentColorHex`, `fontStyle`, `customTheme…Hex`) are ignored.
+The system SHALL draw every screen, sheet and full-screen cover in one look: a page in the chosen color, white, sepia (F8F1E3, cards FFFBF3), gray (191919, cards 282828), dark sepia (221A13, cards 2F251C) or black, the tomato accent (DB4738, darker at CE3F30 on sepia and lighter at E65C4B on gray and EB6A58 on dark sepia) on buttons, links, highlights and ratings, and the New York typeface throughout, including navigation titles and tab labels on iPhone and iPad. A recipe's own color stands in for the accent on its page and in Cook Mode. White and Sepia are always light, Gray, Dark Sepia and Black are always dark, and System is white or gray with the device; the share extension follows the same choice; text size follows the device. There is no choice of theme, accent or font, and values saved by versions that had them (`colorTheme`, `colorThemeDark`, `accentColorHex`, `fontStyle`, `customTheme…Hex`) are ignored.
 
 #### Scenario: Updating from Light and Dark
 - **GIVEN** a version with Light, Dark and System
@@ -113,6 +113,11 @@ The system SHALL draw every screen, sheet and full-screen cover in one look: a p
 - **GIVEN** `appearance` still holds `black` or `sepia` from a version with themes
 - **WHEN** the user updates
 - **THEN** it opens as Black or Sepia
+
+#### Scenario: A choice this version doesn't have
+- **GIVEN** `appearance` holds a value this version doesn't know, such as `darkSepia` in a version from before it
+- **WHEN** the user opens the app
+- **THEN** it opens as System
 
 #### Scenario: Updating with an old theme
 - **GIVEN** a version with themes, set to Blueberry, Dark and the Georgia font, with the Ramen icon

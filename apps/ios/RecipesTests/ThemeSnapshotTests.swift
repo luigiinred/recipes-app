@@ -27,6 +27,11 @@ struct ThemeSnapshotTests {
         with(.sepia) { assertPageSnapshots(of: GroceriesView(layout: .combined), coverage: .sheet) }
     }
 
+    @Test("dark sepia")
+    func darkSepia() {
+        with(.darkSepia) { assertPageSnapshots(of: GroceriesView(layout: .combined), coverage: .darkSheet) }
+    }
+
     #if os(iOS)
     @Test("dark: collections and categories on the Recipes home match")
     func darkRecipesHome() {
