@@ -346,6 +346,7 @@ struct RecipeDetailView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     if !tintedHero { header() }
                     VStack(alignment: .leading, spacing: 24) {
+                        lead
                         if recipe.isIdea {
                             ideaNote
                         } else {
@@ -482,26 +483,29 @@ struct RecipeDetailView: View {
                 wideHero(grid)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                     .zIndex(recipe.video != nil ? 1 : 0)
-                columns {
-                    if !recipe.isIdea {
-                        ingredientList
-                            .frame(width: stacks ? nil : grid.sideWidth)
-                            .visualEffect { [directionsHeight, scrollHeight, topInset] content, proxy in
-                                content.offset(y: stacks ? 0 : Self.pinnedOffset(
-                                    top: proxy.frame(in: .scrollView(axis: .vertical)).minY,
-                                    height: proxy.size.height,
-                                    travel: directionsHeight - proxy.size.height,
-                                    visible: scrollHeight,
-                                    pin: topInset + 16
-                                ))
-                            }
+                VStack(alignment: .leading, spacing: 28) {
+                    lead
+                    columns {
+                        if !recipe.isIdea {
+                            ingredientList
+                                .frame(width: stacks ? nil : grid.sideWidth)
+                                .visualEffect { [directionsHeight, scrollHeight, topInset] content, proxy in
+                                    content.offset(y: stacks ? 0 : Self.pinnedOffset(
+                                        top: proxy.frame(in: .scrollView(axis: .vertical)).minY,
+                                        height: proxy.size.height,
+                                        travel: directionsHeight - proxy.size.height,
+                                        visible: scrollHeight,
+                                        pin: topInset + 16
+                                    ))
+                                }
+                        }
+                        VStack(alignment: .leading, spacing: 28) {
+                            if recipe.isIdea { ideaNote } else if !recipe.steps.isEmpty { steps }
+                            footer
+                        }
+                        .frame(maxWidth: 720, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { directionsHeight = $0 }
                     }
-                    VStack(alignment: .leading, spacing: 28) {
-                        if recipe.isIdea { ideaNote } else if !recipe.steps.isEmpty { steps }
-                        footer
-                    }
-                    .frame(maxWidth: 720, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { directionsHeight = $0 }
                 }
                 .frame(width: grid.contentWidth, alignment: .leading)
                 .underPaper(importing, height: grid.isShort ? 220 : 300, columns: stacks ? nil : ImportColumns(side: grid.sideWidth, gutter: grid.gutter))
@@ -612,6 +616,7 @@ struct RecipeDetailView: View {
                     VStack(alignment: .leading, spacing: 28) {
                         if !tintedHero { header() }
                         VStack(alignment: .leading, spacing: 28) {
+                            lead
                             if !recipe.steps.isEmpty { steps }
                             footer
                         }
@@ -675,6 +680,7 @@ struct RecipeDetailView: View {
 
     @ViewBuilder
     private var footer: some View {
+        if isSummaryCovered, play?.hasTape == true, !recipe.summary.isEmpty { coveredSummary.uncovered(8) }
         if !recipe.notes.isEmpty, found == nil {
             section("Notes") { Text(recipe.notes).foregroundStyle(.secondary).uncovered(8) }.padding(.top, 8)
         }
@@ -689,6 +695,17 @@ struct RecipeDetailView: View {
             }
             .uncovered(8)
         }
+    }
+
+    /// Appearing in the header would push the page down just as its paper falls.
+    private var isSummaryCovered: Bool { found != nil && play != nil }
+
+    private var coveredSummary: some View { Text(recipe.summary).appFont(.callout).foregroundStyle(.secondary) }
+
+    /// Lines cut from a tape are already where the ingredients go, so nothing comes above them then.
+    @ViewBuilder
+    private var lead: some View {
+        if isSummaryCovered, play?.hasTape == false, !recipe.summary.isEmpty { coveredSummary.uncovered() }
     }
 
     private var importing: ImportPlay? { play ?? finding }
@@ -842,7 +859,7 @@ struct RecipeDetailView: View {
             } else if previewSave == nil {
                 actionTiles(onPhoto: onPhoto)
             }
-            if !recipe.summary.isEmpty, !isUnread || found == nil {
+            if !recipe.summary.isEmpty, !isSummaryCovered {
                 Text(recipe.summary).appFont(.callout).foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(.secondary)).reading(found?.isReading == true)
             }
         }

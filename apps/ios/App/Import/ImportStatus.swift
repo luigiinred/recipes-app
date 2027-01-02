@@ -17,7 +17,7 @@ struct ImportStatus: View {
 
     private var words: String {
         if play.isSlow, !progress.isWriting { return play.source == .video ? "This video is slow." : "This site is slow." }
-        return progress.writingText ?? (progress.steps.first { $0.state == .running } ?? progress.steps.last { $0.state == .done })?.title ?? "Opening the page"
+        return progress.writingText ?? (progress.steps.first { $0.state == .running } ?? progress.steps.last { $0.state == .done })?.title ?? (play.source == .video ? "Opening the video" : "Opening the page")
     }
 
     var body: some View {

@@ -37,6 +37,7 @@ struct CaptionTape: View {
 
     var body: some View {
         lines
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
             .opacity(hasLeft ? 0 : 1)
             .overlay {
@@ -56,7 +57,9 @@ struct CaptionTape: View {
             .onChange(of: isDone, initial: true) { _, done in
                 guard done else { return }
                 withAnimation(.linear(duration: TapeFall.length)) { fall = TapeFall.length }
-                withAnimation((reduceMotion ? Motion.reduced : Motion.settle).delay(reduceMotion ? 0 : 0.3)) { hasLeft = true }
+                // Steps lie where the ingredients come in, so they can't wait for the tape.
+                let isInTheWay = columns == nil && !steps.isEmpty
+                withAnimation(reduceMotion || isInTheWay ? Motion.reduced : Motion.settle.delay(0.3)) { hasLeft = true }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -92,7 +95,7 @@ struct CaptionTape: View {
                     }
                     .padding(.top, 6)
                 }
-                .padding(.top, columns == nil && showsTape ? 48 : 0)
+                .padding(.top, columns == nil && showsTape ? 48 - Tape.rise : 0)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 60)))
             }
         }
@@ -103,7 +106,7 @@ struct CaptionTape: View {
             tape.draw(in: stage.context, scheme: stage.scheme, at: time, bleed: Self.bleed)
         }
         .padding(.horizontal, -Self.bleed)
-        .padding(.top, -Tape.top)
+        .padding(.top, -Tape.top - Tape.rise)
         .padding(.bottom, -60)
     }
 }
@@ -168,6 +171,8 @@ private final class Tape {
 
     /// Room above for the tape's tilt and for what's lifted off it.
     static let top: CGFloat = 24
+    /// Clears the first line under it, which is where the recipe's own first line is.
+    static let rise: CGFloat = 12
     private static let height: CGFloat = 44
     private static let tilt = -1.2
     private static let ink = Color(red: 51 / 255, green: 25 / 255, blue: 11 / 255)
@@ -237,7 +242,7 @@ private final class Tape {
         }
         for line in lines {
             guard let snip = line.snip, (0..<TapeReel.flight).contains(time - snip.cut), let row = rows[line.id] else { continue }
-            fly(snip, line: line, to: CGPoint(x: row.x + bleed + 40, y: row.y + Self.top + 18), passed: (time - snip.cut) / TapeReel.flight, in: context, scheme: scheme)
+            fly(snip, line: line, to: CGPoint(x: row.x + bleed + 40, y: row.y + Self.top + Self.rise + 18), passed: (time - snip.cut) / TapeReel.flight, in: context, scheme: scheme)
         }
     }
 

@@ -39,8 +39,8 @@ struct FoundSaveButton: View {
                     .appFont(.headline)
                     .padding(.horizontal, 20)
                     .frame(maxWidth: 420, minHeight: 52)
-                    .foregroundStyle(band?.onBright.color ?? onAccent)
-                    .background(band?.bright.color ?? accent, in: Capsule())
+                    .foregroundStyle(slot.paper == nil ? band?.onBright.color ?? onAccent : band?.deep.color ?? accent)
+                    .background(slot.paper == nil ? band?.bright.color ?? accent : PaperColor(hex: 0xFFF6E6).color(in: .light), in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -163,13 +163,13 @@ struct FoundRecipePage: View {
     private var cutout: FoundSlot.Cutout? {
         if case .cookbook = found.origin { return nil }
         guard !found.isVideo, !expectsPhoto || triedPhoto && read != nil else { return nil }
-        if let recipe = read?.recipe ?? play?.progress.recipe {
-            let food = FoodMatcher.match(recipe)
-            return .init(food: food, color: food.paper)
-        }
-        let title = found.isTitled ? found.title : play?.progress.title
-        let food = title.flatMap(FoodMatcher.food(named:))
-        return .init(food: food ?? .bowl, color: food?.paper ?? .tomato)
+        // The same id throughout, so the food it's given doesn't change as more of it is known.
+        var recipe = read?.recipe ?? play?.progress.recipe ?? Recipe(title: "")
+        recipe.id = found.zoomID
+        if let title = found.isTitled ? found.title : play?.progress.title { recipe.title = title }
+        guard !recipe.title.isEmpty else { return .init(food: .bowl, color: .tomato) }
+        let food = FoodMatcher.match(recipe)
+        return .init(food: food, color: food.paper)
     }
 
     private func save() {
