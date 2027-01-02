@@ -173,6 +173,18 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(element("board.pill.\(key)").waitForNonExistence(timeout: 5), "the same button goes back to the coming days")
     }
 
+    func testTheMonthOpensAtItsTop() throws {
+        launch(pinsComingDays: false)
+        let key = DayKey.string(from: Calendar.current.dateInterval(of: .month, for: Date())!.start, calendar: .current)
+        if element("board.pill.\(key)").exists { press(element("board.month")) }
+        app.swipeUp()
+        press(element("board.month"))
+        let first = element("board.pill.\(key)")
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: first)
+        waitForExpectations(timeout: 5)
+    }
+
     func testMadeItLogsAndUnlogsAPlannedMeal() throws {
         let curry = try XCTUnwrap(recipe("Lentil Stew"))
         try Library(root: root).mealPlan.save(MealPlanEntry(recipeID: curry.id, title: curry.title, day: today, meal: .dinner))

@@ -216,9 +216,11 @@ struct PlanPage: View {
                 content()
                     .padding(.top, isShort ? 8 : 12)
                     .padding(.bottom, 24)
+                    .id("plan.top")
             }
             .scrollIndicators(.never)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, away in if movesTitle { titleIsAway = away } }
+            .onChange(of: showsMonth) { if movesTitle { withAnimation(Motion.turn) { reader.scrollTo("plan.top", anchor: .top) } } }
             .onChange(of: showsEarlier) {
                 guard showsEarlier, let last = earlier.last else { return }
                 Task { withAnimation(Motion.turn) { reader.scrollTo(last.id, anchor: .top) } }
