@@ -92,6 +92,15 @@ struct KitchenTests {
         #expect(days(noon.addingTimeInterval(9 * 3600)).first == "2026-11-05")
     }
 
+    @Test("a day past the coming week is named with its date")
+    func namesDays() throws {
+        let noon = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 12)))
+        func name(_ offset: Int) -> String { KitchenPlanner.name(of: Calendar.current.date(byAdding: .day, value: offset, to: noon)!, now: noon) }
+        #expect(name(0) == "Wednesday")
+        #expect(name(6) == "Tuesday")
+        #expect(name(7).contains("11"))
+    }
+
     @Test("the page links and the week end above the floating buttons where the words leave room", arguments: [844.0, 874, 956])
     func clearsTheButtons(screen: Double) {
         let buttons = CGFloat(screen) - 74, room = BandRoom(end: 416, buttons: buttons)

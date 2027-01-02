@@ -7,8 +7,14 @@ struct KitchenPlanner {
     let library: RecipeLibrary
     let cook: CookSession
 
+    /// A weekday alone only names a day in the coming week.
+    static func name(of day: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let week = calendar.date(byAdding: .day, value: 7, to: calendar.startOfDay(for: now)) ?? now
+        return day < week ? day.formatted(.dateTime.weekday(.wide)) : day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    }
+
     func plan(_ recipe: Recipe, on day: Date, meal: Meal) {
-        run("\(meal.title) on \(day.formatted(.dateTime.weekday(.wide))) is \(recipe.title)", symbol: "calendar.badge.checkmark", haptic: .drop) {
+        run("\(meal.title) on \(Self.name(of: day)) is \(recipe.title)", symbol: "calendar.badge.checkmark", haptic: .drop) {
             await library.plan(recipe, on: day, meal: meal)
         }
     }
