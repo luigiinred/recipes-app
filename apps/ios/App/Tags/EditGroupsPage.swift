@@ -86,11 +86,7 @@ struct EditGroupsPage: View {
         } header: {
             Text("Groups").rises(once: "groups.heading")
         } footer: {
-            if !groups.isEmpty {
-                Text("A recipe in two groups shows in the first one. Everything else goes at the bottom.")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .rises(once: "groups.footer")
-            }
+            if !groups.isEmpty { Text("A recipe in two groups shows in the first one.").rises(once: "groups.footer") }
         }
     }
 
