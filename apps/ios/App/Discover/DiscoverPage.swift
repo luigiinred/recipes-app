@@ -102,9 +102,10 @@ struct DiscoverPage: View {
         Group {
             if layout == .swipe, !library.feeds.isEmpty, selected == .all {
                 OneAtATime(hidden: hiddenPosts)
-                    .safeAreaInset(edge: .top, spacing: 8) {
+                    .safeAreaInset(edge: .top, spacing: 0) {
                         // Touching the safe area, a sideways scroll view insets its content by the bar's height.
-                        names(margin: 20).padding(.top, 1)
+                        names(margin: 20).padding(.top, 1).padding(.bottom, 8)
+                            .background(.background, ignoresSafeAreaEdges: [.top, .horizontal])
                     }
             } else {
                 GeometryReader { space in arranged(space) }
