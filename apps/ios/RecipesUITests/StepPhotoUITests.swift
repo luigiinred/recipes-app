@@ -43,11 +43,10 @@ final class StepPhotoUITests: XCTestCase {
     }
 
     func testAddingFromTheRecipePageThenRemovingAndUndoing() throws {
-        let add = app.buttons["recipe.addStepPhoto"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 30))
-        for _ in 0..<4 where !add.isHittable || add.frame.maxY > app.frame.height * 0.6 { app.swipeUp(velocity: .slow) }
-        add.tap()
-        app.buttons["2. Simmer for 20 minutes."].firstMatch.tap()
+        let step = app.staticTexts["Simmer for 20 minutes."].firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 30))
+        for _ in 0..<4 where !step.isHittable || step.frame.maxY > app.frame.height * 0.6 { app.swipeUp(velocity: .slow) }
+        step.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["Choose Photo"].firstMatch.waitForExistence(timeout: 5))
         shot("step-menu")
         app.buttons["Choose Photo"].firstMatch.tap()
@@ -56,7 +55,7 @@ final class StepPhotoUITests: XCTestCase {
         shot("recipe-added")
         XCTAssertEqual(try photoSteps(), [1])
 
-        app.staticTexts["Simmer for 20 minutes."].firstMatch.press(forDuration: 1.2)
+        step.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["Remove Photo"].firstMatch.waitForExistence(timeout: 5))
         shot("step-held")
         app.buttons["Remove Photo"].firstMatch.tap()

@@ -34,44 +34,6 @@ struct StepPhotoChoices: View {
     }
 }
 
-/// Beside the Steps heading: pick a step, then where its photo comes from.
-struct StepPhotosButton: View {
-    @Environment(\.accentInk) private var ink
-    let recipe: Recipe
-    @Binding var request: StepPhotoRequest?
-
-    var body: some View {
-        Menu {
-            ForEach(recipe.steps.indices, id: \.self) { step in
-                Menu {
-                    StepPhotoChoices(recipe: recipe, step: step, request: $request)
-                } label: {
-                    if recipe.stepImage(forStep: step) != nil {
-                        Label(title(of: step), systemImage: "photo")
-                    } else {
-                        Text(title(of: step))
-                    }
-                }
-            }
-        } label: {
-            Label("Add Photo", systemImage: "camera")
-                .appFont(.subheadline, weight: .semibold)
-                .foregroundStyle(ink)
-                .padding(.vertical, 13)
-                .contentShape(Rectangle())
-        }
-        .menuOrder(.fixed)
-        .padding(.vertical, -13)
-        .accessibilityLabel("Add a photo to a step")
-        .accessibilityIdentifier("recipe.addStepPhoto")
-    }
-
-    private func title(of step: Int) -> String {
-        let text = recipe.steps[step]
-        return "\(step + 1). " + (text.count > 36 ? text.prefix(36).trimmingCharacters(in: .whitespaces) + "…" : text)
-    }
-}
-
 /// Cook Mode's photo button, for the step on screen.
 struct CookPhotoButton: View {
     let recipe: Recipe
