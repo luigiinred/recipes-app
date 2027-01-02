@@ -943,14 +943,14 @@ struct RecipeDetailView: View {
     }
 
     private var steps: some View {
-        section("Steps", trailing: { if addsStepPhotos { StepPhotosButton(recipe: recipe, request: $stepPhoto) } }) {
-            StepList(recipe: recipe, ingredients: scaled.ingredients, player: player, photoRequest: addsStepPhotos ? $stepPhoto : nil)
+        section("Steps") {
+            StepList(recipe: recipe, ingredients: scaled.ingredients, player: player, photoRequest: canAddStepPhotos ? $stepPhoto : nil)
                 .padding(.top, 6)
                 .reading(found?.isReading == true)
         }
     }
 
-    private var addsStepPhotos: Bool { previewSave == nil && library.isLoaded && !reservesArtwork }
+    private var canAddStepPhotos: Bool { previewSave == nil && library.isLoaded && !reservesArtwork }
 
     private func findTimestamps() {
         findingTimestamps = true
