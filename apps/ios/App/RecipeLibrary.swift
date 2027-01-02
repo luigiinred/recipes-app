@@ -344,15 +344,17 @@ final class RecipeLibrary: ObservableObject {
         UserDefaults.standard.set(enabled, forKey: Self.remindersKey)
         remindersStatus = enabled ? .needsAccess : .off
         remindersCheckedAt = nil
-        await syncReminders()
+        await syncReminders(asksNow: true)
     }
 
-    private func syncReminders() async {
+    private func syncReminders(asksNow: Bool = false) async {
         guard let reminders, let library, remindersEnabled else {
             if reminders != nil { setRemindersStatus(.off) }
             return
         }
         if !remindersChanged, groceries == reconciledGroceries, let remindersCheckedAt, -remindersCheckedAt.timeIntervalSinceNow < Self.remindersInterval { return }
+        // The system asks only once, so that waits for a grocery to sync.
+        guard asksNow || reminders.hasAccess || reminders.isDenied || !groceries.isEmpty else { return setRemindersStatus(.needsAccess) }
         guard await reminders.requestAccess() else {
             setRemindersStatus(reminders.isDenied ? .denied : .needsAccess)
             return
