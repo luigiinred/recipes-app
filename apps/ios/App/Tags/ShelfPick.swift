@@ -5,12 +5,16 @@ private let cream = Paper.plum.label
 
 /// Asks a shelf to choose.
 struct ShelfPickButton: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let paper: Paper
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label("Pick One for Me", systemImage: "shuffle")
+            HStack(spacing: 8) {
+                if !typeSize.isAccessibilitySize { Image(systemName: "shuffle").accessibilityHidden(true) }
+                Text("Pick One for Me")
+            }
                 .appFont(.subheadline, weight: .bold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -27,6 +31,7 @@ struct ShelfPickButton: View {
 /// One dish dealt onto a shelf's band, in place of its title.
 struct ShelfPick: View {
     enum Arrangement { case tall, wide, beside }
+    enum Spot { case button, dish }
 
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -36,6 +41,7 @@ struct ShelfPick: View {
     let note: String
     let style: ShelfStyle
     let arrangement: Arrangement
+    let focus: AccessibilityFocusState<Spot?>.Binding
     let open: () -> Void
     let another: () -> Void
     let close: () -> Void
@@ -147,6 +153,7 @@ struct ShelfPick: View {
         .id(recipe.id)
         .transition(.opacity)
         .accessibilityHint("Opens the recipe")
+        .accessibilityFocused(focus, equals: .dish)
     }
 
     @ViewBuilder

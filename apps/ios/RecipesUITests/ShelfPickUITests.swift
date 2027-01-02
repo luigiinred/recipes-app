@@ -9,8 +9,9 @@ final class ShelfPickUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         library = Library(root: FileManager.default.temporaryDirectory.appendingPathComponent("recipes-ui-\(UUID().uuidString)"))
-        for index in 0..<6 { _ = try library.recipes.save(Recipe(title: "Picnic Dish \(index)", tags: ["Picnic"])) }
-        for index in 0..<3 { _ = try library.recipes.save(Recipe(title: "Potluck Dish \(index)", tags: ["Potluck"])) }
+        for index in 0..<6 { _ = try library.recipes.save(dish("Picnic Dish \(index)", index < 2 ? "Picnic/Salads" : "Picnic")) }
+        for index in 0..<3 { _ = try library.recipes.save(dish("Potluck Dish \(index)", "Potluck")) }
+        for index in 0..<6 { _ = try library.recipes.save(Recipe(title: "Potluck Idea \(index)", tags: ["Potluck"])) }
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = library.root.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
@@ -19,6 +20,8 @@ final class ShelfPickUITests: XCTestCase {
         XCTAssertTrue(all.waitForExistence(timeout: 20))
         all.tap()
     }
+
+    private func dish(_ title: String, _ tag: String) -> Recipe { Recipe(title: title, ingredients: ["1 onion"], steps: ["Chop it."], tags: [tag]) }
 
     override func tearDown() { try? FileManager.default.removeItem(at: library.root) }
 
@@ -77,7 +80,21 @@ final class ShelfPickUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Pick One for Me"].waitForExistence(timeout: 5))
     }
 
-    func testAShortShelfHasNoButton() {
+    func testChoosesFromTheSectionOnScreen() {
+        openShelf("Picnic")
+        app.buttons["Salads"].firstMatch.tap()
+        app.buttons["Pick One for Me"].tap()
+        XCTAssertTrue(app.staticTexts["How about this?"].waitForExistence(timeout: 5))
+        var seen: Set<String> = []
+        for _ in 0..<4 {
+            sleep(1)
+            seen.insert(dealt)
+            app.buttons["Another"].tap()
+        }
+        XCTAssertEqual(seen, ["Picnic Dish 0", "Picnic Dish 1"])
+    }
+
+    func testIdeasDoNotCountTowardTheButton() {
         openShelf("Potluck")
         XCTAssertFalse(app.buttons["Pick One for Me"].exists)
     }
