@@ -1,35 +1,42 @@
 import RecipeKit
 import SwiftUI
 
-/// The page's color, and the app's icon.
 struct AppearanceSettingsPage: View {
+    var body: some View {
+        ScrollView {
+            AppearanceChoices()
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+        }
+        .groupedPage()
+        .settingsPage("Appearance")
+    }
+}
+
+/// The page's color, and the app's icon.
+struct AppearanceChoices: View {
     @AppStorage(AppSettings.Key.appearance) private var appearance = Appearance.system
     @ScaledMetric(relativeTo: .subheadline) private var nameWidth = 92.0
     @Environment(\.appearance) private var palette
     @Environment(\.appAccent) private var accent
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                group("Color scheme") {
-                    FittingGrid(columns: [6, 3, 2, 1], minimumWidth: nameWidth, spacing: 8) {
-                        ForEach(Appearance.allCases) { modeCard($0) }
-                    }
-                }
-                group("App icon") {
-                    AppIconPicker()
-                    #if os(macOS)
-                    Text("On a Mac, your icon shows in the Dock while Recipes is open.")
-                        .appFont(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
-                    #endif
+        VStack(alignment: .leading, spacing: 28) {
+            group("Color Scheme") {
+                FittingGrid(columns: [6, 3, 2, 1], minimumWidth: nameWidth, spacing: 8) {
+                    ForEach(Appearance.allCases) { modeCard($0) }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
+            group("App Icon") {
+                AppIconPicker()
+                #if os(macOS)
+                Text("On a Mac, your icon shows in the Dock while Recipes is open.")
+                    .appFont(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+                #endif
+            }
         }
-        .settingsPage("Appearance")
     }
 
     private func group(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -50,7 +57,7 @@ struct AppearanceSettingsPage: View {
             }
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
-            .background(palette.surface.map(AnyShapeStyle.init) ?? AnyShapeStyle(.background.secondary), in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+            .background(palette.groupedCard, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
                     .strokeBorder(selected ? accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1)

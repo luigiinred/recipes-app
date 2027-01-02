@@ -568,7 +568,6 @@ enum RecipesRoute: Hashable {
     case feedPost(FeedEntry)
     case plan
     case groceries
-    case homeSettings
     case drinks
     case drink(String)
 }

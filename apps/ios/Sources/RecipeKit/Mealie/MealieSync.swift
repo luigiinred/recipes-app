@@ -12,12 +12,17 @@ public struct MealieSync: Sendable {
         public var syncMealPlan: Bool
         public var syncGroceries: Bool
         public var allowMassDeletion: Bool
+        /// The number of deletions someone agreed to; a pass that needs more is refused again.
+        public var agreedDeletions: Int
 
-        public init(shoppingListName: String = "Recipes", syncMealPlan: Bool = true, syncGroceries: Bool = true, allowMassDeletion: Bool = false) {
+        public init(
+            shoppingListName: String = "Recipes", syncMealPlan: Bool = true, syncGroceries: Bool = true, allowMassDeletion: Bool = false, agreedDeletions: Int = 0
+        ) {
             self.shoppingListName = shoppingListName
             self.syncMealPlan = syncMealPlan
             self.syncGroceries = syncGroceries
             self.allowMassDeletion = allowMassDeletion
+            self.agreedDeletions = agreedDeletions
         }
     }
 

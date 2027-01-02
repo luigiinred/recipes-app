@@ -47,9 +47,11 @@ extension MealieSync {
         return steps
     }
 
-    private func checkDeletions(_ steps: [HashStep], known: Int) throws {
+    private func checkDeletions(_ steps: [HashStep], known: Int, done report: Report) throws {
         let deletions = steps.filter { if case .deleteRemote = $0 { true } else if case .deleteLocal = $0 { true } else { false } }.count
-        if !options.allowMassDeletion, deletions > max(10, known / 2) { throw MealieError.tooManyDeletions(deletions) }
+        guard !options.allowMassDeletion, deletions > max(10, known / 2) else { return }
+        let done = report.mealPlan.deletedHere + report.mealPlan.deletedInMealie
+        if done + deletions > options.agreedDeletions { throw MealieError.tooManyDeletions(deletions) }
     }
 
     // MARK: - Meal plan
@@ -88,7 +90,7 @@ extension MealieSync {
         }
 
         let steps = Self.planHashSync(local: localHashes, remote: remoteHashes, links: state.mealPlan)
-        try checkDeletions(steps, known: state.mealPlan.count)
+        try checkDeletions(steps, known: state.mealPlan.count, done: report)
         for step in steps {
             do {
                 try await applyPlan(step, entries: entries, remoteByID: remoteByID, localHashes: localHashes, remoteHashes: remoteHashes, localRecipeIDs: localRecipeIDs, state: &state, report: &report)
@@ -185,7 +187,7 @@ extension MealieSync {
         }
 
         let steps = Self.planHashSync(local: localHashes, remote: remoteHashes, links: state.groceries)
-        try checkDeletions(steps, known: state.groceries.count)
+        try checkDeletions(steps, known: state.groceries.count, done: report)
         for step in steps {
             do {
                 try await applyGrocery(step, list: listID, items: items, remoteByID: remoteByID, localHashes: localHashes, remoteHashes: remoteHashes, state: &state, report: &report)

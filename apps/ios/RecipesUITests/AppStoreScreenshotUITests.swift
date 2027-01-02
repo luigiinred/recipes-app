@@ -126,10 +126,10 @@ final class AppStoreScreenshotUITests: XCTestCase {
             sleep(6)
             if app.buttons["Settings"].firstMatch.exists { tapButton("Settings") } else { tab("Settings") }
             sleep(1)
-            let row = app.buttons["Mealie"].firstMatch
+            let row = app.buttons["Sync & Sharing"].firstMatch
             for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .default); usleep(400_000) }
             row.tap()
-            let synced = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Synced'")).firstMatch
+            let synced = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Last synced'")).firstMatch
             XCTAssertTrue(synced.waitForExistence(timeout: 90), "Mealie should finish a sync")
         default:
             XCTFail("Unknown scene \(scene)")

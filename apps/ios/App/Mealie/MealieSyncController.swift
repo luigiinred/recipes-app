@@ -15,6 +15,11 @@ final class MealieSyncController: ObservableObject {
     @Published private(set) var status: Status
     @Published private(set) var connection: MealieCredentials.Connection?
     @Published private(set) var lastReport: MealieSync.Report?
+    /// How many deletions the last sync refused to make without being asked. Stays through the retries until a sync succeeds.
+    @Published private(set) var refusedDeletions: Int?
+    /// When a sync last finished, kept through failures and restarts.
+    @Published private(set) var lastSynced: Date?
+    @Published private(set) var isOffline = false
 
     private let defaults: UserDefaults
     private var pokeRequested = false
@@ -34,14 +39,19 @@ final class MealieSyncController: ObservableObject {
                 server: defaults.string(forKey: AppSettings.Key.mealieServer),
                 username: defaults.string(forKey: AppSettings.Key.mealieUser)
             )
+        lastSynced = connection == nil ? nil : defaults.object(forKey: AppSettings.Key.mealieLastSynced) as? Date
         defaults.removeObject(forKey: AppSettings.Key.mealieServer)
         defaults.removeObject(forKey: AppSettings.Key.mealieUser)
         if connection != nil { status = .idle }
     }
 
     /// For previews and snapshots, which show a fixed state without touching the network or Keychain.
-    init(previewing status: Status, address: String? = nil, username: String? = nil, report: MealieSync.Report? = nil) {
+    init(previewing status: Status, address: String? = nil, username: String? = nil, report: MealieSync.Report? = nil,
+         refusedDeletions: Int? = nil, lastSynced: Date? = nil, isOffline: Bool = false) {
         defaults = .standard
+        self.lastSynced = lastSynced
+        self.isOffline = isOffline
+        self.refusedDeletions = refusedDeletions
         lastReport = report
         previewAddress = address
         previewUsername = username
@@ -71,6 +81,7 @@ final class MealieSyncController: ObservableObject {
         let paired = MealieCredentials.Connection(server: url.absoluteString, username: user.username, token: token)
         guard MealieCredentials.save(paired) else { throw MealieCredentials.NotSaved() }
         connection = paired
+        forgetLastSync()
         status = .idle
         request()
     }
@@ -97,8 +108,17 @@ final class MealieSyncController: ObservableObject {
     func disconnect() {
         MealieCredentials.clear()
         connection = nil
-        lastReport = nil
+        forgetLastSync()
         status = .disconnected
+    }
+
+    /// What one server refused must never be agreed to on another.
+    private func forgetLastSync() {
+        lastReport = nil
+        refusedDeletions = nil
+        lastSynced = nil
+        isOffline = false
+        defaults.removeObject(forKey: AppSettings.Key.mealieLastSynced)
     }
 
     /// Disconnects and waits out any pass under way, so erasing the library can't be taken for deletions to send to Mealie.
@@ -140,6 +160,7 @@ final class MealieSyncController: ObservableObject {
         let stored = MealieCredentials.load()
         guard stored != connection else { return }
         connection = stored
+        forgetLastSync()
         if stored == nil {
             status = .disconnected
             MealieSync.forgetHistory()
@@ -178,7 +199,24 @@ final class MealieSyncController: ObservableObject {
         }
     }
 
-    func syncNow(allowMassDeletion: Bool = false) async {
+    func options(agreedDeletions: Int = 0) -> MealieSync.Options {
+        MealieSync.Options(
+            shoppingListName: defaults.string(forKey: AppSettings.Key.mealieList)?.nonEmpty ?? "Recipes",
+            syncMealPlan: defaults.object(forKey: AppSettings.Key.mealieSyncPlan) as? Bool ?? true,
+            syncGroceries: defaults.object(forKey: AppSettings.Key.mealieSyncGroceries) as? Bool ?? true,
+            agreedDeletions: agreedDeletions
+        )
+    }
+
+    /// Only for a confirmation that named the number: a sync that finds more to delete by then is refused again.
+    func syncDeleting(_ agreed: Int) async {
+        guard refusedDeletions != nil else { return }
+        await syncNow(agreedDeletions: agreed)
+    }
+
+    func syncNow() async { await syncNow(agreedDeletions: 0) }
+
+    private func syncNow(agreedDeletions: Int) async {
         guard let connection, let url = MealieClient.normalizedServer(connection.server) else {
             status = .disconnected
             return
@@ -189,12 +227,7 @@ final class MealieSyncController: ObservableObject {
         defer { isPassRunning = false }
         status = .syncing
         let resolved = await Task.detached { RecipeLocation.resolveForApp() }.value
-        let options = MealieSync.Options(
-            shoppingListName: defaults.string(forKey: AppSettings.Key.mealieList)?.nonEmpty ?? "Recipes",
-            syncMealPlan: defaults.object(forKey: AppSettings.Key.mealieSyncPlan) as? Bool ?? true,
-            syncGroceries: defaults.object(forKey: AppSettings.Key.mealieSyncGroceries) as? Bool ?? true,
-            allowMassDeletion: allowMassDeletion
-        )
+        let options = options(agreedDeletions: agreedDeletions)
         let sync = MealieSync(
             library: Library(root: resolved.root), server: url, api: MealieClient(server: url, token: token),
             stateURL: MealieSync.defaultStateURL(library: resolved.root, server: url), options: options
@@ -203,12 +236,21 @@ final class MealieSyncController: ObservableObject {
             let report = try await sync.sync()
             guard isConnected else { return }
             lastReport = report
-            status = .synced(Date(), problems: report.problems)
+            refusedDeletions = nil
+            let now = Date()
+            lastSynced = now
+            isOffline = false
+            defaults.set(now, forKey: AppSettings.Key.mealieLastSynced)
+            status = .synced(now, problems: report.problems)
         } catch where !isConnected {
             return
         } catch let error as MealieError {
-            if case .tooManyDeletions = error { status = .failed(error.localizedDescription, canForce: true) } else { status = .failed(error.localizedDescription, canForce: false) }
+            var refused: Int?
+            if case .tooManyDeletions(let count) = error { refused = count; refusedDeletions = count }
+            if case .unreachable = error { isOffline = true } else { isOffline = false }
+            status = .failed(error.localizedDescription, canForce: refused != nil)
         } catch {
+            isOffline = false
             status = .failed(error.localizedDescription, canForce: false)
         }
     }

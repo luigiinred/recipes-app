@@ -24,10 +24,6 @@ final class FeedStreamSnapshotTests: XCTestCase {
         assertPageSnapshots(of: DiscoverPage(), coverage: .sheet)
     }
 
-    func testDiscoverSettings() {
-        assertPageSnapshots(of: RecipeFeedsPage(showsTabToggle: true), coverage: .sheet)
-    }
-
     func testPostAsRecipe() {
         assertPageSnapshots(of: FoundRecipePage(found: FoundRecipe(entry: SampleData.feedEntries[0], feed: SampleData.feeds[0])))
     }

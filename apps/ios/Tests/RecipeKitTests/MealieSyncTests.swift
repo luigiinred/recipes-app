@@ -188,6 +188,36 @@ final class MealieSyncTests: XCTestCase {
         XCTAssertEqual(try recipes().count, 30)
     }
 
+    func testARefusedSyncDeletesOnlyAsMuchAsWasAgreed() async throws {
+        for day in 1...30 { try library.mealPlan.save(MealPlanEntry(title: "Dinner", day: String(format: "2026-10-%02d", day), meal: .dinner)) }
+        for index in 0..<30 { try library.groceries.save(GroceryItem(name: "Item \(index)")) }
+        try await makeSync().sync()
+        XCTAssertEqual(mealie.planCount, 30)
+
+        for entry in try library.mealPlan.list() { try library.mealPlan.delete(entry) }
+        for item in try library.groceries.list() { try library.groceries.delete(item) }
+        await refuses(agreed: 0, counting: 30)
+        await refuses(agreed: 29, counting: 30)
+        XCTAssertEqual(mealie.planCount, 30)
+        XCTAssertEqual(mealie.shoppingNotes.count, 30)
+
+        await refuses(agreed: 30, counting: 30)
+        XCTAssertEqual(mealie.planCount, 0)
+        XCTAssertEqual(mealie.shoppingNotes.count, 30, "Agreeing to 30 deletions must not delete 60")
+
+        try await makeSync(options: .init(agreedDeletions: 30)).sync()
+        XCTAssertEqual(mealie.shoppingNotes.count, 0)
+    }
+
+    private func refuses(agreed: Int, counting count: Int) async {
+        do {
+            try await makeSync(options: .init(agreedDeletions: agreed)).sync()
+            XCTFail("The sync went ahead")
+        } catch {
+            XCTAssertEqual(error as? MealieError, .tooManyDeletions(count))
+        }
+    }
+
     func testLosingTheSyncStateAdoptsRecipesInsteadOfDuplicatingThem() async throws {
         try save(Recipe(title: "Pasta", ingredients: ["pasta"], steps: ["Boil."]))
         try await makeSync().sync()

@@ -2,7 +2,7 @@ import RecipeKit
 import SwiftUI
 import WebKit
 
-/// Online search, always on, and each of its sources, on unless switched off in Settings → Search.
+/// Online search, always on, and each of its sources, on unless someone switched it off.
 enum SearchSetting: String, CaseIterable, Identifiable {
     case discoverSearch, searchWeb, searchGoogle, searchFollowedSites, searchYouTube
 
@@ -36,26 +36,6 @@ enum SearchSetting: String, CaseIterable, Identifiable {
         case .searchFollowedSites: "Posts from the WordPress sites in your feeds."
         case .searchYouTube: "Recipe videos."
         }
-    }
-}
-
-struct SearchSettingsPage: View {
-    var body: some View {
-        ThemedForm {
-            Section {
-                ForEach(SearchSetting.allCases.filter { $0.parent != nil }) { SearchSettingToggle(setting: $0) }
-            } header: {
-                Text("Sources")
-            } footer: {
-                Text("None of these need an account or a key.")
-            }
-        }
-        .formStyle(.grouped)
-        .themedCanvas()
-        .navigationTitle("Search")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 }
 

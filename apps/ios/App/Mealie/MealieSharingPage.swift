@@ -1,42 +1,6 @@
 import RecipeKit
 import SwiftUI
 
-/// Lets someone into your Mealie cookbook, and leads to the ones you follow.
-struct MealieSharingPage: View {
-    @EnvironmentObject private var mealie: MealieSyncController
-    @EnvironmentObject private var discover: DiscoverController
-    @State private var sharing = false
-
-    var body: some View {
-        ThemedForm {
-            Section {
-                if mealie.canShareAccess {
-                    Button { sharing = true } label: { Label("Share Your Recipes", systemImage: "square.and.arrow.up") }
-                } else {
-                    NavigationLink { MealieSettingsPage() } label: { Label("Connect to Mealie First", image: "MealieLogo") }
-                }
-            } footer: {
-                Text("Send a friend a link to your recipes. To take it back, delete its key under API Tokens in Mealie.")
-            }
-            Section {
-                NavigationLink { FollowingPage() } label: {
-                    LabeledContent { Text(discover.sources.isEmpty ? "" : "\(discover.sources.count)") } label: { Label("Cookbooks You Follow", systemImage: "book") }
-                }
-            } footer: {
-                Text("Their recipes show up in Discover.")
-            }
-        }
-        .formStyle(.grouped)
-        .settingsSpacing()
-        .themedCanvas()
-        .navigationTitle("Mealie Sharing")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .panel(isPresented: $sharing) { ShareCookbookSheet() }
-    }
-}
-
 extension MealieLink.Kind {
     static let shareable: [Self] = [.discover, .invite, .sync]
 

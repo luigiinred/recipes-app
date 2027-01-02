@@ -143,21 +143,7 @@ private struct ResetKitchenButton: View {
     }
 }
 
-/// The Kitchen's sections inside Settings.
-struct HomeSettingsPage: View {
-    var title = "Kitchen"
-
-    var body: some View {
-        KitchenSectionsList()
-            .settingsPage(title)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    ResetKitchenButton()
-                }
-            }
-    }
-}
-
+/// The Settings button, and Edit Kitchen when Settings or the Mac's menu asks for it.
 private struct KitchenMenu: ViewModifier {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -199,7 +185,7 @@ private struct KitchenMenu: ViewModifier {
             #if os(macOS)
             .panel(isPresented: $isEditing) { KitchenEditor(hasSidebar: true) { isEditing = false } }
             #else
-            .sheet(isPresented: Binding { isEditing && !hasRoomBeside } set: { if !hasRoomBeside { isEditing = $0 } }) { KitchenEditor(hasSidebar: hasSidebar) { isEditing = false } }
+            .sheet(isPresented: Binding { isEditing && !hasRoomBeside } set: { if !hasRoomBeside { isEditing = $0 } }) { KitchenEditor(hasSidebar: hasSidebar) { isEditing = false }.tint(accent) }
             .sheet(isPresented: $showsSettings) { SettingsView() }
             #endif
     }
