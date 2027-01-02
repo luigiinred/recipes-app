@@ -22,6 +22,7 @@ struct ShelfPage: View {
     @AppStorage(AppSettings.Key.shelfCards) private var chosenCards: Bool?
     @AppStorage(AppSettings.Key.recentlyViewed) private var openedRaw = ""
     @AppStorage(AppSettings.Key.declinedForShelves) private var declined = DeclinedForShelves()
+    @AppStorage(AppSettings.Key.shelfPicks) private var picks = ShelfPicks()
     @AppStorage(AppSettings.Key.quickChips) private var quickChipsRaw = QuickChip.raw(QuickChip.defaults)
     @StoredTagKinds private var kinds
     /// The food hangs past the edge of a phone, and the title keeps clear of what's left.
@@ -43,16 +44,19 @@ struct ShelfPage: View {
     @State private var editing: Recipe?
     @State private var scanning = false
     @State private var editingGroups = false
+    @State private var pick: Recipe.ID?
+    @AccessibilityFocusState private var focus: ShelfPick.Spot?
     @State private var candidates: [Recipe] = []
     @State private var renaming = false
     @State private var newName = ""
     /// The tag that already has the new name, while asking whether to combine the two.
     @State private var joining: String?
 
-    init(path: String, selection: Binding<Recipe.ID?>) {
+    init(path: String, selection: Binding<Recipe.ID?>, pick: Recipe.ID? = nil) {
         _selection = selection
         _shelf = State(initialValue: CategoryTree.components(path).first ?? path)
         _section = State(initialValue: CategoryTree.normalized(path))
+        _pick = State(initialValue: pick)
     }
 
     private var isShort: Bool {
@@ -158,15 +162,16 @@ struct ShelfPage: View {
     /// The band scrolls with the page lying over its foot, and its paper carries on above it for a pull down.
     private func stacked(_ space: GeometryProxy) -> some View {
         let sections = sections, band = max(isRegular ? 236 : 268, space.safeAreaInsets.top + 120)
-        return lettered(sections, space: space, top: band - space.safeAreaInsets.top + controlsHeight, bottom: isRegular ? 20 : 72) { ScrollView {
+        return lettered(sections, space: space, top: (bandHeight.isFinite && !(arrangement == .tall && picked != nil) ? bandHeight - Radius.page : band) - space.safeAreaInsets.top + controlsHeight, bottom: isRegular ? 20 : 72) { ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                title
+                header
                     .padding(.top, space.safeAreaInsets.top + 8)
                     .frame(maxWidth: .infinity, minHeight: band, alignment: .bottomLeading)
                     .padding(.bottom, Radius.page)
                     .background(alignment: .bottomTrailing) {
                         FoodArt(style.food, size: isRegular ? 206 : Self.foodSize)
                             .lands()
+                            .opacity(picked == nil || isRegular && !typeSize.isAccessibilitySize && space.size.width > 940 ? 1 : 0)
                             .offset(x: isRegular ? -84 : Self.foodBleed, y: -Radius.page + (isRegular ? 20 : 4))
                             .accessibilityHidden(true)
                     }
@@ -197,14 +202,15 @@ struct ShelfPage: View {
     private func sideBySide(_ space: GeometryProxy) -> some View {
         let inset = space.safeAreaInsets, sections = sections
         return HStack(spacing: -Radius.page) {
-            title
-                .padding(.bottom, inset.bottom + 44)
+            header
+                .padding(.top, picked == nil ? 0 : inset.top)
+                .padding(.bottom, picked == nil ? inset.bottom + (canPick ? 4 : 44) : 4)
                 .padding(.leading, inset.leading)
                 .padding(.trailing, Radius.page)
                 .frame(maxHeight: .infinity, alignment: .bottomLeading)
                 .frame(width: inset.leading + 236, alignment: .leading)
                 .background(alignment: .topTrailing) {
-                    FoodArt(style.food, size: 148).lands().offset(x: -Radius.page + 4, y: 52).accessibilityHidden(true)
+                    FoodArt(style.food, size: 148).lands().opacity(picked == nil ? 1 : 0).offset(x: -Radius.page + 4, y: 52).accessibilityHidden(true)
                 }
                 .background { Rectangle().fill(style.paper.fill) }
             lettered(sections, space: space, top: inset.top + 12 + controlsHeight, bottom: inset.bottom + 8, trailing: inset.trailing) { ScrollView {
@@ -233,6 +239,58 @@ struct ShelfPage: View {
 
     // MARK: Pieces
 
+    /// An idea has nothing to cook from yet.
+    private func cookable(in path: String) -> LazyFilterSequence<[Recipe]> {
+        library.recipes.lazy.filter { !$0.isIdea && $0.tags.contains { CategoryTree.tag($0, isIn: path) } }
+    }
+    private var canPick: Bool { cookable(in: shelf).prefix(ShelfPicks.fewestRecipes).count == ShelfPicks.fewestRecipes }
+    private var picked: Recipe? {
+        library.recipe(id: pick).flatMap { $0.tags.contains { CategoryTree.tag($0, isIn: shelf) } ? $0 : nil }
+    }
+    private var arrangement: ShelfPick.Arrangement { isBeside ? .beside : isRegular && !typeSize.isAccessibilitySize ? .wide : .tall }
+
+    private var header: some View {
+        // One container, so swapping what it holds leaves the band behind it alone.
+        ZStack(alignment: .bottomLeading) {
+            if let picked {
+                ShelfPick(recipe: picked, note: (viewed.dates[picked.id] == nil ? ShelfSort.newest : .lastViewed).note(for: picked, section: nil, opened: viewed, now: now), style: style,
+                          arrangement: arrangement, focus: $focus,
+                          open: { selection = picked.id }, another: dealOne, close: putBack)
+                    .padding(.horizontal, margin)
+                    .padding(.bottom, 20)
+                    .transition(.opacity)
+            } else {
+                title.transition(.opacity)
+            }
+        }
+    }
+
+    private func dealOne() {
+        var random = SystemRandomNumberGenerator()
+        // The section being looked at, unless it leaves nothing to choose between.
+        let inSection = Array(cookable(in: section)), isChoice = inSection.count > 1
+        let all = isChoice ? inSection : Array(cookable(in: shelf)), today = DayKey.string(from: now)
+        let planned = Set(library.mealPlan.filter { $0.day >= today }.compactMap(\.recipeID)), free = all.filter { !planned.contains($0.id) }
+        guard let next = picks.next(on: isChoice ? section : shelf, from: free.contains { $0.id != pick } ? free : all, opened: RecentlyOpened(rawValue: openedRaw), now: now, current: pick, using: &random) else { return }
+        let isFirst = picked == nil
+        Haptic.drop.play()
+        withAnimation(reduceMotion ? Motion.reduced : Motion.place) { pick = next }
+        if isFirst { moveFocus(to: .dish) } else if let title = library.recipe(id: next)?.title { AccessibilityNotification.Announcement(title).post() }
+    }
+
+    private func putBack() {
+        turn { pick = nil }
+        moveFocus(to: .button)
+    }
+
+    /// What takes the focus isn't on the page until the change has drawn.
+    private func moveFocus(to spot: ShelfPick.Spot) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            focus = spot
+        }
+    }
+
     private var title: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
@@ -241,6 +299,7 @@ struct ShelfPage: View {
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
             Text(RecipesHomeView.countText(shelfCount)).appFont(.subheadline)
+            if canPick { ShelfPickButton(paper: style.paper, action: dealOne).accessibilityFocused($focus, equals: .button).padding(.top, 10) }
         }
         .foregroundStyle(style.paper.label)
         .rises(once: "shelf.title.\(shelf)")
@@ -318,11 +377,12 @@ struct ShelfPage: View {
     private var controlsHeight: CGFloat { 24 + 44 + 20 + CGFloat(levels.count) * 56 }
 
     /// Puts the letters beside a list in name order, once it's long enough to need them.
-    private func lettered(_ sections: [ShelfSection], space: GeometryProxy, top: CGFloat, bottom: CGFloat, trailing: CGFloat = 0, @ViewBuilder list: () -> some View) -> some View {
+    private func lettered(_ sections: [ShelfSection], space: GeometryProxy, top: @autoclosure @escaping () -> CGFloat, bottom: CGFloat, trailing: CGFloat = 0, @ViewBuilder list: () -> some View) -> some View {
         let page = list()
         return ScrollViewReader { reader in
             page.overlay(alignment: .trailing) {
-                if sort == .name, sections.count > 4, sections.reduce(0, { $0 + $1.recipes.count }) > 12 {
+                // A tall card leaves the letters no room until it has scrolled away.
+                if picked == nil || arrangement != .tall || titleInBar, sort == .name, sections.count > 4, sections.reduce(0, { $0 + $1.recipes.count }) > 12 {
                     LetterStrip(letters: sections.compactMap(\.title), paper: style.paper) { letter in
                         guard let found = sections.first(where: { $0.title == letter }), let first = found.recipes.first else { return }
                         arranged = true
@@ -332,7 +392,7 @@ struct ShelfPage: View {
                         if hasColumns { reader.scrollTo(first.id, anchor: anchor) } else { reader.scrollTo(found.id, anchor: anchor) }
                     }
                     .rises(once: "shelf.letters.\(shelf)")
-                    .padding(.top, top)
+                    .padding(.top, top())
                     .padding(.bottom, bottom)
                     .padding(.trailing, trailing)
                     .transition(.opacity)
