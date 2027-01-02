@@ -6,11 +6,11 @@ The sync code is `MealieSync` in `apps/ios/Sources/RecipeKit/Mealie`, shared by 
 
 ## Connecting
 
-In Mealie, open your profile, choose **API Tokens** and create one. In the app, go to Settings, Mealie, and enter the server address and token. The address and token are kept in one iCloud Keychain item, so pairing one device pairs every device signed in to the same iCloud account, and disconnecting on one disconnects them all. Which things sync (planned meals, groceries, the shopping list name) is still chosen per device. Use `https://`; plain `http://` only works for servers on your local network.
+In Mealie, open your profile, choose **API Tokens** and create one. In the app, go to Settings, Sync & Sharing, Connect to Mealie, and enter the server address and token. The address and token are kept in one iCloud Keychain item, so pairing one device pairs every device signed in to the same iCloud account, and disconnecting on one disconnects them all. Which things sync (planned meals, groceries, the shopping list name) is still chosen per device. Use `https://`; plain `http://` only works for servers on your local network.
 
 ## Sharing
 
-Settings, **Mealie Sharing** makes a link three ways. Each opens Recipes and sets everything up; the sheet that shows it can send it, copy it, or open it on the same device to try it.
+Settings, Sync & Sharing, **Share Your Recipes** makes a link three ways. Each opens Recipes and sets everything up; the sheet that shows it can send it, copy it, or open it on the same device to try it.
 
 - **Add a New User** makes a one-use invitation to your household (`POST /api/households/invitations`, or `/api/groups/invitations` on older servers) and a `recipes://mealie-invite?server=<address>&token=<invitation>` link. Opening it asks for a name, email, username and password, signs the new user up, signs in as them, makes them an API token and syncs as them.
 - **Share This Account** makes a new API token named "Recipes shared <date>" and a `recipes://mealie?server=<address>&token=<token>` link. Opening it asks before connecting, and whoever opens it can read and change your Mealie recipes as you.
@@ -20,7 +20,7 @@ Revoke an account or read-only link by deleting its token under API Tokens in Me
 
 ## Discover
 
-Discover shows a friend's Mealie cookbook without syncing with it. Cookbooks come from a Share Read-Only link, from entering the server's address in **Find Sites**, or from Settings, Mealie Sharing. A link asks before the server is contacted. The same server can be added more than once, each with its own name, and **Use the Server I Sync With** fills in your own connection so you can see your recipes the way someone you share them with would. Servers are kept in the iCloud Keychain like your own connection, so they appear on every device.
+Discover shows a friend's Mealie cookbook without syncing with it. Cookbooks come from a Share Read-Only link, from entering the server's address in **Find Sites**, or from **Follow a Friend's Cookbook** in Settings, Sync & Sharing. A link asks before the server is contacted. The same server can be added more than once, each with its own name, and **Use the Server I Sync With** fills in your own connection so you can see your recipes the way someone you share them with would. Servers are kept in the iCloud Keychain like your own connection, so they appear on every device.
 
 A server needs no token when its group is public: paste the group's page (`https://mealie.example.com/g/<group>`) and leave the token empty. Recipes then reads Mealie's public explore API (`/api/explore/groups/<group>/recipes`), which shows only recipes marked public in households that aren't private. A Share Read-Only link for such a server is `recipes://discover?server=<address>&group=<group>`.
 
