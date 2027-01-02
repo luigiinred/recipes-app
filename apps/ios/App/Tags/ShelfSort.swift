@@ -44,11 +44,13 @@ enum ShelfSort: String, CaseIterable {
 
     /// The line under a recipe: what the order goes by, then its time and `section`, and what every recipe has when it has none of those.
     func note(for recipe: Recipe, section: String?, opened: RecentlyOpened, now: Date) -> String {
-        let time = recipe.totalMinutes.map(RecipeDetailView.duration)
-        let added = "Added \(Self.day(recipe.createdAt, now: now))"
+        // Narrow columns should break between facts, not inside one.
+        func whole(_ fact: String) -> String { fact.replacingOccurrences(of: " ", with: "\u{00A0}") }
+        let time = recipe.totalMinutes.map { whole(RecipeDetailView.duration($0)) }
+        let added = whole("Added \(Self.day(recipe.createdAt, now: now))")
         let known: [String?] = switch self {
         case .newest: [added, time]
-        case .lastViewed: [opened.dates[recipe.id].map { "Viewed \(Self.day($0, now: now))" }, time, section]
+        case .lastViewed: [opened.dates[recipe.id].map { whole("Viewed \(Self.day($0, now: now))") }, time, section]
         default: [time, section]
         }
         let facts = known.compactMap { $0 }
