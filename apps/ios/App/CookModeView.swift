@@ -243,7 +243,7 @@ struct CookModeView: View {
     }
 
     private func loadColor() async {
-        guard hasBand, let recipe, let loaded = await RecipeColorCache.load(for: recipe, in: library), loaded != color else { return }
+        guard hasBand, let recipe, let loaded = await RecipeColorCache.load(for: recipe, in: library), loaded != recipeColor else { return }
         withAnimation(reduceMotion ? .linear(duration: 0.2) : Motion.settle) { recipeColor = loaded }
     }
 
