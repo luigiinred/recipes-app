@@ -158,7 +158,6 @@ struct HomeSettingsPage: View {
     }
 }
 
-/// The "…" button: Edit Kitchen and Settings.
 private struct KitchenMenu: ViewModifier {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -182,16 +181,13 @@ private struct KitchenMenu: ViewModifier {
         beside(content)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button("Edit Kitchen", systemImage: "slider.horizontal.3") { isEditing = true }
-                        Button("Settings", systemImage: "gearshape") {
-                            #if os(macOS)
-                            router.showsSettings = true
-                            #else
-                            showsSettings = true
-                            #endif
-                        }
-                    } label: { Label("More", systemImage: "ellipsis") }
+                    Button("Settings", systemImage: "gearshape") {
+                        #if os(macOS)
+                        router.showsSettings = true
+                        #else
+                        showsSettings = true
+                        #endif
+                    }
                     .tint(.primary)
                 }
             }
