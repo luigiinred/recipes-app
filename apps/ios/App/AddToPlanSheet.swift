@@ -142,6 +142,7 @@ struct AddToPlanSheet: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Add \(title)")
         .accessibilityIdentifier("add.row.\(title)")
+        .slidesIn(once: "add.\(title)")
     }
 
     private func add(_ recipe: Recipe) {

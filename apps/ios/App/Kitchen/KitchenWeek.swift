@@ -44,7 +44,7 @@ struct KitchenWeek: View {
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         strip
-                        if !isWide, let chosen { line(chosen) }
+                        if !isWide, let chosen { line(chosen).rises(once: "week.line") }
                     }
                 }
             }
@@ -90,12 +90,14 @@ struct KitchenWeek: View {
                 }
             }
             .buttonStyle(.plain)
+            .lands(order: piece.column, once: "week.\(piece.id)")
         }
         .accessibilityHidden(true)
         .overlay(alignment: .bottom) { spaces(look, height: metrics.height) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(reduceMotion ? Motion.reduced : Motion.place, value: week)
         .animation(Motion.turn, value: browsing.kitchenDay)
+        .rises(once: "week.strip")
     }
 
     /// The menus an empty day opens, laid over the grid's own spaces, and one element per day for VoiceOver.
@@ -192,6 +194,7 @@ struct KitchenWeek: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .slidesIn(once: "week.\(day.key)")
                 if day.id != week.days.last?.id { Divider() }
             }
         }

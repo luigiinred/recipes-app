@@ -233,6 +233,7 @@ struct FoundLead: View {
             }
         }
         .foundActions(found, swipes: true)
+        .lands(once: "found.\(found.id)", tilt: -2)
     }
 }
 

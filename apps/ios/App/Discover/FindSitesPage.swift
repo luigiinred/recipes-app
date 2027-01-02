@@ -160,11 +160,12 @@ private struct KindTile: View {
             .padding(.trailing, typeSize.isAccessibilitySize ? 96 : 0)
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 116, alignment: .bottomLeading)
-            .background(alignment: .topTrailing) { FoodArt(art.food, size: 80).lands(once: "kind.\(kind.rawValue)").offset(x: 14, y: -14) }
+            .background(alignment: .topTrailing) { FoodArt(art.food, size: 80).offset(x: 14, y: -14) }
             .foregroundStyle(art.paper.label)
             .background(art.paper.fill)
             .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+            .lands(once: "kind.\(kind.rawValue)")
     }
 }
 

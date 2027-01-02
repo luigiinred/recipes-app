@@ -475,6 +475,7 @@ struct DrinkSearchShelf: View {
                 }
             }
             .buttonStyle(.plain)
+            .slidesIn(once: "drinkRow.\(drink.id)")
         }
     }
 }

@@ -602,7 +602,7 @@ struct RecipesHomeView: View {
                 cards(Array(items.prefix(Self.homeRecipeLimit)))
             }
         default:
-            if let empty = emptyCard(section) { empty.padding(.horizontal, margin) }
+            if let empty = emptyCard(section) { empty.rises(once: "empty.\(section.rawValue)").padding(.horizontal, margin) }
         }
     }
 
@@ -684,6 +684,7 @@ struct RecipesHomeView: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.primary)
+            .slidesIn(once: "cookbooks")
         }
     }
 
@@ -750,6 +751,7 @@ struct RecipesHomeView: View {
                     .buttonStyle(.borderless)
             }
         }
+        .rises(once: "heading.browse")
     }
 
     private func countLabel(_ count: Int) -> some View {
@@ -1039,6 +1041,7 @@ struct HeroCard: View {
             }
         }
         .recipeZoomSource(pick.recipe.id, in: "hero", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
+        .lands(once: "recent.\(pick.recipe.id)", tilt: -3)
         .accessibilityAddTraits(.isButton)
     }
 }

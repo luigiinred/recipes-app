@@ -272,6 +272,7 @@ private struct SampleRecipes: View {
         .accessibilityLabel("\(sample.name), \(sample.isVideo ? "video from " : "")\(sample.source), \(NextMeal.duration(sample.minutes))")
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Imports this recipe")
+        .lands(once: "sample.\(sample.id)", tilt: -3)
     }
 }
 

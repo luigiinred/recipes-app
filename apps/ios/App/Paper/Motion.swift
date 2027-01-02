@@ -21,7 +21,10 @@ extension View {
     }
 
     /// Slides a list row in from its trailing side the first time it comes into view.
-    func slidesIn(once name: String) -> some View { modifier(Arrival(order: nil, name: name, from: .init(offset: 36, opacity: 0.4))) }
+    func slidesIn(once name: String) -> some View { modifier(Arrival(order: nil, name: name, from: .init(offset: CGSize(width: 36, height: 0), opacity: 0.4))) }
+
+    /// Lifts a heading, a strip or a line of words into place the first time it comes into view.
+    func rises(once name: String) -> some View { modifier(Arrival(order: nil, name: name, from: .init(offset: CGSize(width: 0, height: 14), opacity: 0.4))) }
 }
 
 extension View {
@@ -41,7 +44,7 @@ private struct Arrival: ViewModifier {
     struct Start {
         var scale: Double = 1
         var angle: Double = 0
-        var offset: CGFloat = 0
+        var offset = CGSize.zero
         var opacity: Double = 1
     }
 
@@ -82,7 +85,7 @@ private struct Arrival: ViewModifier {
             .onGeometryChange(for: Bool.self) { $0.isOnScreen } action: { if $0 { arrive() } }
             .scaleEffect(still ? 1 : start.scale)
             .rotationEffect(.degrees(still ? 0 : start.angle))
-            .offset(x: still ? 0 : start.offset * (direction == .rightToLeft ? -1 : 1))
+            .offset(x: still ? 0 : start.offset.width * (direction == .rightToLeft ? -1 : 1), y: still ? 0 : start.offset.height)
             .opacity(still ? 1 : start.opacity)
     }
 
