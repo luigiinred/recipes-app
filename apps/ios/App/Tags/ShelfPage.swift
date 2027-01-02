@@ -221,6 +221,7 @@ struct ShelfPage: View {
             Text(RecipesHomeView.countText(shelfCount)).appFont(.subheadline)
         }
         .foregroundStyle(style.paper.label)
+        .rises(once: "shelf.title.\(shelf)")
         .padding(.horizontal, margin)
         .padding(.bottom, 20)
         .frame(maxWidth: isShort ? .infinity : 460, alignment: .leading)
@@ -308,6 +309,7 @@ struct ShelfPage: View {
                         let anchor = UnitPoint(x: 0.5, y: (space.safeAreaInsets.top + 8) / max(space.size.height + space.safeAreaInsets.top - height, 1))
                         if hasColumns { reader.scrollTo(first.id, anchor: anchor) } else { reader.scrollTo(found.id, anchor: anchor) }
                     }
+                    .rises(once: "shelf.letters.\(shelf)")
                     .padding(.top, top)
                     .padding(.bottom, bottom)
                     .padding(.trailing, trailing)
@@ -399,6 +401,7 @@ struct ShelfPage: View {
     private var empty: some View {
         EmptyStateView(symbol: "tray", title: "No recipes here yet", message: "File a recipe in \(sectionName) from its page.")
             .frame(maxWidth: .infinity)
+            .rises(once: "shelf.empty.\(section)")
     }
 
     private var sectionName: String { CategoryTree.components(section).last ?? name }
