@@ -67,7 +67,7 @@ struct FileRecipeSheet: View {
             }
         }
         .asksBeforeDismissing(hasChanges) { confirmingDiscard = true }
-        .sensoryFeedback(.impact(weight: .medium), trigger: landed)
+        .haptic(.drop, trigger: landed)
         .alert("New Shelf", isPresented: $naming) {
             TextField("Name", text: $newName)
                 #if os(iOS)

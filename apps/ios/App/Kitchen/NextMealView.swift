@@ -39,9 +39,6 @@ struct NextMealView: View {
         }
         .foregroundStyle(look.label)
         .animation(motion, value: dish.id)
-        .sensoryFeedback(.selection, trigger: dish.meal) { (old: Meal?, new: Meal?) in old != nil && new != nil }
-        .sensoryFeedback(.selection, trigger: dish.ideaID) { (old: UUID?, new: UUID?) in old != nil && new != nil }
-        .sensoryFeedback(.impact(weight: .medium), trigger: dish.plannedID) { (_: String?, new: String?) in new != nil }
     }
 
     private var band: some View {
@@ -55,7 +52,10 @@ struct NextMealView: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !dish.tabs.isEmpty {
-                MealTabs(meals: dish.tabs, chosen: dish.meal, mark: look.quietButton) { meal in withAnimation(motion) { browsing.kitchenMeal = meal } }
+                MealTabs(meals: dish.tabs, chosen: dish.meal, mark: look.quietButton) { meal in
+                    if meal != dish.meal { Haptic.tick.play() }
+                    withAnimation(motion) { browsing.kitchenMeal = meal }
+                }
             } else if let label = dish.label {
                 Text(label).appFont(.subheadline, weight: .bold)
             }

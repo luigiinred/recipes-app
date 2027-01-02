@@ -377,7 +377,9 @@ struct CookModeView: View {
     }
 
     private func move(_ recipe: Recipe, to index: Int, count: Int) {
-        session.stepIndex[recipe.id] = min(max(index, 0), count - 1)
+        let step = min(max(index, 0), count - 1)
+        if step != stepIndex(recipe) { Haptic.tick.play() }
+        session.stepIndex[recipe.id] = step
     }
 }
 
@@ -625,6 +627,7 @@ struct IngredientChecklist: View {
                 TitledSection(title: group.title) {
                     ForEach(group.items, id: \.index) { index, text in
                         Button {
+                            Haptic.snap.play()
                             if !checked.insert(index).inserted { checked.remove(index) }
                         } label: {
                             HStack(spacing: 12) {

@@ -134,7 +134,7 @@ struct BrowseSentence: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: filter)
+        .haptic(.tick, trigger: filter)
         .task(id: ChoiceKey(recipes: library.recipes, facts: browsing.factsVersion, filter: filter, style: style)) {
             let recipes = library.recipes, facts = browsing.facts, filter = filter, style = style
             let found = await Task.detached { BrowseChoices(recipes: recipes, facts: facts, filter: filter, style: style) }.value

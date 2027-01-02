@@ -130,11 +130,14 @@ struct GroceriesView: View {
 
     private func toggle(_ item: GroceryItem) {
         if item.isChecked {
+            Haptic.snap.play()
             Task { await library.setChecked(item, false) }
         } else if lingering.contains(item.id) {
+            Haptic.snap.play()
             lingering.remove(item.id)
         } else {
             lingering.insert(item.id)
+            Haptic.checking(leaving: toBuy.count { !lingering.contains($0.id) }).play()
             Task {
                 try? await Task.sleep(for: .seconds(2))
                 guard lingering.remove(item.id) != nil else { return }
@@ -190,6 +193,7 @@ struct AddToGroceriesSheet: View {
             List(Array(recipe.ingredients.enumerated()), id: \.offset) { index, text in
                 let parts = IngredientParser.split(text)
                 Button {
+                    Haptic.snap.play()
                     if !skipped.insert(index).inserted { skipped.remove(index) }
                 } label: {
                     HStack(spacing: 12) {
@@ -221,6 +225,7 @@ struct AddToGroceriesSheet: View {
                         let items = recipe.ingredients.enumerated()
                             .filter { !skipped.contains($0.offset) }
                             .map { GroceryItem(parsing: $0.element, recipeID: recipe.id) }
+                        Haptic.drop.play()
                         Task { await library.addGroceries(items) }
                         dismiss()
                     }

@@ -95,12 +95,18 @@ private struct CategoryDropDelegate: DropDelegate {
             if provider.hasItemConformingToTypeIdentifier(UTType.json.identifier) {
                 _ = provider.loadTransferable(type: CategoryDragItem.self) { result in
                     guard case .success(let item) = result else { return }
-                    Task { @MainActor in await move(item.path, zone) }
+                    Task { @MainActor in
+                        Haptic.drop.play()
+                        await move(item.path, zone)
+                    }
                 }
             } else {
                 _ = provider.loadTransferable(type: RecipeDragItem.self) { result in
                     guard case .success(let item) = result else { return }
-                    Task { @MainActor in await library.addTag(item.id, to: path) }
+                    Task { @MainActor in
+                        Haptic.drop.play()
+                        await library.addTag(item.id, to: path)
+                    }
                 }
             }
         }

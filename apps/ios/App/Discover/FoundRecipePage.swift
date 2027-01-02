@@ -36,7 +36,7 @@ struct FoundSaveButton: View {
             .buttonStyle(.plain)
             .disabled(slot.isOffline || slot.state == .saving)
             .opacity(slot.isOffline ? 0.5 : 1)
-            .sensoryFeedback(.impact(weight: .medium), trigger: slot.state) { _, new in new == .saving }
+            .haptic(.done, trigger: slot.state) { $1 == .saving }
             .accessibilityIdentifier("found.save")
             if slot.isOffline {
                 Label("You're offline. The recipe loads here when you're back.", systemImage: "wifi.slash").appFont(.subheadline)

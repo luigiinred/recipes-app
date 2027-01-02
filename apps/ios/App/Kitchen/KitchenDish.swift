@@ -166,7 +166,10 @@ struct NextMealPage {
         return KitchenDish(title: idea.question(), second: recipe.title, secondLeads: true, line: idea.line(for: idea.choices[index]),
                            main: .init(title: "Plan It", symbol: "calendar.badge.plus", kind: .run { planner.plan(recipe, on: idea.eatAt, meal: idea.meal) }),
                            other: another.map { id in
-                               .init(title: "Another", kind: .run { withAnimation(motion) { browsing.kitchenIdea = id } }, hint: "Shows another recipe")
+                               .init(title: "Another", kind: .run {
+                                   Haptic.tick.play()
+                                   withAnimation(motion) { browsing.kitchenIdea = id }
+                               }, hint: "Shows another recipe")
                            },
                            recipe: recipe, cardLine: idea.question(), dishName: recipe.title, ideaID: recipe.id)
     }

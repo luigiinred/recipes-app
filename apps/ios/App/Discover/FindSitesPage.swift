@@ -312,7 +312,7 @@ struct FollowButton: View {
             if isFollowing { Label("Following", systemImage: "checkmark") } else { Text("Follow") }
         }
         .buttonStyle(FollowButtonStyle(isFollowing: isFollowing))
-        .sensoryFeedback(.selection, trigger: isFollowing)
+        .haptic(.snap, trigger: isFollowing)
         .accessibilityLabel(isFollowing ? "Following \(title)" : "Follow \(title)")
         .accessibilityHint(isFollowing ? "Unfollows" : "")
     }

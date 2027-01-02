@@ -91,6 +91,7 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - ShareExtension
+      - App/Haptic.swift
       - App/ImportProgressView.swift
       - App/RecipeEditorView.swift
       - App/IngredientEntryBar.swift

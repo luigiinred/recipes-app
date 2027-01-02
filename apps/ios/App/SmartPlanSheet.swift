@@ -38,6 +38,7 @@ struct SmartPlanSheet: View {
                 if phase == .review {
                     ToolbarItem(placement: .confirmationAction) {
                         ConfirmButton(title: "Add to My Week", isDisabled: suggestions.isEmpty) {
+                            Haptic.drop.play()
                             Task { await library.plan(suggestions) }
                             dismiss()
                         }

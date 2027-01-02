@@ -85,7 +85,7 @@ struct ShelfPage: View {
         #endif
         .recipeActions(selection: $selection, findRecipes: !library.recipes.isEmpty
             ? FindRecipesAction(title: sectionName, more: AnyView(shelfMenu)) { scanning = true } : nil)
-        .sensoryFeedback(.selection, trigger: section)
+        .haptic(.tick, trigger: section)
         .panel(item: $editing) { recipe in
             RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
         }

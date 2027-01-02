@@ -49,7 +49,7 @@ struct KitchenWeek: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: browsing.kitchenDay)
+        .haptic(.tick, trigger: browsing.kitchenDay)
     }
 
     // MARK: Strip

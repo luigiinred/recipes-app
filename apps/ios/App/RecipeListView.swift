@@ -231,6 +231,7 @@ struct CategoryScanSheet: View {
                 ToolbarItem(placement: .cancellationAction) { CancelButton() }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmButton(title: chosen.isEmpty ? "Add" : "Add \(chosen.count)", isDisabled: chosen.isEmpty) {
+                        Haptic.drop.play()
                         Task {
                             for id in chosen { await library.addTag(id, to: category) }
                             dismiss()

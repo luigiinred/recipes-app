@@ -8,14 +8,14 @@ struct KitchenPlanner {
     let cook: CookSession
 
     func plan(_ recipe: Recipe, on day: Date, meal: Meal) {
-        run("\(meal.title) on \(day.formatted(.dateTime.weekday(.wide))) is \(recipe.title)", symbol: "calendar.badge.checkmark") {
+        run("\(meal.title) on \(day.formatted(.dateTime.weekday(.wide))) is \(recipe.title)", symbol: "calendar.badge.checkmark", haptic: .drop) {
             await library.plan(recipe, on: day, meal: meal)
         }
     }
 
     func swap(_ entry: MealPlanEntry, for recipe: Recipe) {
         guard let day = DayKey.date(from: entry.day) else { return }
-        run("\(entry.meal.title) is now \(recipe.title)", symbol: "arrow.triangle.2.circlepath") {
+        run("\(entry.meal.title) is now \(recipe.title)", symbol: "arrow.triangle.2.circlepath", haptic: .drop) {
             await library.plan(recipe, on: day, meal: entry.meal, before: entry)
             await library.remove(entry)
         }
@@ -33,16 +33,17 @@ struct KitchenPlanner {
     }
 
     func move(_ entry: MealPlanEntry, to day: Date, named name: String) {
-        run("Moved to \(name)", symbol: "calendar") {
+        run("Moved to \(name)", symbol: "calendar", haptic: .drop) {
             await library.place(entry, on: DayKey.string(from: day), before: nil)
         }
     }
 
     func skip(_ entry: MealPlanEntry) {
-        run("\(entry.title) is back in Up Next", symbol: "text.line.first.and.arrowtriangle.forward") { await library.unplan(entry) }
+        run("\(entry.title) is back in Up Next", symbol: "text.line.first.and.arrowtriangle.forward", haptic: .snap) { await library.unplan(entry) }
     }
 
     func madeIt(_ recipe: Recipe) {
+        Haptic.done.play()
         let wasCooking = cook.current == recipe.id
         Task {
             let undo = await library.undoable { await library.logMade(recipe) }
@@ -62,7 +63,8 @@ struct KitchenPlanner {
             .filter { !taken.contains(DayKey.string(from: $0, calendar: calendar)) }
     }
 
-    private func run(_ message: String, symbol: String, _ change: @escaping () async -> Void) {
+    private func run(_ message: String, symbol: String, haptic: Haptic, _ change: @escaping () async -> Void) {
+        haptic.play()
         Task {
             let undo = await library.undoable(change)
             ToastCenter.shared.show(message, symbol: symbol, undo: undo)

@@ -54,7 +54,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         }
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
-        .sensoryFeedback(.selection, trigger: showing)
+        .haptic(.tick, trigger: showing)
     }
 
     /// Keeps a page to its own width, but lets a pulled photo grow past the top.

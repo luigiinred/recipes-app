@@ -67,7 +67,7 @@ struct ImportProgressView: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .sensoryFeedback(.success, trigger: model.fraction >= 1)
+        .haptic(.done, trigger: model.fraction >= 1) { $1 }
         .accessibilityElement(children: .combine)
         .accessibilityValue("\(Int(model.fraction * 100)) percent")
     }

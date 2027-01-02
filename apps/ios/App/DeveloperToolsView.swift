@@ -43,9 +43,9 @@ struct DeveloperToolsView: View {
         ThemedForm {
             Section {
                 Button { addSamples() } label: { Label("Add Sample Recipes, Plan and Groceries", systemImage: "square.stack.3d.up") }
-                    .sensoryFeedback(.success, trigger: addedSamples)
+                    .haptic(.done, trigger: addedSamples)
                 Button { addScreenshotLibrary() } label: { Label("Add Screenshot Recipes, Plan and Groceries", systemImage: "photo.on.rectangle.angled") }
-                    .sensoryFeedback(.success, trigger: addedScreenshotLibrary)
+                    .haptic(.done, trigger: addedScreenshotLibrary)
                 if let screenshotLibraryError { WarningLabel(message: screenshotLibraryError) }
             } header: {
                 Text("Built-in samples")
