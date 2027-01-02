@@ -19,28 +19,51 @@ struct RecipeColor: Equatable, Sendable {
     let ink: Tone
     /// Text and numerals on a dark page.
     let light: Tone
+    /// The main button on the band, and the words in it.
+    let bright: Tone
+    let onBright: Tone
     /// A black pan fading into a bright band looks like a filter.
     var isFromDarkPhoto = false
 
     /// For photos with no clear color of their own.
     static let cocoa = RecipeColor(
-        deep: Tone(hex: 0x4A3D35), deeper: Tone(hex: 0x2F2621), ink: Tone(hex: 0x6B5A4E), light: Tone(hex: 0xC9B8AA)
+        deep: Tone(hex: 0x4A3D35), deeper: Tone(hex: 0x2F2621), ink: Tone(hex: 0x6B5A4E), light: Tone(hex: 0xC9B8AA),
+        bright: Tone(hex: 0xEAD6C3), onBright: Tone(hex: 0x2B1D12)
     )
 
-    private init(deep: Tone, deeper: Tone, ink: Tone, light: Tone) {
+    private init(deep: Tone, deeper: Tone, ink: Tone, light: Tone, bright: Tone, onBright: Tone) {
         self.deep = deep
         self.deeper = deeper
         self.ink = ink
         self.light = light
+        self.bright = bright
+        self.onBright = onBright
     }
 
     init(hue: Double, chroma: Double) {
+        (bright, onBright) = Self.button(hue)
         let hue = Self.appetizing(hue)
         let chroma = min(max(chroma * 1.1, 0.115), 0.17)
         deep = Tone(hue: hue, chroma: chroma, luminance: 0.12)
         deeper = Tone(hue: hue, chroma: chroma * 0.8, luminance: 0.05)
         ink = Tone(hue: hue, chroma: chroma, luminance: 0.14)
         light = Tone(hue: hue, chroma: min(chroma, 0.13), luminance: 0.42)
+    }
+
+    /// The hue at its most vivid, and white or ink on it, whichever reads better.
+    private static func button(_ hue: Double) -> (fill: Tone, words: Tone) {
+        // Between lemon and leaf is acid, so it leans to lime.
+        let hue = (98..<140).contains(hue) ? 124 + (hue - 98) / 42 * 16 : hue
+        let vivid = stride(from: 0.62, through: 0.86, by: 0.02).map { OKLCH(Tone(fitting: OKLCH(lightness: $0, chroma: 0.3, hue: hue))) }.max { $0.chroma < $1.chroma }
+        var color = OKLCH(lightness: vivid?.lightness ?? 0.7, chroma: min(vivid?.chroma ?? 0, 0.21), hue: hue)
+        var fill = Tone(fitting: color)
+        let ink = Tone(fitting: OKLCH(lightness: 0.2, chroma: 0.04, hue: hue))
+        let words = fill.contrast(with: .white) >= 3.5 ? .white : ink
+        while fill.contrast(with: words) < 4.5 {
+            color.lightness += words == .white ? -0.01 : 0.01
+            fill = Tone(fitting: color)
+        }
+        return (fill, words)
     }
 
     /// Dark yellow and tan read as mud, so they lean to burnt orange or leaf green.
@@ -55,6 +78,11 @@ struct RecipeColor: Equatable, Sendable {
     /// The color behind white text.
     func band(for scheme: ColorScheme, increasedContrast: Bool = false) -> Tone {
         scheme == .dark || increasedContrast || isFromDarkPhoto ? deeper : deep
+    }
+
+    /// The most light a photo may have behind white text.
+    static func brightest(for scheme: ColorScheme, increasedContrast: Bool = false) -> Double {
+        increasedContrast ? 0.05 : scheme == .dark ? 0.07 : 0.09
     }
 
     func onDarkPhoto(_ isDark: Bool) -> Self {
@@ -88,6 +116,8 @@ extension RecipeColor.Tone {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 
+    var hex: UInt32 { [red, green, blue].reduce(0) { $0 << 8 | UInt32(($1 * 255).rounded()) } }
+
     init?(hex: String) {
         guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
         self.init(hex: value)
@@ -117,7 +147,7 @@ extension RecipeColor.Tone {
         self.init(linear: color.linear)
     }
 
-    private init(linear: [Double]) {
+    init(linear: [Double]) {
         let encoded = linear.map { value in
             let value = min(max(value, 0), 1)
             return value <= 0.0031308 ? value * 12.92 : 1.055 * pow(value, 1 / 2.4) - 0.055

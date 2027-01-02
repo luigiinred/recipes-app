@@ -1,3 +1,4 @@
+import RecipeKit
 import SnapshotTesting
 import SwiftUI
 import Testing
@@ -129,6 +130,7 @@ func assertPageSnapshots<Page: View>(
     guard isPinnedOSVersion() else { return }
     MascotCast.deterministic = true
     RecipeColorCache.remember(RecipeColor(hue: 25, chroma: 0.12), for: SampleData.videoRecipe, in: SampleData.library())
+    _ = sampleReflections
     UserDefaults.standard.set(true, forKey: AppSettings.Key.recentlyViewedStartsOff)
     #if os(iOS)
     UIView.setAnimationsEnabled(false)
@@ -205,6 +207,27 @@ extension Snapshotting where Format == UIImage {
     }
 }
 #endif
+
+/// Every sample photo's reflection, settled ahead of time so no snapshot catches one before it's made.
+@MainActor private let sampleReflections: Void = {
+    let library = SampleData.library()
+    for (id, data) in SampleData.images {
+        guard let recipe = library.recipe(id: id), let large = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: PhotoSize.large.maxPixelSize),
+              let small = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: PhotoSize.small.maxPixelSize) else { continue }
+        let color = HeroTint.recipeColor(from: large)
+        RecipeColorCache.remember(color, for: recipe, in: library)
+        for scheme in [ColorScheme.light, .dark] {
+            let limit = RecipeColor.brightest(for: scheme)
+            guard let picture = ReflectionPicture.make(from: small, color: color, limit: limit) else { continue }
+            PhotoReflectionCache.insert(picture, for: PhotoReflection(of: recipe, color: color, limit: limit, in: library).key)
+            // A found recipe is shown both to someone with the sample recipes and to someone with none.
+            for library in [library, RecipeLibrary(recipes: [])] {
+                let shown = RecipeColorCache.color(for: recipe, preview: data, in: library) ?? color
+                PhotoReflectionCache.insert(picture, for: PhotoReflection(of: recipe, preview: data, color: shown, limit: limit, in: library).key)
+            }
+        }
+    }
+}()
 
 /// Reference images only compare on the OS version they were drawn on.
 func isPinnedOSVersion() -> Bool {

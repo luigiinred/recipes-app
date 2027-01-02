@@ -6,6 +6,11 @@ import SwiftUI
 @MainActor
 enum RecipeColorCache {
     private static var colors: [String: RecipeColor] = [:]
+    private static let videoThumbnails: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.countLimit = 20
+        return cache
+    }()
 
     /// Changes whenever the picture the color comes from does.
     static func key(for recipe: Recipe, preview: Data? = nil, in library: RecipeLibrary) -> String {
@@ -35,6 +40,7 @@ enum RecipeColorCache {
             await library.loadThumbnail(for: recipe.id)
         }
         guard let image else { return nil }
+        if let video = recipe.video { videoThumbnails.setObject(image, forKey: video.link(at: 0) as NSString) }
         let color = await Task.detached(priority: .userInitiated) { HeroTint.recipeColor(from: image) }.value
         colors[key] = color
         return color
@@ -43,6 +49,11 @@ enum RecipeColorCache {
     /// Settles a color ahead of time, so snapshots of a video never wait on its thumbnail.
     static func remember(_ color: RecipeColor, for recipe: Recipe, in library: RecipeLibrary) {
         colors[key(for: recipe, in: library)] = color
+    }
+
+    /// The picture a video's color came from, while it's still around.
+    static func videoThumbnail(for recipe: Recipe) -> CGImage? {
+        recipe.video.flatMap { videoThumbnails.object(forKey: $0.link(at: 0) as NSString) }
     }
 
     private static func thumbnail(of video: RecipeVideo, recipe: Recipe) async -> CGImage? {
@@ -68,6 +79,14 @@ struct RecipePalette: DynamicProperty {
     /// Behind white text.
     func band(_ color: RecipeColor) -> Color {
         color.band(for: scheme, increasedContrast: contrast == .increased).color
+    }
+
+    /// Behind white text on a photo. Nil until the photo's own color is known.
+    @MainActor
+    func reflection(of recipe: Recipe, preview: Data? = nil, isVideo: Bool = false, color: RecipeColor?, in library: RecipeLibrary) -> PhotoReflection? {
+        color.map {
+            PhotoReflection(of: recipe, preview: preview, isVideo: isVideo, color: $0, limit: RecipeColor.brightest(for: scheme, increasedContrast: contrast == .increased), in: library)
+        }
     }
 
     /// The accent on the page under the band. `page` is the paper when the theme brings none.

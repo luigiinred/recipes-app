@@ -166,7 +166,9 @@ struct NextMealView: View {
             }
         }
         .padding(16)
-        .background(look.band, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .background {
+            ReflectedPhoto(band: look.band, reflection: look.reflection).clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        }
     }
 }
 

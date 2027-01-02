@@ -23,24 +23,28 @@ struct KitchenBand<Words: View, Photo: View>: View {
             WideBand(height: height, topClearance: insets.top + 12, wordsNeed: WideBand.words(at: typeSize)) {
                 picture
                 words
+                    .background { WordsPlace.reader }
                     .padding(.leading, 28)
                     .padding(.trailing, margin + insets.trailing)
                     .padding(.bottom, Self.foot)
             }
             .padding(.bottom, Radius.page)
-            .background(look.band)
+            .coordinateSpace(WordsPlace.band)
+            .backgroundPreferenceValue(WordsPlace.self) { backdrop($0) }
         default:
             let side: CGFloat? = if case .side(let height) = style { height } else { nil }
             TallBand(height: side ?? 446, photoRoom: side != nil ? 84 : typeSize.isAccessibilitySize ? 310 : 190,
                      room: side == nil && !typeSize.isAccessibilitySize ? room : nil, top: look.food == nil ? 0 : max(insets.top - 8, 24)) {
                 picture
                 words
+                    .background { WordsPlace.reader }
                     .padding(.leading, margin + (side == nil ? 0 : insets.leading))
                     .padding(.trailing, (side == nil ? margin : 14) + insets.trailing)
                     .padding(.bottom, side == nil ? Self.foot : max(insets.bottom, Self.foot + 4))
             }
             .padding(.bottom, side == nil ? Radius.page : 0)
-            .background(look.band)
+            .coordinateSpace(WordsPlace.band)
+            .backgroundPreferenceValue(WordsPlace.self) { backdrop($0) }
         }
     }
 
@@ -52,51 +56,41 @@ struct KitchenBand<Words: View, Photo: View>: View {
                     FoodArt(food, size: size, angle: look.tilt)
                         .position(x: space.size.width * (style.isWide ? 0.5 : 0.64), y: space.size.height / 2)
                 }
+                .id(look.dishID)
+                .transition(.opacity)
             } else {
-                // A photo fills past its frame, so it's held to the band before it fades.
-                let held = Color.clear.overlay { photo }.clipped()
-                if style.isWide {
-                    // Fades where the words start even when it's pulled taller.
-                    held.growsWhenPulled(from: .bottomLeading).mask { fade.padding(.top, -2000) }
-                } else {
-                    held.mask { fade }.growsWhenPulled(from: .bottom)
-                }
+                Color.clear
             }
         }
-        .id(look.dishID)
-        .transition(.opacity)
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .accessibilityHidden(true)
     }
 
-    /// Fades the picture itself, so what shows through is the one layer of color behind it.
+    /// Behind the whole band, as the photo carries on under the words.
     @ViewBuilder
-    private var fade: some View {
-        if style.isWide {
-            HStack(spacing: -1) {
-                Color.black
-                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 150)
-            }
+    private func backdrop(_ words: CGPoint?) -> some View {
+        if look.food == nil, let words {
+            PhotoBand(band: look.band, reflection: look.reflection, axis: style.isWide ? .horizontal : .vertical, words: style.isWide ? words.x : words.y) { photo }
+                .id(look.dishID)
+                .transition(.opacity)
+                .accessibilityHidden(true)
         } else {
-            VStack(spacing: -1) {
-                Color.black
-                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.72), location: 0.23),
-                                       .init(color: .black.opacity(0.32), location: 0.44), .init(color: .black.opacity(0.07), location: 0.62),
-                                       .init(color: .black.opacity(0), location: 1)],
-                               startPoint: .top, endPoint: .bottom).frame(height: TallBand.fade + TallBand.settle)
-            }
+            look.band
         }
     }
 }
 
-extension View {
-    /// Fills the gap a pull down would open above it.
-    func growsWhenPulled(from anchor: UnitPoint) -> some View {
-        visualEffect { content, proxy in
-            // The scroll view's own space leaves out the room it makes for the refresh spinner.
-            let pulled = max(proxy.frame(in: .global).minY, 0)
-            return content.scaleEffect(1 + pulled / max(proxy.size.height, 1), anchor: anchor)
+/// Measured in the band rather than with an anchor, which changes on every frame of a scroll and would redraw the photo.
+private struct WordsPlace: PreferenceKey {
+    static let band = NamedCoordinateSpace.named("KitchenBand")
+    static let defaultValue: CGPoint? = nil
+    static func reduce(value: inout CGPoint?, nextValue: () -> CGPoint?) { value = value ?? nextValue() }
+
+    static var reader: some View {
+        GeometryReader { space in
+            let origin = space.frame(in: band).origin
+            Color.clear.preference(key: WordsPlace.self, value: CGPoint(x: origin.x.rounded(), y: origin.y.rounded()))
         }
     }
 }
@@ -146,9 +140,6 @@ private extension ProposedViewSize {
 
 /// A picture that fades out behind the words at the foot, which the band grows with.
 private struct TallBand: Layout {
-    static let fade: CGFloat = 84
-    static let settle: CGFloat = 50
-
     let height: CGFloat
     /// What the picture keeps above the words.
     let photoRoom: CGFloat
@@ -167,7 +158,7 @@ private struct TallBand: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let words = words(subviews, bounds.width)
         let start = bounds.height - words
-        let picture = top == 0 ? start + Self.settle : max(start - top + 8, 60)
+        let picture = top == 0 ? start : max(start - top + 8, 60)
         // A pale plate behind a pale title can't be read, so the food rises beside the bar button when there's little room.
         let rise = top == 0 ? 0 : max(top + (picture + Self.food(in: picture)) / 2 - (start + 12), 0)
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + top - rise), proposal: ProposedViewSize(width: bounds.width, height: picture))

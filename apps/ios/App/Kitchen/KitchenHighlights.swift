@@ -92,7 +92,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         .frame(width: width)
         .clipShape(column)
         .opacity(isSwapping ? 0 : 1)
-        .background(pages[index].look.band)
+        .background { ReflectedPhoto(band: pages[index].look.band, reflection: pages[index].look.reflection) }
     }
 
     // MARK: Dots
