@@ -100,6 +100,7 @@ enum AppSettings {
         static let shelfSort = "shelfSort"
         static let shelfCards = "shelfCards"
         static let declinedForShelves = "declinedForShelves"
+        static let shelfPicks = "shelfPicks"
         static let quickChips = "recipeQuickChips"
         static let tagKinds = "tagKinds"
         static let homeSections = "homeSections"
