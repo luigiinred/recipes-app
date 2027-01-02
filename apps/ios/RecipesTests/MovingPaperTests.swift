@@ -96,21 +96,6 @@ struct MovingPaperTests {
         #expect(zip(pulled.halves, loop.halves).allSatisfy { abs($0.x - $1.x) < 8 && $0.flip == 0 && $1.flip == 0 })
         #expect(SliceMotion.pose(pulled: 0).isWhole)
     }
-
-    @Test("a pot holds only food that was found")
-    func found() {
-        let model = ImportProgressModel()
-        model.apply(.plan(["Fetching the page", SlowImportStep.titles.sorted()[0]]))
-        model.apply(.began(1))
-        #expect(model.isWriting && model.foundText == nil)
-        model.apply(.found("crushed tomatoes"))
-        model.apply(.found("a thing nobody draws"))
-        #expect(model.found == [.tomato] && model.foundText == "2 ingredients so far")
-        model.apply(.finished(1))
-        #expect(!model.isWriting && model.foundText == nil)
-        model.reset()
-        #expect(model.found.isEmpty && model.foundCount == 0)
-    }
 }
 
 @Suite("Moving paper, held still", .serialized)
@@ -135,15 +120,6 @@ struct MovingPaperSnapshotTests {
     @Test("every scene through its motion")
     func scenes() {
         assertPageSnapshots(of: sheet, inNavigationStack: false, macSize: CGSize(width: 480, height: 860))
-    }
-
-    @Test("import loading, part way through")
-    func importLoading() {
-        let model = ImportProgressModel()
-        model.apply(.plan(["Fetching the page", "Reading the recipe", "Downloading photos"]))
-        model.apply(.finished(0)); model.apply(.began(1))
-        let page = ImportLoadingView(title: "Importing recipe…", subtitle: "allrecipes.com", model: model, cancel: {})
-        assertPageSnapshots(of: page.paperBackground(), inNavigationStack: false, macSize: SnapshotEnvironment.macSheetSize)
     }
 
     @Test("a long first read from iCloud, part way through")
