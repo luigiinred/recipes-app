@@ -168,6 +168,7 @@ struct NextMealPage {
                            other: another.map { id in
                                .init(title: "Another", kind: .run {
                                    Haptic.tick.play()
+                                   browsing.tosses += 1
                                    withAnimation(motion) { browsing.kitchenIdea = id }
                                }, hint: "Shows another recipe")
                            },

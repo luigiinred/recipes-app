@@ -20,13 +20,13 @@ struct ImportProgressBar: View {
                 }
             }
             // Keeps its line while there's nothing to say, so the bar doesn't grow.
-            Text(model.steps.first { $0.state == .running }?.title ?? " ")
+            Text(model.foundText ?? model.steps.first { $0.state == .running }?.title ?? " ")
                 .appFont(.subheadline).foregroundStyle(.secondary).contentTransition(.opacity)
         }
         .padding(16)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Reading the recipe")
-        .accessibilityValue(model.steps.isEmpty ? "Starting" : "Step \(current) of \(model.steps.count)")
+        .accessibilityValue(model.foundText ?? (model.steps.isEmpty ? "Starting" : "Step \(current) of \(model.steps.count)"))
     }
 
     private func isReached(_ index: Int) -> Bool {

@@ -231,6 +231,8 @@ final class HomeBrowsing {
     private(set) var factsVersion = 0
     @ObservationIgnored private var factsSource: [Recipe] = []
     var chosenSort: RecipeSort?
+    /// Goes up each time someone asks for another idea.
+    var tosses = 0
     var shuffleSeed = Int.random(in: .min ... .max)
 
     /// Works out every recipe's facts away from the main actor, keeping what it knows of recipes that haven't changed.
@@ -541,7 +543,7 @@ struct RecipesHomeView: View {
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
-        .refreshable { await refresh() }
+        .fruitRefreshable { await refresh() }
         .refreshNote(refreshNote)
         .animation(.snappy, value: items.map(\.id))
     }
@@ -577,7 +579,7 @@ struct RecipesHomeView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in if phase == .interacting { onScroll?() } }
-        .refreshable { await refresh() }
+        .fruitRefreshable { await refresh() }
         .refreshNote(refreshNote)
         .animation(.snappy, value: items.map(\.id))
         .swipeActionsOutsideLists()

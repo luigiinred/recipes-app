@@ -697,6 +697,8 @@ struct DataSettingsPage: View {
     @State private var exportDocument: LibraryExportDocument?
     @State private var isExportPresented = false
     @State private var isExporting = false
+    @State private var exported: LoadProgress?
+    @State private var isTidying = false
     @State private var exportError: String?
     @State private var tidyMessage: String?
 
@@ -705,12 +707,15 @@ struct DataSettingsPage: View {
             Section {
                 Button {
                     Task {
+                        isTidying = true
                         let count = await library.tidyRecipes()
+                        isTidying = false
                         tidyMessage = count == 0 ? "Every recipe is already tidy." : "Cleaned up \(count) \(count == 1 ? "recipe" : "recipes")."
                     }
                 } label: {
-                    Label("Tidy Imported Recipes", systemImage: "wand.and.sparkles")
+                    Label { Text("Tidy Imported Recipes") } icon: { WorkingIcon(symbol: "wand.and.sparkles", isWorking: isTidying) }
                 }
+                .disabled(isTidying)
             } header: {
                 Text("Clean Up")
             } footer: {
@@ -718,7 +723,7 @@ struct DataSettingsPage: View {
             }
             Section {
                 Button { Task { await findDuplicates() } } label: {
-                    Label(isFindingDuplicates ? "Looking for Duplicates…" : "Remove Duplicate Recipes", systemImage: "square.on.square")
+                    Label { Text(isFindingDuplicates ? "Looking for Duplicates…" : "Remove Duplicate Recipes") } icon: { WorkingIcon(symbol: "square.on.square", isWorking: isFindingDuplicates) }
                 }
                 .disabled(isFindingDuplicates || isErasing)
             } footer: {
@@ -728,7 +733,10 @@ struct DataSettingsPage: View {
             }
             Section {
                 Button { Task { await prepareExport() } } label: {
-                    Label("Export All Data as JSON", systemImage: "square.and.arrow.up")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Label("Export All Data as JSON", systemImage: "square.and.arrow.up")
+                        Waiting(isWorking: isExporting, ending: 0.6) { _, _ in ExportWaiting(progress: exported).frame(maxWidth: .infinity) }
+                    }
                 }
                 .disabled(isExporting)
             } header: {
@@ -738,7 +746,7 @@ struct DataSettingsPage: View {
             }
             Section {
                 Button(role: .destructive) { confirmingErase = true } label: {
-                    Label(isErasing ? "Deleting…" : "Delete All Recipes", systemImage: "trash").foregroundStyle(.red)
+                    Label { Text(isErasing ? "Deleting…" : "Delete All Recipes") } icon: { WorkingIcon(symbol: "trash", isWorking: isErasing) }.foregroundStyle(.red)
                 }
                 .disabled(isErasing || isFindingDuplicates)
             } footer: {
@@ -839,14 +847,28 @@ struct DataSettingsPage: View {
     }
 
     private func prepareExport() async {
-        isExporting = true
+        (isExporting, exported) = (true, nil)
         defer { isExporting = false }
         do {
-            exportDocument = LibraryExportDocument(data: try await library.exportJSON())
+            exportDocument = LibraryExportDocument(data: try await library.exportJSON { now in Task { @MainActor in exported = now } })
             isExportPresented = true
         } catch {
             exportError = error.localizedDescription
         }
+    }
+}
+
+/// Recipes being gathered into one file, a slice for each twelfth of them.
+private struct ExportWaiting: View {
+    let progress: LoadProgress?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            CarrotCount(done: progress?.done ?? 0, total: progress?.total ?? 0)
+            Text(progress.map { "\($0.done) of \($0.total) recipes" } ?? "Gathering your recipes")
+                .appFont(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .padding(.vertical, 12)
     }
 }
 

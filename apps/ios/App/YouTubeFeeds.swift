@@ -40,9 +40,9 @@ enum VideoRecipeFinder {
 
     /// Writes the video's recipe into the idea, keeping its ID, favorite and tags. Returns whether one was found.
     @discardableResult
-    static func findRecipe(for idea: Recipe, in library: RecipeLibrary, quietly: Bool = false) async -> Bool {
+    static func findRecipe(for idea: Recipe, in library: RecipeLibrary, quietly: Bool = false, progress: ImportProgress? = nil) async -> Bool {
         guard let address = idea.sourceURL, let url = URL(string: address),
-              let result = try? await RecipeImporter.importResult(from: url),
+              let result = try? await RecipeImporter.importResult(from: url, progress: progress),
               !result.recipe.ingredients.isEmpty || !result.recipe.steps.isEmpty,
               let current = library.recipe(id: idea.id), current.isIdea else {
             if !quietly { ToastCenter.shared.show("Couldn't find a recipe in that video yet", symbol: "exclamationmark.circle.fill") }

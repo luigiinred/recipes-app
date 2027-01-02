@@ -110,7 +110,6 @@ struct DesignSystemCatalogTests {
 
     @Test("render every component")
     func render() throws {
-        MascotCast.deterministic = true
         UIView.setAnimationsEnabled(false)
         try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
         let saved = SampleData.defaults.object(forKey: AppSettings.Key.appearance)
@@ -127,6 +126,7 @@ struct DesignSystemCatalogTests {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let view = item.view
                 .frame(maxWidth: item.entry.width)
+                .environment(\.stillTime, 1.05)
                 .withSampleEnvironment()
                 .themedCanvas()
             let traits = UITraitCollection(traitsFrom: [
