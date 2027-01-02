@@ -122,6 +122,6 @@ private struct WindowHeight: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.windowHeight, height)
-            .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }
+            .background { Color.clear.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.ignoresSafeArea() }
     }
 }
