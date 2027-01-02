@@ -35,11 +35,21 @@ final class RecentlyOpenedTests: XCTestCase {
         for index in 0..<500 { opened.open(UUID(), at: noon.addingTimeInterval(Double(index))) }
         opened.open(a, at: noon)
         opened.open(a, at: noon.addingTimeInterval(60))
-        XCTAssertEqual(opened.ids.count, 10)
-        XCTAssertEqual(opened.dates.count, 10)
+        XCTAssertEqual(opened.ids.count, RecentlyOpened.limit)
+        XCTAssertEqual(opened.dates.count, RecentlyOpened.limit)
         XCTAssertEqual(opened.ids.first, a)
         XCTAssertEqual(opened.dates[a], noon.addingTimeInterval(60))
-        XCTAssertLessThan(opened.rawValue.count, 500)
+        XCTAssertLessThan(opened.rawValue.count, 10_000)
+        XCTAssertEqual(RecentlyOpened(rawValue: opened.rawValue), opened)
+    }
+
+    func testTheLatestAreTheFirstTenWithTheirTimes() {
+        var opened = RecentlyOpened(rawValue: "")
+        for index in 0..<40 { opened.open(UUID(), at: noon.addingTimeInterval(Double(index))) }
+        XCTAssertEqual(opened.latest.ids, Array(opened.ids.prefix(10)))
+        XCTAssertEqual(opened.latest.dates, opened.dates.filter { opened.ids.prefix(10).contains($0.key) })
+        XCTAssertEqual(Array(oldIDs(opened.rawValue).prefix(10)), opened.latest.ids)
+        XCTAssertEqual(RecentlyOpened(rawValue: a.uuidString).latest.ids, [a])
     }
 
     func testSkipsWhatItCannotRead() {

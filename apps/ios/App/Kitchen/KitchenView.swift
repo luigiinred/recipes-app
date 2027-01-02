@@ -59,7 +59,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     private func input(_ dishes: [UUID: NextMeal.Dish], now: Date) -> Highlights.Input {
         Highlights.Input(recipes: library.recipes, dishes: dishes, plan: library.mealPlan, upNext: library.upNext, cooking: cook.cooking(timers: timers.timers),
-                         opened: RecentlyOpened(rawValue: openedRaw).dates, off: highlightsOff, ratingStyle: ratingStyle,
+                         opened: RecentlyOpened(rawValue: openedRaw).latest.dates, off: highlightsOff, ratingStyle: ratingStyle,
                          mealtimes: Mealtimes(rawValue: mealtimesRaw), hiddenMeals: hiddenMeals, now: now)
     }
 
@@ -367,7 +367,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         switch section {
         case .upNext: library.upNext.isEmpty
         case .favorites: favorites(shown).isEmpty
-        case .recent: RecentlyOpened(rawValue: openedRaw).ids.allSatisfy { library.recipe(id: $0) == nil }
+        case .recent: RecentlyOpened(rawValue: openedRaw).latest.ids.allSatisfy { library.recipe(id: $0) == nil }
         default: false
         }
     }

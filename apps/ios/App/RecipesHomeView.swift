@@ -418,7 +418,7 @@ struct RecipesHomeView: View {
     }
 
     private var recentPicks: [HeroPick] {
-        RecentlyOpened(rawValue: recentlyViewedRaw).ids.compactMap(library.recipe(id:)).map { HeroPick(recipe: $0, kicker: "Recently Viewed") }
+        RecentlyOpened(rawValue: recentlyViewedRaw).latest.ids.compactMap(library.recipe(id:)).map { HeroPick(recipe: $0, kicker: "Recently Viewed") }
     }
 
     /// A pick with no recipe behind it is a note in Up Next or a meal typed into the plan.
