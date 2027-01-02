@@ -90,6 +90,11 @@ struct ShelfPage: View {
         return grouped.count > 1 ? grouped : sorted
     }
 
+    /// A page of its own on a phone. Anywhere wider its rows would stretch right across, so it opens like the app's other editors.
+    private func editingGroups(beside: Bool) -> Binding<Bool> {
+        Binding { editingGroups && isRegular == beside } set: { if isRegular == beside { editingGroups = $0 } }
+    }
+
     private func turn(_ change: () -> Void) { withAnimation(reduceMotion ? Motion.reduced : Motion.turn, change) }
 
     var body: some View {
@@ -118,7 +123,13 @@ struct ShelfPage: View {
             turn { offered = found }
         }
         .haptic(.tick, trigger: section)
-        .navigationDestination(isPresented: $editingGroups) { EditGroupsPage(shelf: shelf) }
+        .navigationDestination(isPresented: editingGroups(beside: false)) { EditGroupsPage(shelf: shelf) }
+        .panel(isPresented: editingGroups(beside: true)) {
+            NavigationStack {
+                EditGroupsPage(shelf: shelf)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { ConfirmButton { editingGroups = false } } }
+            }
+        }
         .panel(item: $editing) { recipe in
             RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
         }
@@ -544,6 +555,7 @@ struct ShelfPage: View {
     }
 
     private func show(_ path: String) {
+        editingGroups = false
         shelf = CategoryTree.components(path).first ?? path
         section = path
     }
