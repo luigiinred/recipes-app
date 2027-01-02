@@ -50,6 +50,7 @@ private struct Arrival: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.windowHeight) private var windowHeight
     let order: Int?
     let name: String?
     let start: Start
@@ -82,7 +83,7 @@ private struct Arrival: ViewModifier {
     func body(content: Content) -> some View {
         let still = arrived || reduceMotion
         content
-            .onGeometryChange(for: Bool.self) { $0.isOnScreen } action: { if $0 { arrive() } }
+            .onGeometryChange(for: Bool.self) { [windowHeight] in $0.isOnScreen(windowHeight) } action: { if $0 { arrive() } }
             .scaleEffect(still ? 1 : start.scale)
             .rotationEffect(.degrees(still ? 0 : start.angle))
             .offset(x: still ? 0 : start.offset.width * (direction == .rightToLeft ? -1 : 1), y: still ? 0 : start.offset.height)
@@ -98,10 +99,29 @@ private struct Arrival: ViewModifier {
 }
 
 private extension GeometryProxy {
-    /// Whether any of it shows in the scroll views around it. Outside a scroll view it always does.
-    var isOnScreen: Bool {
-        // A scroll view's bounds leave out the strip by the home indicator, where content still shows.
-        let whole = CGRect(origin: .zero, size: size).insetBy(dx: 0, dy: -34)
-        return [bounds(of: .scrollView(axis: .vertical)), bounds(of: .scrollView(axis: .horizontal))].allSatisfy { $0?.intersects(whole) ?? true }
+    /// Whether any of it shows in the window, and in a sideways scroll view around it.
+    /// A scroll view's own bounds leave out what its bars float over, where content still shows.
+    func isOnScreen(_ windowHeight: CGFloat) -> Bool {
+        let place = frame(in: .global)
+        guard place.maxY > 0, place.minY < windowHeight else { return false }
+        return bounds(of: .scrollView(axis: .horizontal))?.intersects(CGRect(origin: .zero, size: size)) ?? true
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var windowHeight = CGFloat.infinity
+}
+
+extension View {
+    func readsWindowHeight() -> some View { modifier(WindowHeight()) }
+}
+
+private struct WindowHeight: ViewModifier {
+    @State private var height = CGFloat.infinity
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.windowHeight, height)
+            .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }
     }
 }

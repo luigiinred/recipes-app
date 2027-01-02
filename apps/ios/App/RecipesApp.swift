@@ -23,6 +23,7 @@ struct RecipesApp: App {
         WindowGroup {
             RootView()
                 .onboardingTour()
+                .readsWindowHeight()
                 .mealiePairingPrompt()
                 .environmentObject(library)
                 .environmentObject(feeds)
