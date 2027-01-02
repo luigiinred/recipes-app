@@ -219,9 +219,11 @@ extension Snapshotting where Format == UIImage {
         for scheme in [ColorScheme.light, .dark] {
             let limit = RecipeColor.brightest(for: scheme)
             guard let picture = ReflectionPicture.make(from: small, color: color, limit: limit) else { continue }
-            for preview in [nil, data] {
-                let shown = preview.flatMap { RecipeColorCache.color(for: recipe, preview: $0, in: library) } ?? color
-                PhotoReflectionCache.insert(picture, for: PhotoReflection(of: recipe, preview: preview, color: shown, limit: limit, in: library).key)
+            PhotoReflectionCache.insert(picture, for: PhotoReflection(of: recipe, color: color, limit: limit, in: library).key)
+            // A found recipe is shown both to someone with the sample recipes and to someone with none.
+            for library in [library, RecipeLibrary(recipes: [])] {
+                let shown = RecipeColorCache.color(for: recipe, preview: data, in: library) ?? color
+                PhotoReflectionCache.insert(picture, for: PhotoReflection(of: recipe, preview: data, color: shown, limit: limit, in: library).key)
             }
         }
     }
