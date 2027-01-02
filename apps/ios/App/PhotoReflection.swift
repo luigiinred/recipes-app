@@ -9,7 +9,8 @@ struct PhotoReflection: Equatable {
     let limit: Double
     /// A recipe's page shows its video rather than its photo.
     let isVideo: Bool
-    let photoKey: String
+    /// Changes with the photo, its color or the light it may have.
+    let key: String
 
     @MainActor
     init(of recipe: Recipe, preview: Data? = nil, isVideo: Bool = false, color: RecipeColor, limit: Double, in library: RecipeLibrary) {
@@ -18,10 +19,8 @@ struct PhotoReflection: Equatable {
         self.color = color
         self.limit = limit
         self.isVideo = isVideo
-        photoKey = "\(isVideo)|" + RecipeColorCache.key(for: recipe, preview: preview, in: library)
+        key = "\(isVideo)|\(RecipeColorCache.key(for: recipe, preview: preview, in: library))|\(color.deep.hex)|\(limit)"
     }
-
-    var key: String { "\(photoKey)|\(color.deep.hex)|\(limit)" }
 
     static func == (a: Self, b: Self) -> Bool { a.key == b.key }
 }
@@ -219,14 +218,15 @@ struct ReflectedPhoto: View {
 
     @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @State private var loaded: (reflection: PhotoReflection, picture: CGImage)?
+    /// Kept until the next one is made, so saving a recipe never blinks.
+    @State private var loaded: CGImage?
     let band: Color
     let reflection: PhotoReflection?
     var placement: (CGSize) -> Placement = { .init(photo: CGRect(origin: .zero, size: $0), line: $0.height) }
 
     private var picture: CGImage? {
         guard !reduceTransparency, let reflection else { return nil }
-        return PhotoReflectionCache.picture(for: reflection.key) ?? (loaded?.reflection.photoKey == reflection.photoKey ? loaded?.picture : nil)
+        return PhotoReflectionCache.picture(for: reflection.key) ?? loaded
     }
 
     var body: some View {
@@ -237,8 +237,9 @@ struct ReflectedPhoto: View {
         }
         .animation(.easeOut(duration: 0.2), value: picture == nil)
         .task(id: reflection?.key) {
-            guard !reduceTransparency, let reflection, let picture = await PhotoReflectionCache.load(reflection, in: library), !Task.isCancelled else { return }
-            loaded = (reflection, picture)
+            guard !reduceTransparency, let reflection else { return }
+            let picture = await PhotoReflectionCache.load(reflection, in: library)
+            if !Task.isCancelled { loaded = picture }
         }
         .accessibilityHidden(true)
     }
