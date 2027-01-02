@@ -292,7 +292,7 @@ struct RecipeDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(height: videoIsPopped ? max(0, topInset - statusBarHeight) : nil, alignment: .top)
                     .padding(.top, statusBarHeight)
-                    .background(videoIsPopped ? tint(.bottom) : .black)
+                    .background(videoIsPopped ? tint : .black)
                     .zIndex(1)
                 scrollingColumn
             }
@@ -305,14 +305,22 @@ struct RecipeDetailView: View {
     private var scrollingColumn: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if hasArtwork {
-                    PhotoBanner(height: oneColumnBannerHeight + topInset) { artwork.padding(.leading, underSidebar) }
-                        .overlay {
-                            if heroPhoto {
-                                photoFade(height: oneColumnBannerHeight + topInset)
-                            }
-                        }
-                        .padding(.bottom, heroPhoto ? 0 : -Self.cardRadius)
+                if heroPhoto {
+                    header(onPhoto: true)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 24 + Self.cardRadius)
+                        .frame(maxWidth: 900, alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                        .padding(.leading, sideInsets.leading)
+                        .padding(.trailing, sideInsets.trailing)
+                        .environment(\.colorScheme, .dark)
+                        .offset(y: risingOffset)
+                        .padding(.top, oneColumnWords)
+                        .background { PhotoBand(band: tint, reflection: reflection, axis: .vertical, words: oneColumnWords, leading: underSidebar, refreshes: false) { artwork } }
+                        .padding(.bottom, -Self.cardRadius)
+                } else if hasArtwork {
+                    PhotoBanner(height: Self.bannerHeight + topInset) { artwork.padding(.leading, underSidebar) }
+                        .padding(.bottom, -Self.cardRadius)
                 }
                 VStack(spacing: 0) {
                 if recipe.video != nil {
@@ -328,18 +336,6 @@ struct RecipeDetailView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                     .padding(.bottom, -Self.cardRadius)
                     .zIndex(1)
-                } else if heroPhoto {
-                    header(onPhoto: true)
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 24 + Self.cardRadius)
-                        .frame(maxWidth: 900, alignment: .leading)
-                        .frame(maxWidth: .infinity)
-                        .padding(.leading, sideInsets.leading)
-                        .padding(.trailing, sideInsets.trailing)
-                        .environment(\.colorScheme, .dark)
-                        .background { tint(.bottom).padding(.top, Self.heroOverlap) }
-                        .padding(.top, -Self.heroOverlap)
-                        .padding(.bottom, -Self.cardRadius)
                 }
                 VStack(alignment: .leading, spacing: 24) {
                     if !tintedHero { header() }
@@ -361,8 +357,8 @@ struct RecipeDetailView: View {
                 .background(pageStyle, in: UnevenRoundedRectangle(topLeadingRadius: hasArtwork || tintedHero ? Self.cardRadius : 0, topTrailingRadius: hasArtwork || tintedHero ? Self.cardRadius : 0, style: .continuous))
                 .overlay(alignment: .top) { if tintedHero { PageEdge() } }
                 }
-                .background(alignment: .top) { videoHeroTint }
-                .offset(y: settled ? 0 : risesFromBelow ? max(viewportHeight, 600) : 32)
+                .background(alignment: .top) { videoBackdrop }
+                .offset(y: risingOffset)
             }
             .textSelection(.enabled)
         }
@@ -373,20 +369,13 @@ struct RecipeDetailView: View {
         #endif
         .scrollEdgeEffectHidden(hasArtwork && !titleScrolledAway, for: .top)
         .trackingVideoScroll($scrolled, position: $videoScroll, active: recipe.video != nil && !fixesVideo)
-        .onScrollGeometryChange(for: Bool.self) { [oneColumnBannerHeight] in $0.contentOffset.y + $0.contentInsets.top > (hasArtwork ? oneColumnBannerHeight : 0) + 60 } action: { _, scrolledAway in
+        .onScrollGeometryChange(for: Bool.self) { [bannerHeight = heroPhoto ? Self.heroBannerHeight : hasArtwork ? Self.bannerHeight : 0] in $0.contentOffset.y + $0.contentInsets.top > bannerHeight + 60 } action: { _, scrolledAway in
             titleScrolledAway = scrolledAway && recipe.video == nil
         }
     }
 
-    /// Nearly solid where the words start, so they read over a white plate too.
-    private func photoFade(height: CGFloat) -> some View {
-        let words = (height - Self.heroOverlap) / height
-        return LinearGradient(stops: [
-            .init(color: tint(.bottom).opacity(0), location: words - 84 / height),
-            .init(color: tint(.bottom).opacity(0.9), location: words),
-            .init(color: tint(.bottom), location: 1),
-        ], startPoint: .top, endPoint: .bottom)
-    }
+    /// How far under its place the page's card still is.
+    private var risingOffset: CGFloat { settled ? 0 : risesFromBelow ? max(viewportHeight, 600) : 32 }
 
     private func settle() {
         guard !settled else { return }
@@ -419,17 +408,26 @@ struct RecipeDetailView: View {
     /// The page runs beneath the sidebar, which would hide part of the photo.
     private var underSidebar: CGFloat { sidebar == nil ? 0 : sideInsets.leading }
 
-    private var oneColumnBannerHeight: CGFloat { heroPhoto ? Self.heroBannerHeight : Self.bannerHeight }
+    /// Where the title starts, from the top of the screen.
+    private var oneColumnWords: CGFloat { Self.heroBannerHeight - Self.heroOverlap + topInset }
 
     private var tintedHero: Bool { heroPhoto || recipe.video != nil }
 
     /// Drawn behind the page rather than the video's hero, so the video can sit above the card while it pins on scroll.
     /// It runs on up past the top, under the bars and any overscroll.
     @ViewBuilder
-    private var videoHeroTint: some View {
+    private var videoBackdrop: some View {
         if recipe.video != nil {
-            tint(.bottom).frame(height: heroHeight + 1000).offset(y: -1000)
+            ReflectedPhoto(band: tint, reflection: reflection, placement: videoPlacement)
+                .frame(height: heroHeight + 1000)
+                .offset(y: -1000)
         }
+    }
+
+    /// As if the video ended at the page's top, 1000 points into the backdrop.
+    private func videoPlacement(_ space: CGSize) -> ReflectedPhoto.Placement {
+        let video = CGSize(width: space.width, height: space.width * 9 / 16)
+        return .init(photo: CGRect(origin: CGPoint(x: 0, y: 1000 - video.height), size: video), line: 1000)
     }
 
     /// A real photo (or one on its way) gets the hero, with the page's header on a colour taken from it.
@@ -439,13 +437,15 @@ struct RecipeDetailView: View {
         return previewSave != nil ? previewImage != nil : library.hasImage(recipe.id)
     }
 
-    /// Every edge of the photo gives way to the same color, so the page has one.
-    private func tint(_ edge: HeroTint.Edge) -> Color { palette.band(pageColor) }
+    private var tint: Color { palette.band(pageColor) }
 
-    private var pageColor: RecipeColor {
-        if showsPaper { return food.paper.recipeColor }
-        return recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) ?? .cocoa
+    private var reflection: PhotoReflection? {
+        tintedHero ? palette.reflection(of: recipe, preview: previewImage, isVideo: recipe.video != nil, color: photoColor, in: library) : nil
     }
+
+    private var photoColor: RecipeColor? { recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) }
+
+    private var pageColor: RecipeColor { showsPaper ? food.paper.recipeColor : photoColor ?? .cocoa }
 
     /// The photo's or the paper's color for everything under it; nil where there's neither.
     private var pageTint: Color? { tintedHero || showsPaper ? palette.tint(pageColor) : nil }
@@ -502,10 +502,10 @@ struct RecipeDetailView: View {
                 .background(pageStyle, in: UnevenRoundedRectangle(topLeadingRadius: tintedHero ? Self.cardRadius : 0, topTrailingRadius: tintedHero ? Self.cardRadius : 0, style: .continuous))
                 .overlay(alignment: .top) { if tintedHero { PageEdge() } }
                 .padding(.top, tintedHero ? -Self.cardRadius : 0)
-                .offset(y: settled ? 0 : risesFromBelow ? max(viewportHeight, 600) : 32)
+                .offset(y: risingOffset)
             }
             .frame(width: grid.pageWidth)
-            .background(alignment: .top) { videoHeroTint }
+            .background(alignment: .top) { videoBackdrop }
             .textSelection(.enabled)
         }
         .ignoresSafeArea(edges: heroPhoto ? [.top, .horizontal] : .horizontal)
@@ -539,17 +539,7 @@ struct RecipeDetailView: View {
                 .padding(.bottom, (grid.isShort ? 16 : 40) + Self.cardRadius)
                 .frame(minHeight: grid.isShort ? scrollHeight : min(max(440, scrollHeight * 0.55), 640))
                 .environment(\.colorScheme, .dark)
-                .background(alignment: .leading) {
-                    ZStack(alignment: .leading) {
-                        tint(.trailing)
-                        artwork
-                            .frame(width: photoWidth - underSidebar)
-                            .frame(maxHeight: .infinity)
-                            .clipped()
-                            .mask(LinearGradient(stops: [.init(color: .black, location: 0.74), .init(color: .black.opacity(0.75), location: 0.84), .init(color: .black.opacity(0.25), location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
-                            .padding(.leading, underSidebar)
-                    }
-                }
+                .background { PhotoBand(band: tint, reflection: reflection, axis: .horizontal, words: photoWidth, leading: underSidebar, refreshes: false) { artwork } }
         } else if recipe.video != nil {
             let half = (grid.contentWidth - grid.gutter) / 2
             HStack(alignment: .top, spacing: grid.gutter) {
@@ -604,7 +594,7 @@ struct RecipeDetailView: View {
                         .frame(maxWidth: 720, alignment: .leading)
                         .frame(maxWidth: .infinity)
                         .environment(\.colorScheme, .dark)
-                        .background { tint(.bottom).padding(.top, -1000) }
+                        .background { twoColumnBackdrop(photoStart: fold?.maxX ?? width - sideWidth, photoWidth: sideWidth + trailingInset).padding(.top, -1000) }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                         .zIndex(recipe.video != nil ? 1 : 0)
                     }
@@ -637,10 +627,11 @@ struct RecipeDetailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if hasArtwork {
                         Color.clear
-                            .frame(height: 280 + topInset)
+                            .frame(height: sideBannerHeight)
                             .frame(maxWidth: .infinity)
                             .overlay { artwork }
                             .clipped()
+                            .growsWhenPulled(from: .bottom, refreshes: false)
                     }
                     ingredientList.padding(24).padding(.trailing, trailingInset)
                 }
@@ -655,6 +646,16 @@ struct RecipeDetailView: View {
         }
         .ignoresSafeArea(edges: .trailing)
         .textSelection(.enabled)
+    }
+
+    private var sideBannerHeight: CGFloat { 280 + topInset }
+
+    /// The photo is across the fold, so it turns back at its leading edge.
+    private func twoColumnBackdrop(photoStart: CGFloat, photoWidth: CGFloat) -> some View {
+        ReflectedPhoto(band: tint, reflection: reflection) { space in
+            guard recipe.video == nil else { return videoPlacement(space) }
+            return .init(photo: CGRect(x: photoStart, y: 1000, width: photoWidth, height: sideBannerHeight), edge: .leading, line: photoStart)
+        }
     }
 
     @ViewBuilder
@@ -722,7 +723,7 @@ struct RecipeDetailView: View {
            let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: RecipeLibrary.thumbnailSize) {
             Image(decorative: image, scale: 1).resizable().scaledToFill()
         } else if reservesArtwork {
-            Color.secondary.opacity(0.12)
+            Color.secondary.opacity(0.12).background(pageStyle)
         } else {
             RecipeImageView(recipe: recipe, heroFoodSize: 238, heroInsets: foodInsets(isBoxed: isBoxed))
                 .overlay(alignment: .bottomTrailing) {
@@ -1083,7 +1084,7 @@ struct AddToCalendarSheet: View {
     }
 }
 
-/// Flat white on a band of color, which glass turns muddy, and glass on a plain page.
+/// Flat on a photo or a band of color, which glass turns muddy, and glass on a plain page.
 private struct ActionTileSurface: ViewModifier {
     @Environment(\.appAccent) private var accent
     @Environment(\.onAccent) private var onAccent
@@ -1094,8 +1095,8 @@ private struct ActionTileSurface: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
         if let band {
             content
-                .foregroundStyle(prominent ? band.band(for: .light).color : .white)
-                .background(prominent ? .white : RecipeDetailView.bandTile, in: shape)
+                .foregroundStyle(prominent ? band.onBright.color : .white)
+                .background(prominent ? band.bright.color : RecipeDetailView.bandTile, in: shape)
                 .contentShape(shape)
         } else if prominent {
             content

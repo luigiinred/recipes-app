@@ -1,8 +1,6 @@
 import CoreGraphics
 
 enum HeroTint {
-    enum Edge: Hashable { case trailing, bottom, center }
-
     private struct Sample {
         let color: OKLCH
         let luminance: Double
