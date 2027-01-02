@@ -21,16 +21,11 @@ final class RatingAskTests: XCTestCase {
         ask.showsCard(savedRecipes: saved, isBusy: busy, now: day(count), calendar: calendar)
     }
 
-    private func requests(_ ask: RatingAsk, _ count: Int, version: String = "2.0", busy: Bool = false) -> Bool {
-        ask.mayRequest(version: version, isBusy: busy, now: day(count), calendar: calendar)
-    }
-
     // MARK: Starting
 
     func testStartsOnTheThirdDayAfterFirstUse() {
         let ask = RatingAsk(firstUsed: start)
         XCTAssertEqual((0...4).map { shows(ask, $0) }, [false, false, false, true, true])
-        XCTAssertEqual((0...4).map { requests(ask, $0) }, [false, false, false, true, true])
     }
 
     func testCountsDaysAcrossAClockChange() {
@@ -45,7 +40,6 @@ final class RatingAskTests: XCTestCase {
         let ask = RatingAsk(firstUsed: start)
         XCTAssertFalse(shows(ask, 3, saved: 0))
         XCTAssertFalse(shows(ask, 3, busy: true))
-        XCTAssertFalse(requests(ask, 3, busy: true))
     }
 
     // MARK: Updating
@@ -59,8 +53,6 @@ final class RatingAskTests: XCTestCase {
             let answered = ask(wasHere: wasHere, answered: true)
             XCTAssertFalse(shows(answered, 179))
             XCTAssertTrue(shows(answered, 180))
-            XCTAssertFalse(requests(answered, 29))
-            XCTAssertTrue(requests(answered, 30))
         }
     }
 
@@ -97,87 +89,33 @@ final class RatingAskTests: XCTestCase {
     }
 
     func testRatingEndsTheCardForGood() {
-        for destination in [RatingAsk.Destination.dialog, .writeReview] {
-            var ask = RatingAsk(firstUsed: start)
-            ask.rate(opening: destination, now: day(3))
-            XCTAssertFalse(shows(ask, 3))
-            XCTAssertFalse(shows(ask, 3000))
-            XCTAssertFalse(requests(ask, 3 + 364))
-            XCTAssertTrue(requests(ask, 3 + 365))
-            XCTAssertEqual(ask.requests.count, destination == .dialog ? 1 : 0)
-        }
-    }
-
-    // MARK: Apple's dialog
-
-    func testTheTwoStay30DaysApart() {
-        var asked = RatingAsk(firstUsed: start)
-        asked.requested(version: "2.0", now: day(3))
-        XCTAssertFalse(shows(asked, 32))
-        XCTAssertTrue(shows(asked, 33))
-
-        var seen = RatingAsk(firstUsed: start)
-        seen.seen(now: day(3), calendar: calendar)
-        XCTAssertFalse(requests(seen, 3))
-        XCTAssertFalse(requests(seen, 32))
-        XCTAssertTrue(requests(seen, 33))
-
-        var closed = seen
-        closed.close(now: day(4))
-        XCTAssertFalse(requests(closed, 33))
-        XCTAssertTrue(requests(closed, 34))
-    }
-
-    func testAsksOncePerVersionAndTwiceAYear() {
         var ask = RatingAsk(firstUsed: start)
-        ask.requested(version: "2.0", now: day(3))
-        XCTAssertFalse(requests(ask, 200, version: "2.0"))
-        XCTAssertFalse(requests(ask, 32, version: "2.1"))
-        XCTAssertTrue(requests(ask, 33, version: "2.1"))
-        ask.requested(version: "2.1", now: day(33))
-        XCTAssertFalse(requests(ask, 200, version: "2.2"))
-        XCTAssertFalse(requests(ask, 3 + 364, version: "2.2"))
-        XCTAssertTrue(requests(ask, 3 + 365, version: "2.2"))
-    }
-
-    func testRateOpensTheStoreWhenTheDialogWouldNot() {
-        var ask = RatingAsk(firstUsed: start)
-        func opens(_ count: Int, testFlight: Bool = false) -> RatingAsk.Destination { ask.rateOpens(isTestFlight: testFlight, now: day(count), calendar: calendar) }
-        XCTAssertEqual(opens(3), .dialog)
-        XCTAssertEqual(opens(3, testFlight: true), .writeReview)
-        ask.requested(version: "1", now: day(3))
-        ask.requested(version: "2", now: day(40))
-        XCTAssertEqual(opens(80), .dialog)
-        ask.requested(version: "3", now: day(80))
-        XCTAssertEqual(opens(3 + 364), .writeReview)
-        XCTAssertEqual(opens(3 + 365), .dialog)
+        ask.rate(now: day(3))
+        XCTAssertFalse(shows(ask, 3))
+        XCTAssertFalse(shows(ask, 3000))
     }
 
     // MARK: Trouble and odd clocks
 
-    func testWaitsAfterTrouble() {
-        for (trouble, days) in [(RatingAsk.Trouble.crash, 7), (.failedSave, 7), (.failedImport, 1), (.failedSync, 1)] {
-            var ask = RatingAsk(firstUsed: start)
-            ask.hold(after: trouble, now: day(5), calendar: calendar)
-            XCTAssertFalse(shows(ask, 5 + days - 1))
-            XCTAssertFalse(requests(ask, 5 + days - 1))
-            XCTAssertTrue(shows(ask, 5 + days))
-            XCTAssertTrue(requests(ask, 5 + days))
-        }
+    func testWaitsADayAfterTrouble() {
         var ask = RatingAsk(firstUsed: start)
-        ask.hold(after: .crash, now: day(5), calendar: calendar)
-        ask.hold(after: .failedSync, now: day(6), calendar: calendar)
-        XCTAssertFalse(shows(ask, 11), "less trouble never shortens the wait")
+        ask.hold(now: day(5), calendar: calendar)
+        XCTAssertFalse(shows(ask, 5))
+        XCTAssertTrue(shows(ask, 6))
     }
 
     func testDatesFromTheFutureCountAsNow() {
-        var ask = RatingAsk(firstUsed: start)
-        ask.requested(version: "2.0", now: day(900))
-        ask.hold(after: .crash, now: day(900), calendar: calendar)
-        XCTAssertFalse(shows(ask, 10))
-        ask.repair(now: day(10), calendar: calendar)
-        XCTAssertFalse(shows(ask, 39))
-        XCTAssertTrue(shows(ask, 40))
+        var closed = RatingAsk(firstUsed: start)
+        closed.close(now: day(900))
+        closed.repair(now: day(10), calendar: calendar)
+        XCTAssertFalse(shows(closed, 189))
+        XCTAssertTrue(shows(closed, 190))
+
+        var held = RatingAsk(firstUsed: start)
+        held.hold(now: day(900), calendar: calendar)
+        XCTAssertFalse(shows(held, 10))
+        held.repair(now: day(10), calendar: calendar)
+        XCTAssertTrue(shows(held, 11))
 
         var early = RatingAsk(firstUsed: day(900))
         XCTAssertFalse(shows(early, 10))
@@ -191,12 +129,21 @@ final class RatingAskTests: XCTestCase {
         XCTAssertEqual(seen.cardDays, [DayKey.string(from: day(10), calendar: calendar)])
     }
 
+    func testFlyingAcrossTimeZonesMovesItByADayAtMost() {
+        let ask = RatingAsk(firstUsed: start)
+        for zone in ["Pacific/Auckland", "Pacific/Honolulu", "Europe/London"] {
+            var there = calendar
+            there.timeZone = TimeZone(identifier: zone)!
+            XCTAssertFalse(ask.showsCard(savedRecipes: 1, isBusy: false, now: day(1), calendar: there), zone)
+            XCTAssertTrue(ask.showsCard(savedRecipes: 1, isBusy: false, now: day(4), calendar: there), zone)
+        }
+    }
+
     func testReadsBackWhatItSaved() throws {
         var ask = RatingAsk(startingAt: start, wasHere: true, answeredBanner: true, calendar: calendar)
-        ask.requested(version: "2.0", now: day(40))
         ask.seen(now: day(190), calendar: calendar)
-        ask.hold(after: .failedSync, now: day(190), calendar: calendar)
-        ask.rate(opening: .dialog, now: day(191))
+        ask.hold(now: day(190), calendar: calendar)
+        ask.rate(now: day(191))
         XCTAssertEqual(try JSONDecoder().decode(RatingAsk.self, from: JSONEncoder().encode(ask)), ask)
     }
 }

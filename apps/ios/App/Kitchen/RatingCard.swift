@@ -10,7 +10,6 @@ struct RatingCard: View {
     @Environment(RatingStore.self) private var ratings
     @Environment(\.requestReview) private var requestReview
     @Environment(\.openURL) private var openURL
-    @Environment(\.appAccent) private var accent
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -23,7 +22,8 @@ struct RatingCard: View {
     /// Everything on one line, where there's width for it.
     let isRow: Bool
 
-    private var wash: RatingWash? { color.map { RatingWash($0, scheme: scheme, increasedContrast: contrast == .increased) } }
+    private var wash: RatingWash? { color.map(wash) }
+    private func wash(_ color: RecipeColor) -> RatingWash { RatingWash(color, scheme: scheme, increasedContrast: contrast == .increased) }
     private var isLarge: Bool { typeSize.isAccessibilitySize }
     private var motion: Animation { reduceMotion ? Motion.reduced : Motion.settle }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.large, style: .continuous) }
@@ -38,9 +38,16 @@ struct RatingCard: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("rating.card")
             .rises(once: "rating.card")
-            .onScrollVisibilityChange(threshold: 0.5) { if $0 { ratings.seen() } }
+            // At the largest text the card is taller than the screen.
+            .onScrollVisibilityChange(threshold: 0.3) { ratings.seen($0) }
             .task { isTestFlight = await ReviewPrompt.isTestFlight }
-            .onChange(of: card) { isTitleFocused = true }
+            // Right after Rate, VoiceOver belongs to Apple's dialog.
+            .onChange(of: card) { old, new in if old == .rated || new == .shared { isTitleFocused = true } }
+            .task(id: card) {
+                guard card == .rated, (try? await Task.sleep(for: RatingStore.watchesFor)) != nil else { return }
+                withAnimation(motion) { ratings.watchEnded() }
+            }
+            .modifier(OpeningSigns { ratings.saw($0) })
     }
 
     @ViewBuilder
@@ -54,7 +61,7 @@ struct RatingCard: View {
             let layout = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             VStack(alignment: .leading, spacing: 14) {
                 words
-                if card != .shared { layout { buttons(fills: true) } }
+                if card.hasButtons { layout { buttons(fills: true) } }
             }
         }
     }
@@ -87,11 +94,14 @@ struct RatingCard: View {
                 AppShareButton(link: listing) { withAnimation(motion) { ratings.shared() } } label: { label("Share the App", isMain: false, fills: fills) }
                     .buttonStyle(PressStyle())
             }
-        case .rated:
+        case .offersStore:
             if let page = AppStoreLink.writeReview {
-                Button { openURL(page) } label: { label("Open the App Store", isMain: false, fills: fills) }.buttonStyle(PressStyle())
+                Button {
+                    withAnimation(motion) { ratings.openStore() }
+                    openURL(page)
+                } label: { label("Open the App Store", isMain: false, fills: fills) }.buttonStyle(PressStyle())
             }
-        case .shared:
+        case .rated, .shared:
             EmptyView()
         }
     }
@@ -102,7 +112,7 @@ struct RatingCard: View {
             .lineLimit(isLarge ? 2 : 1)
             .minimumScaleFactor(0.8)
             .multilineTextAlignment(.center)
-            .foregroundStyle(isMain ? wash == nil ? AnyShapeStyle(Theme.onAccent) : AnyShapeStyle(.white) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(isMain ? Color.white : Color.primary)
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
             .frame(maxWidth: fills ? .infinity : nil, minHeight: 44)
@@ -111,8 +121,9 @@ struct RatingCard: View {
     }
 
     private func fill(isMain: Bool) -> AnyShapeStyle {
-        guard let wash else { return isMain ? AnyShapeStyle(accent) : AnyShapeStyle(.well) }
-        return AnyShapeStyle(isMain ? wash.button.color : wash.tone.color.opacity(wash.quietButton))
+        // White is hard to read on the accent itself, so with no dish's color the button is a deeper tomato.
+        if isMain { return AnyShapeStyle((wash ?? wash(Paper.tomato.recipeColor)).button.color) }
+        return wash.map { AnyShapeStyle($0.tone.color.opacity($0.quietButton)) } ?? AnyShapeStyle(.well)
     }
 
     private var close: some View {
@@ -135,15 +146,34 @@ struct RatingCard: View {
     }
 }
 
+/// What the system announces when something opens over the app or in its place.
+private struct OpeningSigns: ViewModifier {
+    let saw: (RatingStore.Sign) -> Void
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in saw(.leftApp) }
+            .onReceive(NotificationCenter.default.publisher(for: UIWindow.didBecomeVisibleNotification)) { _ in saw(.newWindow) }
+        #else
+        content
+        #endif
+    }
+}
+
 extension RatingStore.Card {
+    var hasButtons: Bool { self != .rated && self != .shared }
+
     var title: String { self == .ask ? "Help Support Development" : "Thank you" }
 
     var message: String {
         switch self {
         case .ask: "Recipes is free and open source, with no ads. A quick rating, or sharing it with a friend, makes a real difference."
-        case .rated(.dialog): "If Apple's rating box didn't open, you can rate on the App Store instead."
-        case .rated(.writeReview): "If the App Store didn't open, you can try it again from here."
-        case .shared: "Sharing it helps more people cook with it."
+        case .rated: "Your support means a lot."
+        case .offersStore where !RatingStore.canTellIfOpened: "You can also rate on the App Store."
+        case .offersStore(after: .dialog): "If Apple's rating box didn't open, you can rate on the App Store instead."
+        case .offersStore(after: .writeReview): "If the App Store didn't open, you can try it again from here."
+        case .shared: "Every share helps someone else find Recipes."
         }
     }
 }

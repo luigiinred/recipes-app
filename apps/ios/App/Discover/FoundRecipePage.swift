@@ -268,7 +268,7 @@ struct FoundRecipePage: View {
             if reason == .offline { play = nil }
             if reason != .cancelled {
                 failure = reason
-                RatingStore.shared.had(.failedImport)
+                RatingStore.shared.importFailed()
             }
         }
         await picture

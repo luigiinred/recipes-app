@@ -15,7 +15,12 @@ struct RatingCardTests {
         return UserDefaults(suiteName: name)!
     }()
 
-    private func store() -> RatingStore { RatingStore(defaults: defaults) { [clock] in clock.now } }
+    /// Someone new, who then finishes the welcome tour.
+    private func store() -> RatingStore {
+        let ratings = RatingStore(defaults: defaults) { [clock] in clock.now }
+        defaults.set(true, forKey: AppSettings.Key.onboardingCompleted)
+        return ratings
+    }
     private func wait(_ days: Int) { clock.now = Calendar.current.date(byAdding: .day, value: days, to: clock.now)! }
 
     private func opened(_ store: RatingStore, saved: Int = 1, isBusy: Bool = false) -> RatingStore.Card? {
@@ -30,7 +35,6 @@ struct RatingCardTests {
         defaults.set(onboarded, forKey: AppSettings.Key.onboardingCompleted)
         defaults.set(answered, forKey: AppSettings.Key.reviewPromptDismissed)
         _ = store()
-        defaults.set(true, forKey: AppSettings.Key.onboardingCompleted)
         wait(days - 1)
         #expect(opened(store()) == nil)
         wait(1)
@@ -44,7 +48,7 @@ struct RatingCardTests {
         wait(3)
         #expect(opened(ratings) == .ask)
         #expect(ratings.rate(isTestFlight: false) == .dialog)
-        #expect(ratings.card == .rated(.dialog))
+        #expect(ratings.card == (RatingStore.canTellIfOpened ? .rated : .offersStore(after: .dialog)))
         ratings.close()
         #expect(ratings.card == nil)
         #expect(ratings.ask.cardClosed.isEmpty)
@@ -56,7 +60,60 @@ struct RatingCardTests {
     func testFlight() {
         let ratings = store()
         #expect(ratings.rate(isTestFlight: true) == .writeReview)
-        #expect(ratings.ask.requests.isEmpty)
+    }
+
+    #if os(iOS)
+    @Test("after Rate, the App Store is only offered when nothing opened", arguments: [false, true])
+    func nothingOpened(isTestFlight: Bool) {
+        let ratings = store()
+        let destination = ratings.rate(isTestFlight: isTestFlight)
+        #expect(ratings.card == .rated)
+        ratings.watchEnded()
+        #expect(ratings.card == .offersStore(after: destination))
+        ratings.saw(.leftApp)
+        #expect(ratings.card == .offersStore(after: destination), "going elsewhere later isn't the dialog")
+        ratings.openStore()
+        #expect(ratings.card == .rated)
+        ratings.saw(.leftApp)
+        ratings.watchEnded()
+        #expect(ratings.card == .rated)
+    }
+
+    @Test("a dialog over the app, or leaving it, keeps the plain thanks", arguments: [RatingStore.Sign.newWindow, .leftApp], [false, true])
+    func opened(sign: RatingStore.Sign, isTestFlight: Bool) {
+        let ratings = store()
+        _ = ratings.rate(isTestFlight: isTestFlight)
+        ratings.saw(sign)
+        ratings.watchEnded()
+        #expect(ratings.card == .rated)
+    }
+
+    @Test("a slow dialog takes the offer back")
+    func openedLate() {
+        let ratings = store()
+        _ = ratings.rate(isTestFlight: false)
+        ratings.watchEnded()
+        ratings.saw(.newWindow)
+        #expect(ratings.card == .rated)
+        ratings.watchEnded()
+        #expect(ratings.card == .rated)
+    }
+    #endif
+
+    @Test("closing the card while it watches ends it, and signs before Rate mean nothing")
+    func closedWhileWatching() {
+        let ratings = store()
+        wait(3)
+        #expect(opened(ratings) == .ask)
+        ratings.saw(.newWindow)
+        ratings.saw(.leftApp)
+        ratings.watchEnded()
+        #expect(ratings.card == .ask)
+        _ = ratings.rate(isTestFlight: false)
+        ratings.close()
+        ratings.watchEnded()
+        ratings.saw(.newWindow)
+        #expect(ratings.card == nil)
     }
 
     @Test("sharing and closing both bring it back once, 180 days on", arguments: [true, false])
@@ -82,36 +139,41 @@ struct RatingCardTests {
         #expect(opened(ratings, isBusy: true) == nil)
         #expect(opened(ratings, saved: 0) == nil)
         #expect(opened(ratings) == .ask)
-        ratings.seen()
+        ratings.seen(true)
         ratings.stepAside()
         #expect(ratings.card == nil)
         #expect(ratings.ask.cardClosed.isEmpty)
         #expect(opened(ratings) == .ask)
-        ratings.had(.failedImport)
+        ratings.importFailed()
         #expect(ratings.card == nil)
         wait(1)
         #expect(opened(ratings) == .ask)
     }
 
-    @Test("Made It asks once, never after an undo, a past date, or the card")
-    func madeIt() {
-        let ratings = store()
-        ratings.madeIt()
-        #expect(ratings.pendingMadeIt == nil, "too soon after first use")
-        wait(3)
-        ratings.madeIt()
-        ratings.undoMadeIt()
-        #expect(!ratings.takeRequest())
-        ratings.madeIt(on: clock.now.addingTimeInterval(-3 * 86_400))
-        #expect(ratings.pendingMadeIt == nil)
-        ratings.madeIt(on: clock.now.addingTimeInterval(-86_400))
-        #expect(ratings.takeRequest())
-        #expect(!ratings.takeRequest())
-        #expect(opened(ratings) == nil, "the card waits its turn")
-        wait(30)
+    @Test("never behind the welcome tour, however long it takes")
+    func welcomeTour() {
+        let ratings = RatingStore(defaults: defaults) { [clock] in clock.now }
+        wait(10)
+        #expect(opened(ratings) == nil)
+        defaults.set(true, forKey: AppSettings.Key.onboardingCompleted)
         #expect(opened(ratings) == .ask)
-        ratings.madeIt()
-        #expect(ratings.pendingMadeIt == nil)
+    }
+
+    @Test("left open for days, each day in view still counts toward leaving")
+    func staysOpen() {
+        let ratings = store()
+        wait(3)
+        for day in 1...5 {
+            #expect(opened(ratings) == .ask)
+            ratings.seen(true)
+            #expect(ratings.ask.cardDays.count == day)
+            wait(1)
+            if day < 5 {
+                #expect(opened(ratings) == .ask)
+                #expect(ratings.ask.cardDays.count == day + 1, "nothing on screen changed, so only the Kitchen can count it")
+            }
+        }
+        #expect(opened(ratings) == nil)
     }
 
     @Test("a review left from Settings counts as rating")
@@ -138,6 +200,7 @@ struct RatingCardTests {
                 #expect(wash.button.contrast(with: .white) >= 4.5)
             }
         }
+        #expect(RatingWash(Paper.tomato.recipeColor, scheme: shade.scheme).button.contrast(with: .white) >= 4.5, "with no dish's color")
     }
 }
 
@@ -148,11 +211,12 @@ struct RatingCardSnapshotTests {
 
     private func store(_ card: RatingStore.Card) -> RatingStore {
         let defaults = UserDefaults(suiteName: "RatingCardSnapshotTests")!
+        defaults.set(true, forKey: AppSettings.Key.onboardingCompleted)
         let ratings = RatingStore(defaults: defaults)
         ratings.showNow()
         switch card {
         case .ask: break
-        case .rated(let destination): _ = ratings.rate(isTestFlight: destination == .writeReview)
+        case .rated, .offersStore: _ = ratings.rate(isTestFlight: false)
         case .shared: ratings.shared()
         }
         return ratings
@@ -183,7 +247,8 @@ struct RatingCardSnapshotTests {
 
     @Test("thanks after rating and after sharing")
     func thanks() {
-        assertPageSnapshots(of: cards(.rated(.dialog), [Self.dishes[0], nil]), named: "rated")
+        assertPageSnapshots(of: cards(.rated, [Self.dishes[0], nil]), named: "rated")
+        assertPageSnapshots(of: cards(.offersStore(after: .dialog), [Self.dishes[0], nil]), named: "nothingOpened")
         assertPageSnapshots(of: cards(.shared, [Self.dishes[1], nil]), named: "shared")
     }
 

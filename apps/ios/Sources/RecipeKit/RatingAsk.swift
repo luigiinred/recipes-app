@@ -1,40 +1,17 @@
 import Foundation
 
-/// When someone may be asked to help: with the Kitchen's card, or with Apple's own rating dialog.
-/// Both count in calendar days on this device, and read one record so they never come close together.
+/// When the Kitchen's card may ask someone to rate or share the app. Counts in calendar days on this device.
 public struct RatingAsk: Codable, Equatable, Sendable {
-    public enum Destination: Equatable, Sendable { case dialog, writeReview }
-
-    public enum Trouble: Sendable {
-        case crash, failedSave, failedImport, failedSync
-
-        var days: Int {
-            switch self {
-            case .crash, .failedSave: 7
-            case .failedImport, .failedSync: 1
-            }
-        }
-    }
-
     public static let startsAfter = 3
-    public static let betweenAsks = 30
     public static let afterClosing = 180
     public static let showings = 2
     public static let daysPerShowing = 5
-    /// Apple shows its dialog at most three times a year, and says nothing when it doesn't.
-    public static let dialogsPerYear = 3
-    /// The last of Apple's three is kept for someone who taps Rate the App.
-    public static let automaticPerYear = 2
-    private static let year = 365
 
     public private(set) var firstUsed: Date
     /// The days the card was seen in the showing under way, as `DayKey`s.
     public private(set) var cardDays: [String] = []
     public private(set) var cardClosed: [Date] = []
     public private(set) var rated: Date?
-    /// Every time Apple's dialog was asked for.
-    public private(set) var requests: [Date] = []
-    public private(set) var requestVersion: String?
     public private(set) var holdUntil: Date?
 
     public init(firstUsed: Date) { self.firstUsed = firstUsed }
@@ -46,27 +23,11 @@ public struct RatingAsk: Codable, Equatable, Sendable {
         if answeredBanner { cardClosed = [now] }
     }
 
-    // MARK: Asking
-
     public func showsCard(savedRecipes: Int, isBusy: Bool, now: Date, calendar: Calendar = .current) -> Bool {
         let closed = closings(now: now, calendar: calendar)
-        guard hasStarted(now, calendar), !isBusy, savedRecipes > 0, rated == nil, closed.count < Self.showings else { return false }
-        if let last = closed.max(), days(since: last, to: now, calendar) < Self.afterClosing { return false }
-        if let last = requests.max(), days(since: last, to: now, calendar) < Self.betweenAsks { return false }
-        return true
-    }
-
-    public func mayRequest(version: String, isBusy: Bool, now: Date, calendar: Calendar = .current) -> Bool {
-        guard hasStarted(now, calendar), !isBusy, requestVersion != version else { return false }
-        guard requestsThisYear(now, calendar) < Self.automaticPerYear else { return false }
-        if let rated, days(since: rated, to: now, calendar) < Self.year { return false }
-        let asks = cardClosed + requests + [cardDays.max().flatMap { DayKey.date(from: $0, calendar: calendar) }].compactMap(\.self)
-        return asks.allSatisfy { days(since: $0, to: now, calendar) >= Self.betweenAsks }
-    }
-
-    /// The App Store when Apple's dialog is known not to appear.
-    public func rateOpens(isTestFlight: Bool, now: Date, calendar: Calendar = .current) -> Destination {
-        isTestFlight || requestsThisYear(now, calendar) >= Self.dialogsPerYear ? .writeReview : .dialog
+        guard !isBusy, savedRecipes > 0, rated == nil, closed.count < Self.showings,
+              days(since: firstUsed, to: now, calendar) >= Self.startsAfter, holdUntil.map({ $0 <= now }) ?? true else { return false }
+        return closed.max().map { days(since: $0, to: now, calendar) >= Self.afterClosing } ?? true
     }
 
     // MARK: Keeping track
@@ -85,20 +46,14 @@ public struct RatingAsk: Codable, Equatable, Sendable {
         cardDays = []
     }
 
-    public mutating func rate(opening destination: Destination, now: Date) {
+    public mutating func rate(now: Date) {
         rated = now
         cardDays = []
-        if destination == .dialog { requests.append(now) }
     }
 
-    public mutating func requested(version: String, now: Date) {
-        requests.append(now)
-        requestVersion = version
-    }
-
-    public mutating func hold(after trouble: Trouble, now: Date, calendar: Calendar = .current) {
-        guard let until = calendar.date(byAdding: .day, value: trouble.days, to: now) else { return }
-        holdUntil = max(holdUntil ?? until, until)
+    /// Nobody wants to be asked for a favor the day something failed.
+    public mutating func hold(now: Date, calendar: Calendar = .current) {
+        holdUntil = calendar.date(byAdding: .day, value: 1, to: now)
     }
 
     /// Dates a changed clock left in the future become now, or they'd hold everything back until they came around.
@@ -108,25 +63,16 @@ public struct RatingAsk: Codable, Equatable, Sendable {
         cardDays = cardDays.map { min($0, today) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         cardClosed = cardClosed.map { min($0, now) }
         rated = rated.map { min($0, now) }
-        requests = requests.map { min($0, now) }
-        if let holdUntil, let longest = calendar.date(byAdding: .day, value: Trouble.crash.days, to: now) { self.holdUntil = min(holdUntil, longest) }
+        if let holdUntil, let longest = calendar.date(byAdding: .day, value: 1, to: now) { self.holdUntil = min(holdUntil, longest) }
     }
 
     // MARK: Counting
-
-    private func hasStarted(_ now: Date, _ calendar: Calendar) -> Bool {
-        days(since: firstUsed, to: now, calendar) >= Self.startsAfter && holdUntil.map { $0 <= now } ?? true
-    }
 
     /// A showing seen on enough days ends by itself, and counts as closed on the last of them.
     private func closings(now: Date, calendar: Calendar) -> [Date] {
         guard cardDays.count >= Self.daysPerShowing, !cardDays.contains(DayKey.string(from: now, calendar: calendar)),
               let last = cardDays.max().flatMap({ DayKey.date(from: $0, calendar: calendar) }) else { return cardClosed }
         return cardClosed + [last]
-    }
-
-    private func requestsThisYear(_ now: Date, _ calendar: Calendar) -> Int {
-        requests.count { days(since: $0, to: now, calendar) < Self.year }
     }
 
     private func days(since date: Date, to now: Date, _ calendar: Calendar) -> Int {

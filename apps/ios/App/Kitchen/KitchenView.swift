@@ -161,17 +161,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     private func offerCard() {
         browsing.hasOfferedCard = true
-        ratings?.kitchenOpened(savedRecipes: library.recipes.count { !$0.isIdea }, isBusy: isCooking || library.waitingCount > 0 || browsing.editsBeside || isNextToNote)
-    }
-
-    /// An empty section explains itself in a card of its own, and two in a row would be a lot to ask.
-    private var isNextToNote: Bool {
-        switch sections.first(where: { $0 != .today && !$0.isPage }) {
-        case .upNext: library.upNext.isEmpty
-        case .favorites: RecipeCollection.favorites.filter(library.recipes).isEmpty
-        case .feeds: library.feeds.isEmpty
-        default: false
-        }
+        ratings?.kitchenOpened(savedRecipes: library.recipes.count { !$0.isIdea }, isBusy: isCooking || library.waitingCount > 0 || browsing.editsBeside)
     }
 
     @ViewBuilder

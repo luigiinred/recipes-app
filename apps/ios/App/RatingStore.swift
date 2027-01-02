@@ -7,21 +7,20 @@ import RecipeKit
 final class RatingStore {
     static let shared = RatingStore()
 
+    enum Destination { case dialog, writeReview }
+
     enum Card: Equatable {
         case ask
-        case rated(RatingAsk.Destination)
+        case rated
+        /// Nothing seemed to open, or nobody can tell, so the way to the App Store stays.
+        case offersStore(after: Destination)
         case shared
     }
 
-    /// Someone marked a recipe Made It, and the app is waiting for a quiet moment.
-    struct MadeIt: Equatable {
-        let id = UUID()
-        let at: Date
-    }
-
-    private(set) var card: Card?
-    private(set) var pendingMadeIt: MadeIt?
+    private(set) var card: Card? { didSet { if card == nil { isInView = false } } }
     @ObservationIgnored private(set) var ask: RatingAsk { didSet { save() } }
+    @ObservationIgnored private var isInView = false
+    @ObservationIgnored private var destination: Destination?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
 
@@ -35,10 +34,6 @@ final class RatingStore {
             ask = RatingAsk(startingAt: now(), wasHere: defaults.bool(forKey: AppSettings.Key.onboardingCompleted),
                             answeredBanner: defaults.bool(forKey: AppSettings.Key.reviewPromptDismissed))
         }
-        #if os(iOS) && !DEBUG
-        if defaults.bool(forKey: AppSettings.Key.ratingIsOpen) { ask.hold(after: .crash, now: now()) }
-        defaults.removeObject(forKey: AppSettings.Key.ratingIsOpen)
-        #endif
         save()
     }
 
@@ -46,17 +41,22 @@ final class RatingStore {
         if let data = try? JSONEncoder().encode(ask) { defaults.set(data, forKey: AppSettings.Key.ratingAsk) }
     }
 
-    // MARK: The card
-
     /// Called when the Kitchen opens, and only then, so the card never arrives under someone's thumb.
+    /// The Kitchen is also open behind the welcome tour.
     func kitchenOpened(savedRecipes: Int, isBusy: Bool) {
+        let isBusy = isBusy || !defaults.bool(forKey: AppSettings.Key.onboardingCompleted)
         card = RatingCard.isOffered && ask.showsCard(savedRecipes: savedRecipes, isBusy: isBusy, now: now()) ? .ask : nil
+        // A card still in view from an earlier day says nothing new about being seen.
+        if isInView { seen(true) }
     }
 
-    func seen() { if card == .ask { ask.seen(now: now()) } }
+    func seen(_ isInView: Bool) {
+        self.isInView = isInView && card != nil
+        if isInView, card == .ask { ask.seen(now: now()) }
+    }
 
     /// Makes way for cooking or trouble, without counting as closed.
-    func stepAside() { if card == .ask { card = nil } }
+    func stepAside() { card = nil }
 
     func close() {
         if card == .ask { ask.close(now: now()) }
@@ -68,55 +68,57 @@ final class RatingStore {
         card = .shared
     }
 
-    func rate(isTestFlight: Bool) -> RatingAsk.Destination {
-        let destination = ask.rateOpens(isTestFlight: isTestFlight, now: now())
-        ask.rate(opening: destination, now: now())
-        card = .rated(destination)
+    func rate(isTestFlight: Bool) -> Destination {
+        send(to: isTestFlight ? .writeReview : .dialog)
+    }
+
+    /// From the card's second try.
+    func openStore() { send(to: .writeReview) }
+
+    @discardableResult
+    private func send(to destination: Destination) -> Destination {
+        ask.rate(now: now())
+        self.destination = destination
+        card = Self.canTellIfOpened ? .rated : .offersStore(after: destination)
         return destination
+    }
+
+    /// How long Apple's dialog or the App Store has to show a sign of opening.
+    static let watchesFor = Duration.seconds(2)
+
+    #if os(iOS)
+    static let canTellIfOpened = true
+    #else
+    static let canTellIfOpened = false
+    #endif
+
+    enum Sign { case leftApp, newWindow }
+
+    /// Apple never says whether its dialog appeared. Leaving the app or a new window over it means something did.
+    func saw(_ sign: Sign) {
+        switch card {
+        case .rated: destination = nil
+        // The dialog can be slow. Leaving this late is more likely someone going elsewhere.
+        case .offersStore(after: .dialog) where sign == .newWindow && Self.canTellIfOpened: card = .rated
+        default: break
+        }
+    }
+
+    func watchEnded() {
+        guard card == .rated, let destination else { return }
+        self.destination = nil
+        card = .offersStore(after: destination)
     }
 
     /// From Settings, straight to the App Store.
     func leftReview() {
-        ask.rate(opening: .writeReview, now: now())
-        pendingMadeIt = nil
+        ask.rate(now: now())
         stepAside()
     }
 
-    // MARK: Made It
-
-    func madeIt(on date: Date? = nil, calendar: Calendar = .current) {
-        let now = now(), day = date ?? now
-        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now)), day >= yesterday,
-              ask.mayRequest(version: Self.version, isBusy: card != nil, now: now) else { return }
-        pendingMadeIt = MadeIt(at: now)
-    }
-
-    func undoMadeIt() { pendingMadeIt = nil }
-
-    /// Whether to show Apple's dialog now. It's written down first, as the dialog never says if it appeared.
-    func takeRequest() -> Bool {
-        guard pendingMadeIt != nil else { return false }
-        pendingMadeIt = nil
-        guard ask.mayRequest(version: Self.version, isBusy: card != nil, now: now()) else { return false }
-        ask.requested(version: Self.version, now: now())
-        return true
-    }
-
-    private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-
-    // MARK: Trouble
-
-    func had(_ trouble: RatingAsk.Trouble) {
-        ask.hold(after: trouble, now: now())
-        pendingMadeIt = nil
+    func importFailed() {
+        ask.hold(now: now())
         stepAside()
-    }
-
-    /// Still marked as open at the next launch means the app ended badly. Stopping it from Xcode looks the same, so only release builds look.
-    func isOpen(_ isOpen: Bool) {
-        #if os(iOS) && !DEBUG
-        defaults.set(isOpen, forKey: AppSettings.Key.ratingIsOpen)
-        #endif
     }
 
     // MARK: Developer Tools
@@ -128,6 +130,6 @@ final class RatingStore {
 
     func reset() {
         ask = RatingAsk(firstUsed: now())
-        (card, pendingMadeIt) = (nil, nil)
+        card = nil
     }
 }

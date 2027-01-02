@@ -16,6 +16,17 @@ final class RatingCardUITests: XCTestCase {
 
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
 
+    /// What these launches save would put the card in the way of other tests.
+    override class func tearDown() {
+        let ask = try? JSONEncoder().encode(RatingAsk(firstUsed: Date()))
+        let app = XCUIApplication()
+        app.launchArguments = ["-onboardingCompleted", "YES", "-ratingAsk", "<" + (ask ?? Data()).map { String(format: "%02x", $0) }.joined() + ">"]
+        app.launchEnvironment["RECIPES_DIR"] = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-ui-\(UUID().uuidString)").path
+        app.launch()
+        app.terminate()
+        super.tearDown()
+    }
+
     /// As if the app was first used this many days ago.
     private func launch(daysAgo: Int, extra: [String] = []) throws {
         let ask = RatingAsk(firstUsed: Date(timeIntervalSinceNow: -Double(daysAgo) * 86_400))
@@ -58,6 +69,19 @@ final class RatingCardUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
         XCTAssertTrue(title.exists)
         XCTAssertTrue(share.exists)
+    }
+
+    func testRateOpensApplesDialogOverAPlainThankYou() throws {
+        try launch(daysAgo: 4)
+        app.buttons["Rate the App"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Thank you"].firstMatch.waitForExistence(timeout: 5))
+        let notNow = app.buttons["Not Now"].firstMatch
+        XCTAssertTrue(notNow.waitForExistence(timeout: 20))
+        notNow.tap()
+        XCTAssertTrue(notNow.waitForNonExistence(timeout: 10))
+        sleep(3)
+        XCTAssertTrue(app.staticTexts["Thank you"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Open the App Store"].exists, "it did open")
     }
 
     func testATimerKeepsTheCardAway() throws {

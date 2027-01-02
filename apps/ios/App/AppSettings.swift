@@ -112,7 +112,6 @@ enum AppSettings {
         static let onboardingCompleted = "onboardingCompleted"
         static let reviewPromptDismissed = "reviewPromptDismissed"
         static let ratingAsk = "ratingAsk"
-        static let ratingIsOpen = "ratingIsOpen"
         static let mealieServer = "mealieServer"
         static let mealieUser = "mealieUser"
         static let mealieList = "mealieShoppingList"
