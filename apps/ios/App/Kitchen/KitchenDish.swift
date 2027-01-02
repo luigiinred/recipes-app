@@ -180,6 +180,7 @@ struct DishLook {
     var quietButton: Color
     var onButton: Color
     var food: Food?
+    var reflection: PhotoReflection?
     /// Whether the words, and the status bar over them, are light.
     var isDark = true
     var tilt: Angle = .zero
@@ -190,8 +191,9 @@ extension DishLook {
     @MainActor
     init(_ dish: KitchenDish, library: RecipeLibrary, palette: RecipePalette, scheme: ColorScheme) {
         if let recipe = dish.recipe, library.hasImage(recipe.id) || !library.isLoaded {
-            let band = palette.band(RecipeColorCache.color(for: recipe, in: library) ?? .cocoa)
-            self.init(band: band, label: .white, button: .white, quietButton: .white.opacity(0.13), onButton: band, dishID: dish.id)
+            let known = RecipeColorCache.color(for: recipe, in: library), color = known ?? .cocoa
+            self.init(band: palette.band(color), label: .white, button: color.bright.color, quietButton: .white.opacity(0.13), onButton: color.onBright.color,
+                      reflection: library.hasImage(recipe.id) ? palette.reflection(of: recipe, color: known, in: library) : nil, dishID: dish.id)
         } else {
             self.init(food: dish.recipe.map(FoodMatcher.match) ?? FoodMatcher.food(named: dish.dishName) ?? .bowl, scheme: scheme)
             tilt = (dish.recipe?.id ?? dish.entry?.id).map(Food.tilt) ?? .zero
