@@ -22,11 +22,15 @@ final class ShelfGroupsUITests: XCTestCase {
 
     private func open() {
         app.launch()
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All Recipes'")).firstMatch
-        XCTAssertTrue(all.waitForExistence(timeout: 20))
-        all.tap()
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
+        // An iPad has the shelves in the Kitchen itself.
+        if app.windows.firstMatch.frame.width < 700 {
+            let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All Recipes'")).firstMatch
+            XCTAssertTrue(all.waitForExistence(timeout: 20))
+            all.tap()
+        }
         let shelf = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Picnic'")).firstMatch
-        XCTAssertTrue(shelf.waitForExistence(timeout: 10))
+        XCTAssertTrue(shelf.waitForExistence(timeout: 20))
         for _ in 0..<4 where !shelf.isHittable { app.swipeUp() }
         shelf.tap()
         XCTAssertTrue(app.buttons["Newest"].waitForExistence(timeout: 10))

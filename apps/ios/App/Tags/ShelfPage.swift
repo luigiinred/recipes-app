@@ -13,6 +13,7 @@ struct ShelfPage: View {
     #endif
     @Environment(HomeBrowsing.self) private var browsing: HomeBrowsing?
     @Environment(\.appearance) private var appearance
+    @Environment(\.appAccent) private var accent
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.referenceDate) private var fixedNow
@@ -129,6 +130,7 @@ struct ShelfPage: View {
                 EditGroupsPage(shelf: shelf)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { ConfirmButton { editingGroups = false } } }
             }
+            .tint(accent)
         }
         .panel(item: $editing) { recipe in
             RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
