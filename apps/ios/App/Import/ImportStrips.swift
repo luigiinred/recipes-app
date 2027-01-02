@@ -109,6 +109,8 @@ private struct StripView: View {
             }
             if time == 0 { sheen }
         }
+        // Faded one by one, the halves would show where they overlap.
+        .compositingGroup()
         .scaleEffect(isUp ? 0.92 : 1)
         .rotationEffect(.degrees(isUp ? 4 : 0))
         .offset(y: isUp ? -30 : 0)
@@ -131,7 +133,7 @@ private struct StripView: View {
         GeometryReader { space in
             LinearGradient(colors: [.clear, .white.opacity(0.75), .clear], startPoint: .leading, endPoint: .trailing)
                 .frame(width: space.size.width / 2)
-                .offset(x: space.size.width * (sweep * 1.9 - 0.7 - Double(index) * 0.08))
+                .offset(x: space.size.width * (sweep * 2 - 0.7 - Double(index) * 0.08))
         }
         .mask {
             GeometryReader { space in
@@ -141,7 +143,6 @@ private struct StripView: View {
                 }
             }
         }
-        .opacity(sweep > 0 && sweep < 1 ? 1 : 0)
     }
 }
 
