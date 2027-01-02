@@ -262,7 +262,7 @@ struct MealieSyncNotice: View {
 
     private var message: String {
         if let count = mealie.refusedDeletions {
-            return "It would delete \(count) \(count == 1 ? "item" : "items"), which looks like a mistake. Nothing was changed."
+            return "It would delete \(count) \(count == 1 ? "item" : "items"), which looks like a mistake. None of them were deleted."
         }
         switch mealie.status {
         case .failed(let message, _): return message
