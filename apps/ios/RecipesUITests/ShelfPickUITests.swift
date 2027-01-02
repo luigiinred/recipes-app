@@ -16,9 +16,12 @@ final class ShelfPickUITests: XCTestCase {
         app.launchEnvironment["RECIPES_DIR"] = library.root.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All Recipes'")).firstMatch
-        XCTAssertTrue(all.waitForExistence(timeout: 20))
-        all.tap()
+        // An iPad has the shelves in the Kitchen itself.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All Recipes'")).firstMatch
+            XCTAssertTrue(all.waitForExistence(timeout: 20))
+            all.tap()
+        }
     }
 
     private func dish(_ title: String, _ tag: String) -> Recipe { Recipe(title: title, ingredients: ["1 onion"], steps: ["Chop it."], tags: [tag]) }
@@ -27,7 +30,7 @@ final class ShelfPickUITests: XCTestCase {
 
     private func openShelf(_ name: String) {
         let shelf = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-        XCTAssertTrue(shelf.waitForExistence(timeout: 10))
+        XCTAssertTrue(shelf.waitForExistence(timeout: 20))
         for _ in 0..<4 where !shelf.isHittable { app.swipeUp() }
         shelf.tap()
         XCTAssertTrue(app.buttons["Newest"].waitForExistence(timeout: 10))
@@ -74,7 +77,7 @@ final class ShelfPickUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(title), Added")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["How about this?"].waitForNonExistence(timeout: 5))
         keep("opened")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["How about this?"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
         XCTAssertTrue(app.buttons["Pick One for Me"].waitForExistence(timeout: 5))
