@@ -275,10 +275,18 @@ struct ReflectedPhoto: View {
 
 extension View {
     /// Fills the gap a pull down would open above it, holding still at `anchor`.
-    func growsWhenPulled(from anchor: UnitPoint, refreshes: Bool = true) -> some View {
-        visualEffect { content, proxy in
-            // The scroll view's own space leaves out the room it makes for the refresh spinner.
-            let pulled = max(refreshes ? proxy.frame(in: .global).minY : proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)
+    func growsWhenPulled(from anchor: UnitPoint, refreshes: Bool = true) -> some View { modifier(PullGrowth(anchor: anchor, refreshes: refreshes)) }
+}
+
+private struct PullGrowth: ViewModifier {
+    @Environment(\.refreshRoom) private var room
+    let anchor: UnitPoint
+    let refreshes: Bool
+
+    func body(content: Content) -> some View {
+        content.visualEffect { [room] content, proxy in
+            // Neither space counts the room made while it refreshes.
+            let pulled = max(refreshes ? proxy.frame(in: .global).minY + room : proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)
             return content.scaleEffect(1 + pulled / max(proxy.size.height * anchor.y, 1), anchor: anchor)
         }
     }

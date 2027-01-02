@@ -68,6 +68,8 @@ extension EnvironmentValues {
     @Entry var stillTime: TimeInterval?
     /// Something else on screen is moving, so placeholders don't.
     @Entry var holdsShimmer = false
+    /// The room a scroll view has made at its top while it refreshes.
+    @Entry var refreshRoom: CGFloat = 0
 
     /// A phone on its side.
     var isShortScreen: Bool {

@@ -7,22 +7,21 @@ struct SliceScene: View {
     let size: CGFloat
     let since: Date
     var ended: Date?
-    /// On red, a tomato would vanish.
-    var isOnRed = false
+    let fruits: [SliceMotion.Fruit]
     /// Which fruit comes first.
     @State private var first: Int
     @Environment(\.stillTime) private var stillTime
 
-    init(size: CGFloat, since: Date, ended: Date? = nil, isOnRed: Bool = false, first: Int = .random(in: 0..<4)) {
+    init(size: CGFloat, since: Date, ended: Date? = nil, fruits: [SliceMotion.Fruit] = SliceMotion.Fruit.usual, first: Int = .random(in: 0..<4)) {
         self.size = size
         self.since = since
         self.ended = ended
-        self.isOnRed = isOnRed
+        self.fruits = fruits
         _first = State(initialValue: first)
     }
 
     var body: some View {
-        let fruits = isOnRed ? SliceMotion.Fruit.onRed : SliceMotion.Fruit.usual, skip = Double(stillTime == nil ? first : 0)
+        let skip = Double(stillTime == nil ? first : 0)
         let end = ended?.timeIntervalSince(since)
         MovingPaper(start: since, size: size, units: SliceMotion.units, isStill: { time in
             if let end { return time > end + SliceMotion.drop }
@@ -54,7 +53,7 @@ struct WorkingIcon: View {
         ZStack {
             if let symbol { Image(systemName: symbol).opacity(isShown || (isWorking && stillTime != nil) ? 0 : 1) }
             Waiting(isWorking: isWorking, ending: SliceMotion.drop) { since, ended in
-                SliceScene(size: size, since: since, ended: ended, isOnRed: isOnRed)
+                SliceScene(size: size, since: since, ended: ended, fruits: isOnRed ? SliceMotion.Fruit.onRed : SliceMotion.Fruit.usual)
                     .onAppear { isShown = true }
                     .onDisappear { isShown = false }
                     .onChange(of: ended) { _, ended in if ended != nil { withAnimation(Motion.settle) { isShown = false } } }
