@@ -163,7 +163,6 @@ final class AppStoreScreenshotUITests: XCTestCase {
 
     /// A page is a tile on the iPhone Home, or a row in the iPad sidebar.
     private func tab(_ name: String) {
-        if name == "Settings", app.navigationBars["Kitchen"].buttons["More"].exists { app.navigationBars["Kitchen"].buttons["More"].tap() }
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label == %@", name + ",", "Open " + name)).firstMatch
         let places: [XCUIElement] = [app.buttons[name].firstMatch, tile, app.cells.staticTexts[name].firstMatch, app.staticTexts[name].firstMatch]
         let deadline = Date().addingTimeInterval(10)

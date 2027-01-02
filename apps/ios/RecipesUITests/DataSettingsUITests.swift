@@ -20,9 +20,7 @@ final class DataSettingsUITests: XCTestCase {
         app.launchEnvironment["RECIPES_DIR"] = library.root.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
-        XCTAssertTrue(app.navigationBars["Kitchen"].buttons["More"].waitForExistence(timeout: 20))
-        app.navigationBars["Kitchen"].buttons["More"].tap()
-        let settings = app.buttons["Settings"].firstMatch
+        let settings = app.navigationBars["Kitchen"].buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 20))
         settings.tap()
         let data = app.buttons["Data & Developer"].firstMatch
