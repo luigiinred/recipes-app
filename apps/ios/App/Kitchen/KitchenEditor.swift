@@ -185,7 +185,7 @@ private struct KitchenMenu: ViewModifier {
             #if os(macOS)
             .panel(isPresented: $isEditing) { KitchenEditor(hasSidebar: true) { isEditing = false } }
             #else
-            .sheet(isPresented: Binding { isEditing && !hasRoomBeside } set: { if !hasRoomBeside { isEditing = $0 } }) { KitchenEditor(hasSidebar: hasSidebar) { isEditing = false } }
+            .sheet(isPresented: Binding { isEditing && !hasRoomBeside } set: { if !hasRoomBeside { isEditing = $0 } }) { KitchenEditor(hasSidebar: hasSidebar) { isEditing = false }.tint(accent) }
             .sheet(isPresented: $showsSettings) { SettingsView() }
             #endif
     }

@@ -47,6 +47,7 @@ extension View {
     func settingsForm() -> some View {
         formStyle(.grouped)
             .labelStyle(.settings)
+            .tint(Theme.accent)
             .environment(\.defaultMinListRowHeight, 52)
         #if os(macOS)
             .buttonStyle(.plain)
@@ -80,12 +81,13 @@ extension View {
 
 /// Keeps a page's rows to a comfortable width in the middle of a wide screen, without moving its scroll edges.
 private struct SettingsPageWidth: ViewModifier {
-    private static let limit: CGFloat = 640
+    private static let limit: CGFloat = 680
     @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
-            .contentMargins(.horizontal, width > Self.limit + 40 ? (width - Self.limit) / 2 : nil, for: .scrollContent)
+            // Content margins start under the sidebar, which would take the leading one.
+            .safeAreaPadding(.horizontal, max(0, (width - Self.limit) / 2))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }

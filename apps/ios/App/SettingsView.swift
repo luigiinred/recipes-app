@@ -52,7 +52,7 @@ struct SettingsView: View {
             .groupedPage()
             .navigationTitle("Settings")
             #if os(iOS)
-            .navigationBarTitleDisplayMode(inSheet ? .inline : .large)
+            .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 if inSheet { ToolbarItem(placement: .confirmationAction) { ConfirmButton { dismiss() } } }
