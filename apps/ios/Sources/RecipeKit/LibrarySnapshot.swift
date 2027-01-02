@@ -116,8 +116,16 @@ public struct LocalLibraryCache: Sendable {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
-        guard CGImageDestinationFinalize(destination), (try? data.write(to: url, options: .atomic)) != nil else { return }
-        try? FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
+        guard CGImageDestinationFinalize(destination) else { return }
+        // Dated before it's in place, so a photo can't take the stamp of one saved at the same moment.
+        let draft = url.appendingPathExtension(UUID().uuidString)
+        do {
+            try data.write(to: draft)
+            try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: draft.path)
+            guard rename(draft.path, url.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        } catch {
+            try? FileManager.default.removeItem(at: draft)
+        }
     }
 
     private func thumbnailDirectory(_ size: PhotoSize) -> URL {

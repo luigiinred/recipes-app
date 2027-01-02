@@ -90,6 +90,22 @@ struct RecipePhotosTests {
         #expect(try await red(RecipePhotos(cache: cache).load(id, stamp: after, size: .small) { nil }) < 50)
     }
 
+    @Test("a copy still being saved never passes for the photo that replaced it")
+    func savedTogether() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = cache, before = Date(timeIntervalSince1970: 1_700_000_000), after = before.addingTimeInterval(1)
+        let old = try #require(RecipeImageProcessing.thumbnail(from: Self.jpeg(red: 1), maxPixelSize: 64))
+        let new = try #require(RecipeImageProcessing.thumbnail(from: Self.jpeg(red: 0), maxPixelSize: 64))
+        for _ in 0..<300 {
+            let id = UUID()
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { cache.saveThumbnail(old, for: id, stamp: before) }
+                group.addTask { cache.saveThumbnail(new, for: id, stamp: after) }
+            }
+            if let image = cache.thumbnail(for: id, stamp: after) { #expect(try red(image) < 50) }
+        }
+    }
+
     @Test("saving a snapshot drops both sizes of a deleted photo")
     func pruning() throws {
         defer { try? FileManager.default.removeItem(at: root) }
