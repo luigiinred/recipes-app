@@ -10,6 +10,7 @@ public struct Library: Sendable {
     public let feeds: DocumentStore<Feed>
     public let groceries: DocumentStore<GroceryItem>
     public let categoryOrder: CategoryOrderStore
+    public let shelfGroups: ShelfGroupStore
 
     public init(root: URL) {
         self.root = root
@@ -21,6 +22,7 @@ public struct Library: Sendable {
         feeds = DocumentStore(directory: root.appendingPathComponent("Feeds"))
         groceries = DocumentStore(directory: root.appendingPathComponent("Groceries"))
         categoryOrder = CategoryOrderStore(url: root.appendingPathComponent("CategoryOrder.json"))
+        shelfGroups = ShelfGroupStore(url: root.appendingPathComponent("ShelfGroups.json"))
     }
 
     @discardableResult
@@ -79,6 +81,7 @@ public struct Library: Sendable {
     public struct CategoryRename: Sendable {
         fileprivate var tags: [UUID: (before: [String], after: [String])] = [:]
         fileprivate var order: (before: [String], after: [String])
+        fileprivate var groups: (before: ShelfGroups, after: ShelfGroups)?
     }
 
     /// Moves every tag in `path`, and beneath it, to `destination`. Recipes are read again first, so an edit another device made is kept.
@@ -93,6 +96,11 @@ public struct Library: Sendable {
             rename.tags[recipe.id] = (before, recipe.tags)
         }
         if rename.order.after != order { try categoryOrder.save(rename.order.after) }
+        try shelfGroups.update { groups in
+            let before = groups
+            groups.rename(path, to: destination)
+            if groups != before { rename.groups = (before, groups) }
+        }
         return rename
     }
 
@@ -104,6 +112,7 @@ public struct Library: Sendable {
             try recipes.save(recipe)
         }
         if rename.order.after != rename.order.before, categoryOrder.load() == rename.order.after { try categoryOrder.save(rename.order.before) }
+        if let groups = rename.groups { try shelfGroups.update { if $0 == groups.after { $0 = groups.before } } }
     }
 
     public func deleteRecipe(_ recipe: Recipe) throws {

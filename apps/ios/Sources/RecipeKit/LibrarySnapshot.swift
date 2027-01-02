@@ -16,12 +16,14 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var groceries: [GroceryItem]
     public var feeds: [Feed]
     public var categoryOrder: [String]
+    /// Missing from copies saved before shelves had groups.
+    public var shelfGroups: ShelfGroups?
     public var imageStamps: [UUID: Date]
     public var stepImageStamps: [UUID: Date]
 
     public init(
         root: URL, isICloud: Bool, recipes: [Recipe], mealPlan: [MealPlanEntry], upNextNotes: [UpNextNote], groceries: [GroceryItem],
-        feeds: [Feed], categoryOrder: [String], imageStamps: [UUID: Date], stepImageStamps: [UUID: Date]
+        feeds: [Feed], categoryOrder: [String], shelfGroups: ShelfGroups? = nil, imageStamps: [UUID: Date], stepImageStamps: [UUID: Date]
     ) {
         self.root = root.standardizedFileURL.path
         self.isICloud = isICloud
@@ -31,6 +33,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.groceries = groceries
         self.feeds = feeds
         self.categoryOrder = categoryOrder
+        self.shelfGroups = shelfGroups
         self.imageStamps = imageStamps
         self.stepImageStamps = stepImageStamps
     }
