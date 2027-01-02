@@ -6,9 +6,11 @@ struct DeleteAllPage: View {
     @EnvironmentObject private var library: RecipeLibrary
     @EnvironmentObject private var mealie: MealieSyncController
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var eraser: LibraryEraser
     @State private var isErasing = false
+    @FocusState private var isTyping: Bool
+
+    private static let button = "delete"
 
     init(typed: String = "") { _eraser = State(initialValue: LibraryEraser(typed: typed)) }
 
@@ -22,52 +24,65 @@ struct DeleteAllPage: View {
 
     var body: some View {
         let counts = LibraryCounts(library)
-        ThemedForm {
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Delete all your recipes?").appFont(.title2, weight: .heavy).accessibilityAddTraits(.isHeader)
-                    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 10) {
-                        ForEach(counts.rows, id: \.name) { row in
-                            GridRow {
-                                Text(row.number.formatted()).fontWeight(.bold).monospacedDigit().gridColumnAlignment(.trailing)
-                                Text(row.name)
+        ScrollViewReader { page in
+            ThemedForm {
+                Section {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Delete all your recipes?").appFont(.title2, weight: .heavy).accessibilityAddTraits(.isHeader)
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 10) {
+                            ForEach(counts.rows, id: \.name) { row in
+                                GridRow {
+                                    Text(row.number.formatted()).fontWeight(.bold).monospacedDigit().gridColumnAlignment(.trailing)
+                                    Text(row.name).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .accessibilityElement(children: .combine)
                             }
-                            .accessibilityElement(children: .combine)
                         }
+                        Text(consequences).appFont(.subheadline).foregroundStyle(.secondary)
                     }
-                    Text(consequences).appFont(.subheadline).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+                    .listRowBackground(Color.clear)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
-                .listRowBackground(Color.clear)
-            }
-            Section { ExportButton { Text("Export Everything First") } }
-            Section("Type \(LibraryEraser.word) to Confirm") {
-                TextField(LibraryEraser.word, text: $eraser.typed, prompt: Text(LibraryEraser.word))
-                    .labelsHidden()
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.characters)
-                    #endif
-            }
-            Section {
-                Button(role: .destructive) { Task { await erase() } } label: {
-                    Text(isErasing ? "Deleting…" : "Delete \(LibraryCounts.count(counts.recipes, "Recipe"))")
-                        .appFont(.headline)
-                        .foregroundStyle(eraser.isConfirmed ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(eraser.isConfirmed ? AnyShapeStyle(Color.red) : AnyShapeStyle(.well), in: Capsule())
-                        .contentShape(Capsule())
+                Section { ExportButton { Text("Export Everything First") } }
+                Section("Type \(LibraryEraser.word) to Confirm") {
+                    TextField(LibraryEraser.word, text: $eraser.typed, prompt: Text(LibraryEraser.word))
+                        .labelsHidden()
+                        .autocorrectionDisabled()
+                        .focused($isTyping)
+                        .submitLabel(.done)
+                        #if os(iOS)
+                        .textInputAutocapitalization(.characters)
+                        #endif
                 }
-                .buttonStyle(.plain)
-                .disabled(!eraser.isConfirmed || isErasing)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                Section {
+                    Button(role: .destructive) { Task { await erase() } } label: {
+                        Text(isErasing ? "Deleting…" : "Delete \(LibraryCounts.count(counts.recipes, "Recipe"))")
+                            .appFont(.headline)
+                            .foregroundStyle(eraser.isConfirmed ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(eraser.isConfirmed ? AnyShapeStyle(Color.red) : AnyShapeStyle(.well), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!eraser.isConfirmed || isErasing)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .id(Self.button)
+                }
             }
+            .settingsForm()
+            .settingsPage("Delete All Recipes")
+            // The list doesn't make way for the keyboard by itself, which would cover the word and the button it turns on.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { _, _ in showButton(page) }
+            .onChange(of: eraser.typed) { showButton(page) }
         }
-        .settingsForm()
-        .settingsPage("Delete All Recipes")
         .interactiveDismissDisabled(isErasing)
+    }
+
+    private func showButton(_ page: ScrollViewProxy) {
+        guard isTyping else { return }
+        Task { withAnimation(Motion.turn) { page.scrollTo(Self.button, anchor: .center) } }
     }
 
     private func erase() async {
