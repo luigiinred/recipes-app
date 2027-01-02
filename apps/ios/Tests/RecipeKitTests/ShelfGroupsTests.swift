@@ -41,6 +41,24 @@ final class ShelfGroupsTests: XCTestCase {
         XCTAssertEqual(try library.shelfGroups.load().chosen(for: "Camping"), [])
     }
 
+    func testAutomaticAndOneListKeepTheGroupsSomeoneChose() throws {
+        try library.shelfGroups.update { $0.choose(["Soups", "Salads"], for: "Picnic") }
+        try library.shelfGroups.update { $0.choose(nil, for: "Picnic") }
+        XCTAssertNil(try library.shelfGroups.load().chosen(for: "Picnic"))
+        XCTAssertEqual(try library.shelfGroups.load().kept(for: "picnic"), ["Soups", "Salads"])
+        _ = try library.renameCategory("Salads", to: "Greens")
+        try library.shelfGroups.update { $0.setGrouped(false, for: "Picnic") }
+        XCTAssertEqual(try library.shelfGroups.load().chosen(for: "Picnic"), [])
+        XCTAssertFalse(try library.shelfGroups.load().isGrouped("Picnic"))
+        try library.shelfGroups.update { $0.setGrouped(true, for: "Picnic") }
+        XCTAssertNil(try library.shelfGroups.load().chosen(for: "Picnic"))
+        XCTAssertEqual(try library.shelfGroups.load().kept(for: "Picnic"), ["Soups", "Greens"])
+        try library.shelfGroups.update { $0.setGrouped(false, for: "Camping") }
+        XCTAssertEqual(try library.shelfGroups.load().chosen(for: "Camping"), [])
+        try library.shelfGroups.update { $0.setGrouped(true, for: "Camping") }
+        XCTAssertNil(try library.shelfGroups.load().chosen(for: "Camping"))
+    }
+
     func testFieldsFromALaterVersionSurviveARewrite() throws {
         try write(#"{"layout":{"wide":[1,2]},"shelves":[{"shelf":"Picnic","automatic":false,"tags":["Soups"],"color":"red"},{"shelf":"Camping","automatic":true,"tags":[],"icon":7}]}"#)
         try library.shelfGroups.update { $0.choose(["Salads", "Soups"], for: "Picnic") }
@@ -70,6 +88,9 @@ final class ShelfGroupsTests: XCTestCase {
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
         XCTAssertThrowsError(try library.shelfGroups.load())
         XCTAssertThrowsError(try library.shelfGroups.update(replacesDamaged: true) { $0.choose(["Soups"], for: "Picnic") })
+        try library.recipes.save(recipe("Stew", "Dinner"))
+        try library.undo(library.renameCategory("Dinner", to: "Supper"))
+        XCTAssertEqual(try library.recipes.list().map(\.tags), [["Dinner"]], "renaming a tag doesn't need the groups")
         var isFolder: ObjCBool = false
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder) && isFolder.boolValue)
     }

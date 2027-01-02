@@ -537,7 +537,7 @@ final class RecipeLibrary: ObservableObject {
         await perform { library in
             for recipe in changed { try library.recipes.save(recipe) }
             try library.categoryOrder.save(order)
-            try library.shelfGroups.update { $0.rename(path, to: destination) }
+            try? library.shelfGroups.update { $0.rename(path, to: destination) }
         }
         let defaults = UserDefaults.standard, key = AppSettings.Key.declinedForShelves
         guard let saved = defaults.string(forKey: key), recipes.contains(where: { $0.tags.contains { CategoryTree.tag($0, isIn: destination) } }) else { return }
@@ -546,21 +546,19 @@ final class RecipeLibrary: ObservableObject {
         defaults.set(declined.rawValue, forKey: key)
     }
 
-    /// Chooses the tags a shelf splits into, in order, or nil to have them picked. Shows at once and saves one after another.
-    func setGroups(_ tags: [String]?, for shelf: String) async {
-        shelfGroups.choose(tags, for: shelf)
+    /// Shows a change to the shelves' groups at once, and saves one after another.
+    func changeGroups(_ change: @escaping @Sendable (inout ShelfGroups) -> Void) {
+        change(&shelfGroups)
         groupWrites += 1
         let previous = groupsWrite
-        let write = Task {
+        groupsWrite = Task {
             await previous?.value
             guard let library = await openedLibrary() else { return groupWrites -= 1 }
-            let result = await Task.detached { Result { try library.shelfGroups.update(replacesDamaged: true) { $0.choose(tags, for: shelf) } } }.value
+            let result = await Task.detached { Result { try library.shelfGroups.update(replacesDamaged: true, change) } }.value
             groupWrites -= 1
             if case .failure(let error) = result { errorMessage = error.localizedDescription }
             if groupWrites == 0 { await reload() }
         }
-        groupsWrite = write
-        await write.value
     }
 
     /// Gives a category another path, carrying everything beneath it along, and returns what puts it back. Nil when it couldn't be saved.

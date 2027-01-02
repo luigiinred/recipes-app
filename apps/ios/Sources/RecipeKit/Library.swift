@@ -96,7 +96,8 @@ public struct Library: Sendable {
             rename.tags[recipe.id] = (before, recipe.tags)
         }
         if rename.order.after != order { try categoryOrder.save(rename.order.after) }
-        try shelfGroups.update { groups in
+        // The recipes have moved by now, and groups that can't be reached mustn't make that look undone.
+        try? shelfGroups.update { groups in
             let before = groups
             groups.rename(path, to: destination)
             if groups != before { rename.groups = (before, groups) }
@@ -112,7 +113,7 @@ public struct Library: Sendable {
             try recipes.save(recipe)
         }
         if rename.order.after != rename.order.before, categoryOrder.load() == rename.order.after { try categoryOrder.save(rename.order.before) }
-        if let groups = rename.groups { try shelfGroups.update { if $0 == groups.after { $0 = groups.before } } }
+        if let groups = rename.groups { try? shelfGroups.update { if $0 == groups.after { $0 = groups.before } } }
     }
 
     public func deleteRecipe(_ recipe: Recipe) throws {

@@ -4,22 +4,26 @@ import Foundation
 public struct ShelfGroups: Codable, Equatable, Sendable {
     public struct Choice: Codable, Equatable, Sendable {
         public var shelf: String
+        /// False is one plain list, whatever the rest says.
+        public var isGrouped: Bool
         public var isAutomatic: Bool
-        /// The tags to group under, in order. Empty and not automatic is one plain list.
+        /// The tags to group under, in order. Kept while they're not in use, for going back to them.
         public var tags: [String]
         private var unknownFields = UnknownFields()
 
-        private enum CodingKeys: String, CodingKey { case shelf, isAutomatic = "automatic", tags }
+        private enum CodingKeys: String, CodingKey { case shelf, isGrouped = "grouped", isAutomatic = "automatic", tags }
 
-        init(shelf: String, isAutomatic: Bool, tags: [String]) {
+        init(shelf: String) {
             self.shelf = shelf
-            self.isAutomatic = isAutomatic
-            self.tags = tags
+            isGrouped = true
+            isAutomatic = true
+            tags = []
         }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             shelf = try c.decode(String.self, forKey: .shelf)
+            isGrouped = try c.decodeIfPresent(Bool.self, forKey: .isGrouped) ?? true
             isAutomatic = try c.decodeIfPresent(Bool.self, forKey: .isAutomatic) ?? false
             tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
             unknownFields = try UnknownFields(from: decoder, configuration: CodingKeys.self)
@@ -28,6 +32,7 @@ public struct ShelfGroups: Codable, Equatable, Sendable {
         public func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(shelf, forKey: .shelf)
+            try c.encode(isGrouped, forKey: .isGrouped)
             try c.encode(isAutomatic, forKey: .isAutomatic)
             try c.encode(tags, forKey: .tags)
             try unknownFields.encode(to: encoder)
@@ -53,20 +58,36 @@ public struct ShelfGroups: Codable, Equatable, Sendable {
         try unknownFields.encode(to: encoder)
     }
 
-    /// The tags someone chose for `shelf`, or nil while it's automatic.
+    private func choice(for shelf: String) -> Choice? { shelves.first { Self.same($0.shelf, shelf) } }
+
+    public func isGrouped(_ shelf: String) -> Bool { choice(for: shelf)?.isGrouped ?? true }
+
+    /// The tags someone chose for `shelf`, none when it's one plain list, or nil while they're picked for it.
     public func chosen(for shelf: String) -> [String]? {
-        shelves.first { Self.same($0.shelf, shelf) }.flatMap { $0.isAutomatic ? nil : $0.tags }
+        choice(for: shelf).flatMap { !$0.isGrouped ? [] : $0.isAutomatic ? nil : $0.tags }
     }
 
-    /// Nil goes back to automatic.
+    /// The last tags someone chose for `shelf`, in use or not.
+    public func kept(for shelf: String) -> [String] { choice(for: shelf)?.tags ?? [] }
+
+    /// Nil has them picked, and keeps the ones chosen before.
     public mutating func choose(_ tags: [String]?, for shelf: String) {
-        let tags = tags.map { Self.distinct($0, on: shelf) }
-        if let index = shelves.firstIndex(where: { Self.same($0.shelf, shelf) }) {
-            shelves[index].isAutomatic = tags == nil
-            shelves[index].tags = tags ?? []
-        } else if let tags {
-            shelves.append(Choice(shelf: CategoryTree.normalized(shelf), isAutomatic: false, tags: tags))
+        change(shelf) {
+            $0.isGrouped = true
+            $0.isAutomatic = tags == nil
+            if let tags { $0.tags = Self.distinct(tags, on: shelf) }
         }
+    }
+
+    /// One plain list and back, without touching which groups it has.
+    public mutating func setGrouped(_ isGrouped: Bool, for shelf: String) { change(shelf) { $0.isGrouped = isGrouped } }
+
+    private mutating func change(_ shelf: String, _ change: (inout Choice) -> Void) {
+        if let index = shelves.firstIndex(where: { Self.same($0.shelf, shelf) }) { return change(&shelves[index]) }
+        let untouched = Choice(shelf: CategoryTree.normalized(shelf))
+        var choice = untouched
+        change(&choice)
+        if choice != untouched { shelves.append(choice) }
     }
 
     /// Follows a tag that was renamed, moved or joined to another. Two shelves that become one keep the choice of the one already there.
@@ -106,9 +127,11 @@ public struct ShelfGroupStore: Sendable {
 
     public init(url: URL) { self.url = url }
 
-    /// Everything automatic when there's no file or it can't be understood. Throws when it's there but can't be read.
+    /// Everything automatic when there's no file or it can't be understood. Throws when it's there but can't be read,
+    /// or is still to come from iCloud, which it asks for instead of holding up the recipes.
     public func load() throws -> ShelfGroups {
         guard FileIO.exists(url) else { return ShelfGroups() }
+        if FileIO.startDownloadIfNotLocal(url) { throw CocoaError(.ubiquitousFileUnavailable) }
         let data = try FileIO.read(url)
         return (try? JSONDecoder().decode(ShelfGroups.self, from: data)) ?? ShelfGroups()
     }

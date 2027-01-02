@@ -45,6 +45,16 @@ final class ShelfGroupsUITests: XCTestCase {
         add(shot)
     }
 
+    private func toggle(_ name: String) -> XCUIElement { app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch }
+
+    private func flip(_ name: String) { toggle(name).switches.firstMatch.tap() }
+
+    /// Back on a phone, Done where it's a sheet.
+    private func leave() {
+        let bar = app.navigationBars["Groups in Picnic"]
+        (bar.buttons["Done"].exists ? bar.buttons["Done"] : bar.buttons.firstMatch).tap()
+    }
+
     private func saved() throws -> [String]? { try library.shelfGroups.load().chosen(for: "Picnic") }
 
     private func waitForSaved(_ expected: [String]?) throws {
@@ -66,9 +76,9 @@ final class ShelfGroupsUITests: XCTestCase {
         XCTAssertEqual(handles.count, 2)
         handles.element(boundBy: 1).press(forDuration: 0.6, thenDragTo: handles.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.4)
         try waitForSaved(["Soups", "Breads"])
-        XCTAssertEqual(app.switches.firstMatch.value as? String, "0", "moving one makes the groups your own")
+        XCTAssertEqual(toggle("Automatic").value as? String, "0", "moving one makes the groups your own")
         keep("reordered")
-        app.navigationBars.buttons.firstMatch.tap()
+        leave()
         XCTAssertTrue(heading("Soups").waitForExistence(timeout: 5))
         XCTAssertLessThan(heading("Soups").frame.minY, heading("Breads").frame.minY)
 
@@ -83,9 +93,31 @@ final class ShelfGroupsUITests: XCTestCase {
         try waitForSaved(["Breads"])
         app.buttons["Add Soups, 3 recipes"].tap()
         try waitForSaved(["Breads", "Soups"])
-        app.switches.firstMatch.switches.firstMatch.tap()
+        flip("Automatic")
         try waitForSaved(nil)
+        flip("Automatic")
+        try waitForSaved(["Breads", "Soups"])
         XCTAssertEqual(try library.shelfGroups.load().shelves.count, 1)
+    }
+
+    func testShowGroupsOffIsOneListAndOnBringsTheGroupsBack() throws {
+        XCTAssertTrue(heading("Breads").waitForExistence(timeout: 5))
+        app.buttons["Edit Groups"].tap()
+        XCTAssertTrue(app.navigationBars["Groups in Picnic"].waitForExistence(timeout: 5))
+        flip("Show Groups")
+        try waitForSaved([])
+        XCTAssertFalse(app.buttons["Add Soups, 3 recipes"].exists)
+        keep("one list")
+        leave()
+        XCTAssertTrue(app.buttons["Newest"].waitForExistence(timeout: 5))
+        XCTAssertFalse(heading("Breads").exists)
+        app.buttons["More"].firstMatch.tap()
+        app.buttons["Edit Groups"].tap()
+        XCTAssertTrue(app.navigationBars["Groups in Picnic"].waitForExistence(timeout: 5))
+        flip("Show Groups")
+        try waitForSaved(nil)
+        leave()
+        XCTAssertTrue(heading("Breads").waitForExistence(timeout: 5))
     }
 }
 #endif
