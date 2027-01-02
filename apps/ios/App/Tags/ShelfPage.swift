@@ -332,7 +332,7 @@ struct ShelfPage: View {
         .transaction { if arranged, !reduceMotion, $0.animation != nil { $0.animation = Motion.turn } }
         if !offered.isEmpty {
             ShelfOffer(recipes: offered, name: sectionName, paper: style.paper, isWide: isRegular && !isShort, open: { selection = $0.id }, add: add, decline: decline) { scan(offered) }
-                .padding(.horizontal, isRegular ? margin : 12)
+                .padding(.horizontal, margin)
                 .padding(.top, 4)
                 .rises(once: "shelf.offer.\(section)")
                 .transition(.opacity)
@@ -473,8 +473,10 @@ struct ShelfPage: View {
         Haptic.drop.play()
         Task {
             for recipe in recipes { await library.addTag(recipe.id, to: path) }
-            ToastCenter.shared.show(recipes.count == 1 ? "Added to \(name)" : "\(recipes.count) added to \(name)") {
-                for recipe in recipes.compactMap({ library.recipe(id: $0.id) }) { await library.removeTags(recipe, in: path) }
+            let filed = recipes.compactMap { library.recipe(id: $0.id) }.filter { recipe in recipe.tags.contains { CategoryTree.tag($0, isIn: path) } }
+            guard !filed.isEmpty else { return }
+            ToastCenter.shared.show(filed.count == 1 ? "Added to \(name)" : "\(filed.count) added to \(name)") {
+                for recipe in filed.compactMap({ library.recipe(id: $0.id) }) { await library.removeTags(recipe, in: path) }
             }
         }
     }

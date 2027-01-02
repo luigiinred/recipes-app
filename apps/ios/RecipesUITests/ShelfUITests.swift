@@ -81,7 +81,7 @@ final class ShelfUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
         app.buttons["Undo"].tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        app.buttons["Lentil Soup doesn't belong in Soups"].tap()
+        app.buttons["Don't Suggest Lentil Soup for Soups"].tap()
         XCTAssertTrue(app.buttons["Add Lentil Soup to Soups"].waitForNonExistence(timeout: 5))
     }
 }

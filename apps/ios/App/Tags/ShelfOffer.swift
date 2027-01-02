@@ -27,7 +27,7 @@ struct ShelfOffer: View {
                 HStack(alignment: .center, spacing: 16) {
                     heading
                     Spacer(minLength: 0)
-                    HStack(spacing: 10) { buttons }.fixedSize()
+                    if recipes.count > 1 { HStack(spacing: 10) { buttons }.fixedSize() }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24), count: Self.shown), spacing: 0) { ForEach(shownRecipes, content: row) }
             } else {
@@ -38,7 +38,9 @@ struct ShelfOffer: View {
                         row(recipe)
                     }
                 }
-                if stacks { VStack(spacing: 10) { buttons } } else { HStack(spacing: 10) { buttons } }
+                if recipes.count > 1 {
+                    if stacks { VStack(spacing: 10) { buttons } } else { HStack(spacing: 10) { buttons } }
+                }
             }
         }
         .padding(16)
@@ -53,9 +55,8 @@ struct ShelfOffer: View {
     }
 
     static func title(_ count: Int, name: String) -> String {
-        let looks = count == 1 ? "1 more looks like" : "\(count) more look like"
-        let isOneWord = name.split(separator: " ").count == 1
-        return isOneWord ? "\(looks) \(name.lowercased())" : "\(count) more could go in \(name)"
+        let readsAsMany = count > 1 && name.split(separator: " ").count == 1
+        return readsAsMany ? "\(count) more look like \(name.lowercased())" : "\(count) more could go in \(name)"
     }
 
     @ViewBuilder
@@ -78,7 +79,7 @@ struct ShelfOffer: View {
                 Image(systemName: "xmark").appFont(.footnote, weight: .bold).foregroundStyle(.secondary).frame(width: 40, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(recipe.title) doesn't belong in \(name)")
+            .accessibilityLabel("Don't Suggest \(recipe.title) for \(name)")
             Button { add([recipe]) } label: {
                 Image(systemName: "plus")
                     .appFont(.body, weight: .bold)
@@ -98,10 +99,11 @@ struct ShelfOffer: View {
         let count = recipes.count
         if count > Self.shown {
             button("See All \(count)", isMain: true, action: seeAll)
-        } else if count > 1 {
+            button("Not These \(Self.shown)", isMain: false) { decline(shownRecipes) }
+        } else {
             button("Add All \(count)", isMain: true) { add(recipes) }
+            button("Not \(name)", isMain: false) { decline(recipes) }
         }
-        button("Not \(name)", isMain: false) { decline(shownRecipes) }
     }
 
     private func button(_ title: String, isMain: Bool, action: @escaping () -> Void) -> some View {
