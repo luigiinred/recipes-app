@@ -20,8 +20,11 @@ struct ImportLoadingView: View {
                     Text(title).appFont(.title2, weight: .bold).fixedSize(horizontal: false, vertical: true)
                     if let subtitle { Text(subtitle).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
                 }
-                ImportStatus(play: play)
-                if let cancel { Button("Cancel", action: cancel).buttonStyle(PaperButtonStyle(prominent: false)) }
+                .rises(once: "import.\(play.moment.opened).title")
+                ImportStatus(play: play).rises(once: "import.\(play.moment.opened).status")
+                if let cancel {
+                    Button("Cancel", action: cancel).buttonStyle(PaperButtonStyle(prominent: false)).rises(once: "import.\(play.moment.opened).cancel")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

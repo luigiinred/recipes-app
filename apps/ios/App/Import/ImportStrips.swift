@@ -73,10 +73,9 @@ private struct Strip {
     }
 
     /// One side of the cut in `size`, a little out of square like anything cut by hand.
-    func half(_ isLeading: Bool, in size: CGSize) -> Path {
+    func half(_ isLeading: Bool, in size: CGSize, overlap: CGFloat = 0) -> Path {
         func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: size.width * x, y: size.height * y) }
-        // Halves that only met would show a hairline between them before the cut.
-        let seam = 1 / max(size.width, 1)
+        let seam = overlap / max(size.width, 1)
         let corners = isLeading
             ? [at(0, 0.04), at(cut + 0.03 + seam, 0), at(cut - 0.04 + seam, 1), at(0.01, 0.96)]
             : [at(cut + 0.03, 0), at(0.99, 0.03), at(1, 0.98), at(cut - 0.04, 1)]
@@ -183,8 +182,9 @@ private struct StripHalf: View {
         Canvas { context, canvas in
             let size = CGSize(width: canvas.width - 2 * Self.margin, height: canvas.height - 2 * Self.margin)
             context.translateBy(x: Self.margin, y: Self.margin)
-            let half = strip.half(isLeading, in: size)
-            context.fill(half.offsetBy(dx: 3, dy: 4), with: .color(Color(red: 25 / 255, green: 10 / 255, blue: 5 / 255).opacity(scheme == .dark ? 0.4 : 0.25)))
+            // Halves that only met would show a hairline between them before the cut.
+            let half = strip.half(isLeading, in: size, overlap: 1)
+            context.fill(strip.half(isLeading, in: size).offsetBy(dx: 3, dy: 4), with: .color(Color(red: 25 / 255, green: 10 / 255, blue: 5 / 255).opacity(scheme == .dark ? 0.4 : 0.25)))
             context.fill(half, with: .color(paper.color(in: scheme)))
             context.clip(to: half)
             source == .page ? printPage(in: &context, size) : printVideo(in: &context, size)

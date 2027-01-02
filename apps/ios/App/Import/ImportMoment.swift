@@ -142,16 +142,19 @@ final class ImportPlay {
 
     private func run() {
         clock?.cancel()
+        guard let first = step() else { return }
         clock = Task { [weak self] in
-            while let change = self?.step(), !Task.isCancelled {
+            var next: Date? = first
+            while let change = next {
                 try? await Task.sleep(for: .seconds(max(0.001, change.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                next = self?.step()
             }
         }
     }
 
     /// Moves to where it should be by now, and says when to look again.
     private func step() -> Date? {
-        guard !Task.isCancelled else { return nil }
         let now = Date(), next = moment.phase(at: now)
         if next != phase {
             hasTape = hasTape || next == .tape

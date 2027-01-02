@@ -116,7 +116,8 @@ struct RecipeDetailView: View {
             }
         }
         .recipeTinted(pageTint)
-        .follows(finding)
+        // The page shows the library's copy, which is saved only once its photo is in.
+        .follows(finding, isWanted: { _ in false })
         .collapsesSidebarWhenUnfolded()
         .task { if let resumesVideoAt, recipe.video != nil { player.play(from: resumesVideoAt) } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
@@ -451,7 +452,7 @@ struct RecipeDetailView: View {
     private var tint: Color { palette.band(pageColor) }
 
     private var reflection: PhotoReflection? {
-        tintedHero ? palette.reflection(of: recipe, preview: previewImage, isVideo: recipe.video != nil, color: photoColor, in: library) : nil
+        tintedHero && found?.paper == nil ? palette.reflection(of: recipe, preview: previewImage, isVideo: recipe.video != nil, color: photoColor, in: library) : nil
     }
 
     private var photoColor: RecipeColor? { recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) }
