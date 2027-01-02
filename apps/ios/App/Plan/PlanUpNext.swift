@@ -95,9 +95,16 @@ struct PlanUpNext: View {
                     .zoomSource(recipe(item), cornerRadius: Radius.small)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(item.title).appFont(.body, weight: .semibold).lineLimit(isLarge ? 4 : 2)
-                    Text(detail(item) ?? " ").appFont(.subheadline).foregroundStyle(.secondary)
-                        .frame(minHeight: isLarge ? nil : 44)
-                        .padding(.bottom, isLarge ? 60 : 0)
+                    let words = Text(detail(item) ?? " ").appFont(.subheadline).foregroundStyle(.secondary)
+                    if isLarge {
+                        words.padding(.bottom, 60)
+                    } else {
+                        // Keeps the words clear of the button laid over the row's foot.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { words.fixedSize(); Spacer(minLength: 0); planLabel.hidden() }.frame(minHeight: 44)
+                            words.padding(.bottom, 46)
+                        }
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -146,21 +153,23 @@ struct PlanUpNext: View {
 
     private func planButton(_ item: UpNextItem, _ backing: (AnyView) -> some View) -> some View {
         Button { editor.plan(item, on: next.day) } label: {
-            backing(AnyView(
-                Label { Text(next.name) } icon: { Image(systemName: "plus").foregroundStyle(accent) }
-                    .labelStyle(.titleAndIcon)
-                    .appFont(.subheadline, weight: .bold)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 36)
-            ))
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            backing(AnyView(planLabel))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Plan \(item.title) for \(next.day.formatted(.dateTime.weekday(.wide)))")
         .accessibilityIdentifier("board.plan.\(item.title)")
+    }
+
+    private var planLabel: some View {
+        Label { Text(next.name) } icon: { Image(systemName: "plus").foregroundStyle(accent) }
+            .labelStyle(.titleAndIcon)
+            .appFont(.subheadline, weight: .bold)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
     }
 
     @ViewBuilder

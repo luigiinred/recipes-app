@@ -18,10 +18,12 @@ final class PlanUITests: XCTestCase {
         _ = try library.recipes.save(Recipe(title: "Lentil Stew", ingredients: ["1 cup lentils"], steps: ["Stew."]))
     }
 
-    private func launch() {
+    private func launch(pinsComingDays: Bool = true) {
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-planShowsMonth", "NO"]
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
+        // A launch argument outranks what the app saves, so it would hold the month button still.
+        if pinsComingDays { app.launchArguments += ["-planShowsMonth", "NO"] }
         app.launch()
         openPlan()
         XCTAssertTrue(element("board.upNext").waitForExistence(timeout: 15), "Plan opens with Up Next on the page")
@@ -137,14 +139,14 @@ final class PlanUITests: XCTestCase {
     }
 
     func testTheMonthAddsToAnyDay() throws {
-        launch()
-        let month = element("board.month")
-        XCTAssertTrue(month.waitForExistence(timeout: 5))
-        press(month)
+        launch(pinsComingDays: false)
         let first = Calendar.current.dateInterval(of: .month, for: Date())!.start
         let key = DayKey.string(from: first, calendar: .current)
+        if !element("board.pill.\(key)").exists { press(element("board.month")) }
         press(app.buttons["board.pill.\(key)"].firstMatch)
         XCTAssertTrue(element("board.day.\(key)").waitForExistence(timeout: 5), "the picked day shows under the month")
+        press(element("board.month"))
+        XCTAssertTrue(element("board.pill.\(key)").waitForNonExistence(timeout: 5), "the same button goes back to the coming days")
     }
 
     func testMadeItLogsAndUnlogsAPlannedMeal() throws {

@@ -249,6 +249,7 @@ struct PlanPage: View {
                     if showsMonth { HStack(spacing: 4) { monthButtons } } else if !earlier.isEmpty { earlierButton.buttonStyle(.plain).foregroundStyle(.secondary) }
                 }
                 .padding(.leading, typeSize.isAccessibilitySize ? 0 : 8)
+                .rises(once: "plan.title")
             }
             if isLoading {
                 placeholder
@@ -257,6 +258,7 @@ struct PlanPage: View {
                           drop: { editor.drop($0, on: $1) }, aim: aim)
                     .padding(.horizontal, -8)
                     .padding(.bottom, 8)
+                    .rises(once: "plan.month")
                 ForEach(agenda(from: chosenDay, through: chosenDay)) { row($0) }
             } else {
                 if showsEarlier { ForEach(earlier) { row($0) } }
@@ -271,7 +273,7 @@ struct PlanPage: View {
 
     private var placeholder: some View {
         ForEach(0..<4, id: \.self) { index in
-            PlanDayRow(days: [day(index)], isFolded: false, isToday: false) {
+            PlanDayRow(id: "loading.\(index)", days: [day(index)], isFolded: false, isToday: false) {
                 RoundedRectangle(cornerRadius: Radius.large, style: .continuous).fill(.well).frame(height: index == 0 ? 200 : 120)
             }
         }
@@ -284,7 +286,7 @@ struct PlanPage: View {
 
     private func row(_ row: PlanAgenda.Row) -> some View {
         let dates = row.days.map(date), isToday = row.days[0] == key(today), isPast = dates[0] < today
-        return PlanDayRow(days: dates, isFolded: row.isFolded, isToday: isToday, isTargeted: target == row.id,
+        return PlanDayRow(id: row.id, days: dates, isFolded: row.isFolded, isToday: isToday, isTargeted: target == row.id,
                           add: row.isFree || row.days.count > 1 ? nil : { adding = .day(dates[0]) }) {
             if row.isFree { free(row, dates, isToday: isToday) } else { planned(row, isToday: isToday, isPast: isPast) }
         }

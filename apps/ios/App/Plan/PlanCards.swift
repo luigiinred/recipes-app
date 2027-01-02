@@ -6,6 +6,7 @@ struct PlanDayRow<Content: View>: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var railWidth: CGFloat = 54
+    let id: String
     let days: [Date]
     let isFolded: Bool
     let isToday: Bool
@@ -32,11 +33,12 @@ struct PlanDayRow<Content: View>: View {
                         Spacer(minLength: 8)
                         addButton
                     }
+                    .rises(once: "plan.date.\(id)")
                     content
                 }
             } else {
                 HStack(alignment: .top, spacing: 8) {
-                    rail.frame(width: railWidth)
+                    rail.frame(width: railWidth).rises(once: "plan.date.\(id)")
                     content.frame(maxWidth: .infinity)
                 }
             }
