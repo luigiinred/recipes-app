@@ -33,6 +33,30 @@ public enum FoodMatcher {
         }
     }
 
+    /// What a few words name first of all: every drawing that fits it, and whether it's a dish rather than something in one.
+    struct Named {
+        let foods: Set<Food>
+        let isDish: Bool
+    }
+
+    static func named(_ text: String) -> Named? {
+        guard let hit = hits(in: text).first, hit.role < .plain else { return nil }
+        return Named(foods: Set(hit.foods), isDish: hit.role == .dish)
+    }
+
+    /// Whether the whole name is one food, as "Mac and Cheese" is.
+    static func isOneFood(_ name: String) -> Bool {
+        let words = words(in: name)
+        guard !words.isEmpty, let (length, hit) = phrase(in: words, at: 0) else { return false }
+        return hit != nil && length == words.count
+    }
+
+    /// The words that name the dish, before any "with" or "in".
+    static func headWords(in title: String) -> [String] {
+        let words = words(in: title)
+        return Array(words[..<(words.indices.first { startsAside(words, at: $0) } ?? words.endIndex)])
+    }
+
     // MARK: Words
 
     /// How much a word says about the dish: "soup" outranks "chicken", which outranks "garlic", which outranks "skillet".
@@ -68,7 +92,7 @@ public enum FoodMatcher {
         var aside = false
         var index = 0
         while index < words.count {
-            if index > 0, asides.contains(words[index]), !(words[index] == "no" && index + 1 < words.count && shortcuts.contains(words[index + 1])) { aside = true }
+            if startsAside(words, at: index) { aside = true }
             guard let (length, hit) = phrase(in: words, at: index) else { index += 1; continue }
             let next = index + length
             if let hit, next == words.count || !extracts.contains(words[next]) { found.append((hit, aside, index)) }
@@ -81,6 +105,10 @@ public enum FoodMatcher {
         }.map(\.hit)
         let isSavoryPie = hits.first?.food == .pie && hits.contains { $0.role > .dish && $0.role <= .meat }
         return isSavoryPie ? [Hit(foods: [.potPie], role: .dish)] + hits : hits
+    }
+
+    private static func startsAside(_ words: [String], at index: Int) -> Bool {
+        index > 0 && asides.contains(words[index]) && !(words[index] == "no" && index + 1 < words.count && shortcuts.contains(words[index + 1]))
     }
 
     /// The longest known phrase starting here; its hit is nil when the phrase only looks like a food.

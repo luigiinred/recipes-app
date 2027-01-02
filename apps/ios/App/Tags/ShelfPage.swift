@@ -15,18 +15,33 @@ struct ShelfPage: View {
     @Environment(\.appearance) private var appearance
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(AppSettings.Key.homeSort) private var savedSort = RecipeSort.recent
-    @AppStorage(AppSettings.Key.defaultSort) private var defaultSort = RecipeSort.recent
-    @AppStorage(AppSettings.Key.remembersSort) private var remembersSort = true
+    @Environment(\.referenceDate) private var fixedNow
+    @AppStorage(AppSettings.Key.shelfSort) private var sort = ShelfSort.newest
+    /// Nil until someone picks: cards where there's room, rows on a phone.
+    @AppStorage(AppSettings.Key.shelfCards) private var chosenCards: Bool?
+    @AppStorage(AppSettings.Key.recentlyViewed) private var openedRaw = ""
+    @AppStorage(AppSettings.Key.declinedForShelves) private var declined = DeclinedForShelves()
     @AppStorage(AppSettings.Key.quickChips) private var quickChipsRaw = QuickChip.raw(QuickChip.defaults)
     @StoredTagKinds private var kinds
+    /// The food hangs past the edge of a phone, and the title keeps clear of what's left.
+    private static let foodSize: CGFloat = 176
+    private static let foodBleed: CGFloat = 36
+
     @Binding var selection: Recipe.ID?
     @State private var shelf: String
     /// The shelf itself, or one of its sections at any depth.
     @State private var section: String
     @State private var titleInBar = false
+    @State private var bandHeight = CGFloat.infinity
+    /// Read when the page comes up, so rows don't move under a recipe as it opens.
+    @State private var opened: RecentlyOpened?
+    @State private var offered: [Recipe] = []
+    /// Once someone has sorted, switched or jumped, what comes into view arrives together in place of one after another.
+    @State private var arranged = false
+    @State private var seed = Int.random(in: .min ... .max)
     @State private var editing: Recipe?
     @State private var scanning = false
+    @State private var candidates: [Recipe] = []
     @State private var renaming = false
     @State private var newName = ""
     /// The tag that already has the new name, while asking whether to combine the two.
@@ -57,13 +72,18 @@ struct ShelfPage: View {
     }
 
     private var margin: CGFloat { isRegular ? 28 : 20 }
+    private var shelfCount: Int { RecipeCollection.category(shelf).filter(library.recipes).count }
     private var name: String { CategoryTree.node(at: shelf, in: library.categoryTree)?.name ?? shelf }
     private var style: ShelfStyle { ShelfStyle.of(shelf, in: library, kinds: kinds) }
     private var canvas: AnyShapeStyle { appearance.canvas.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.background) }
-    private var sort: RecipeSort { remembersSort ? savedSort : browsing?.chosenSort ?? defaultSort }
+    private var now: Date { fixedNow ?? Date() }
+    private var viewed: RecentlyOpened { opened ?? RecentlyOpened(rawValue: openedRaw) }
+    private var showsCards: Bool { !typeSize.isAccessibilitySize && (chosenCards ?? (isRegular && !isShort)) }
+    /// Rows sit in columns wherever a page is wider than a phone held upright.
+    private var hasColumns: Bool { showsCards || ((isRegular || isShort) && !typeSize.isAccessibilitySize) }
 
-    private var recipes: [Recipe] {
-        sort.sorted(RecipeCollection.category(section).filter(library.recipes), seed: browsing?.shuffleSeed ?? 0)
+    private var sections: [ShelfSection] {
+        sort.sections(RecipeCollection.category(section).filter(library.recipes), opened: viewed, seed: seed, now: now)
     }
 
     private func turn(_ change: () -> Void) { withAnimation(reduceMotion ? Motion.reduced : Motion.turn, change) }
@@ -84,13 +104,21 @@ struct ShelfPage: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .recipeActions(selection: $selection, findRecipes: !library.recipes.isEmpty
-            ? FindRecipesAction(title: sectionName, more: AnyView(shelfMenu)) { scanning = true } : nil)
+            ? FindRecipesAction(title: sectionName, more: AnyView(shelfMenu)) { scan(RecipeTags.recipes(fitting: section, among: library.recipes)) } : nil)
+        .onAppear { opened = RecentlyOpened(rawValue: openedRaw) }
+        .onChange(of: isBeside) { titleInBar = false }
+        .task(id: OfferKey(recipes: library.recipes, section: section, declined: declined[section])) {
+            let recipes = library.recipes, section = section, declined = declined[section]
+            let found = await Task.detached { RecipeTags.belonging(on: section, among: recipes, except: declined) }.value
+            guard !Task.isCancelled, found != offered else { return }
+            turn { offered = found }
+        }
         .haptic(.tick, trigger: section)
         .panel(item: $editing) { recipe in
             RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
         }
         .panel(isPresented: $scanning) {
-            CategoryScanSheet(category: section, candidates: RecipeTags.recipes(fitting: section, among: library.recipes))
+            CategoryScanSheet(category: section, candidates: candidates)
         }
         .alert(section == shelf ? "Rename Shelf" : "Rename Section", isPresented: $renaming) {
             TextField("Name", text: $newName)
@@ -111,25 +139,24 @@ struct ShelfPage: View {
 
     /// The band scrolls with the page lying over its foot, and its paper carries on above it for a pull down.
     private func stacked(_ space: GeometryProxy) -> some View {
-        ScrollView {
+        let sections = sections, band = max(isRegular ? 236 : 268, space.safeAreaInsets.top + 120)
+        return lettered(sections, space: space, top: band - space.safeAreaInsets.top + controlsHeight, bottom: isRegular ? 20 : 72) { ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 title
                     .padding(.top, space.safeAreaInsets.top + 8)
-                    .frame(maxWidth: .infinity, minHeight: max(isRegular ? 236 : 268, space.safeAreaInsets.top + 120), alignment: .bottomLeading)
+                    .frame(maxWidth: .infinity, minHeight: band, alignment: .bottomLeading)
                     .padding(.bottom, Radius.page)
                     .background(alignment: .bottomTrailing) {
-                        FoodArt(style.food, size: 206)
+                        FoodArt(style.food, size: isRegular ? 206 : Self.foodSize)
                             .lands()
-                            .offset(x: isRegular ? -84 : 36, y: -Radius.page + 20)
+                            .offset(x: isRegular ? -84 : Self.foodBleed, y: -Radius.page + (isRegular ? 20 : 4))
                             .accessibilityHidden(true)
                     }
                     .background(alignment: .bottom) { Rectangle().fill(style.paper.fill).frame(height: 2000) }
-                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).maxY < space.safeAreaInsets.top + Radius.page } action: { passed in
-                        withAnimation(.easeInOut(duration: 0.2)) { titleInBar = passed }
-                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bandHeight = $0 }
                 VStack(alignment: .leading, spacing: 20) {
-                    sectionRows
-                    if isRegular, !typeSize.isAccessibilitySize { cards(minimum: 260) } else { rows }
+                    controls
+                    content(sections, width: space.size.width)
                 }
                 .padding(.top, 24)
                 .padding(.bottom, KitchenSpace.section)
@@ -139,14 +166,18 @@ struct ShelfPage: View {
             }
         }
         .ignoresSafeArea(edges: .top)
-        .swipeActionsOutsideLists()
+        // Read from the scroll view: a jump by letter can pass the band without it reporting a new place.
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > bandHeight - Radius.page - space.safeAreaInsets.top } action: { _, passed in
+            withAnimation(.easeInOut(duration: 0.2)) { titleInBar = passed }
+        }
+        .swipeActionsOutsideLists() }
         .scrollEdgeEffectHidden(!titleInBar, for: .top)
         .modifier(BarColor(scheme: titleInBar ? nil : style.paper.isDark ? .dark : .light))
     }
 
     /// A phone on its side has no height to give a band, so the color stands beside the page.
     private func sideBySide(_ space: GeometryProxy) -> some View {
-        let inset = space.safeAreaInsets
+        let inset = space.safeAreaInsets, sections = sections
         return HStack(spacing: -Radius.page) {
             title
                 .padding(.bottom, inset.bottom + 44)
@@ -158,16 +189,16 @@ struct ShelfPage: View {
                     FoodArt(style.food, size: 148).lands().offset(x: -Radius.page + 4, y: 52).accessibilityHidden(true)
                 }
                 .background { Rectangle().fill(style.paper.fill) }
-            ScrollView {
+            lettered(sections, space: space, top: inset.top + 12 + controlsHeight, bottom: inset.bottom + 8, trailing: inset.trailing) { ScrollView {
                 VStack(alignment: .leading, spacing: KitchenSpace.heading) {
-                    sectionRows
-                    cards(minimum: 240)
+                    controls
+                    content(sections, width: 0)
                 }
                 .padding(.top, inset.top + 12)
                 .padding(.bottom, inset.bottom + 12)
                 .padding(.trailing, inset.trailing)
             }
-            .swipeActionsOutsideLists()
+            .swipeActionsOutsideLists() }
             .background(canvas)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.page, bottomLeadingRadius: Radius.page, style: .continuous))
         }
@@ -191,13 +222,14 @@ struct ShelfPage: View {
                 .lineLimit(isShort || typeSize.isAccessibilitySize ? 3 : 2)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
-            Text(RecipesHomeView.countText(RecipeCollection.category(shelf).filter(library.recipes).count)).appFont(.subheadline)
+            Text(RecipesHomeView.countText(shelfCount)).appFont(.subheadline)
         }
         .foregroundStyle(style.paper.label)
+        .rises(once: "shelf.title.\(shelf)")
         .padding(.horizontal, margin)
         .padding(.bottom, 20)
         .frame(maxWidth: isShort ? .infinity : 460, alignment: .leading)
-        .padding(.trailing, isShort || typeSize.isAccessibilitySize ? 0 : 132)
+        .padding(.trailing, isShort || typeSize.isAccessibilitySize ? 0 : isRegular ? 132 : Self.foodSize - Self.foodBleed - margin + 12)
         .categoryRootDrop()
     }
 
@@ -217,6 +249,7 @@ struct ShelfPage: View {
                     }
                 }
             }
+            .rises(once: "shelf.sections.\(shelf)")
         }
     }
 
@@ -254,55 +287,125 @@ struct ShelfPage: View {
     }
 
     @ViewBuilder
-    private var rows: some View {
-        let recipes = recipes
-        if recipes.isEmpty { empty } else {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(recipes) { recipe in
-                    VStack(spacing: 0) {
-                        if recipe.id != recipes.first?.id { Divider().padding(.horizontal, margin) }
-                        Button { selection = recipe.id } label: {
-                            RecipeRow(recipe: recipe).padding(.horizontal, margin).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }
-                        .environment(\.recipeNotes, notes(recipe))
-                        .buttonStyle(.plain)
-                        .contextMenu { recipeMenu(recipe) }
+    private var controls: some View {
+        if shelfCount > 1 {
+            ShelfBar(sort: sort, showsCards: Binding(get: { showsCards }, set: { arranged = true; chosenCards = $0 }), paper: style.paper, choose: choose)
+                .padding(.horizontal, margin)
+                .rises(once: "shelf.bar.\(shelf)")
+        }
+        sectionRows
+    }
+
+    /// From the top of the page to its first recipe, which is where the letters begin.
+    private var controlsHeight: CGFloat { 24 + 44 + 20 + CGFloat(levels.count) * 56 }
+
+    /// Puts the letters beside a list in name order, once it's long enough to need them.
+    private func lettered(_ sections: [ShelfSection], space: GeometryProxy, top: CGFloat, bottom: CGFloat, trailing: CGFloat = 0, @ViewBuilder list: () -> some View) -> some View {
+        let page = list()
+        return ScrollViewReader { reader in
+            page.overlay(alignment: .trailing) {
+                if sort == .name, sections.count > 4, sections.reduce(0, { $0 + $1.recipes.count }) > 12 {
+                    LetterStrip(letters: sections.compactMap(\.title), paper: style.paper) { letter in
+                        guard let found = sections.first(where: { $0.title == letter }), let first = found.recipes.first else { return }
+                        arranged = true
+                        // An anchor lines up the same fraction of the item and the screen, so the item's own height counts.
+                        let height: CGFloat = !hasColumns ? 48 : !showsCards ? 88 : isRegular ? 230 : 260
+                        let anchor = UnitPoint(x: 0.5, y: (space.safeAreaInsets.top + 8) / max(space.size.height + space.safeAreaInsets.top - height, 1))
+                        if hasColumns { reader.scrollTo(first.id, anchor: anchor) } else { reader.scrollTo(found.id, anchor: anchor) }
                     }
-                    .recipeSwipeActions(for: recipe, removingTagFrom: section)
-                    .draggable(RecipeDragItem(id: recipe.id))
+                    .rises(once: "shelf.letters.\(shelf)")
+                    .padding(.top, top)
+                    .padding(.bottom, bottom)
+                    .padding(.trailing, trailing)
+                    .transition(.opacity)
                 }
             }
-            .animation(reduceMotion ? Motion.reduced : Motion.turn, value: recipes.map(\.id))
         }
     }
 
     @ViewBuilder
-    private func cards(minimum: CGFloat) -> some View {
-        let recipes = recipes
-        if recipes.isEmpty { empty } else {
-            GridSection(title: nil, minimum: minimum, spacing: isShort ? 16 : 20) {
-                ForEach(recipes) { recipe in
-                    Button { selection = recipe.id } label: {
-                        if isShort { RecipeRow(recipe: recipe) } else { RecipeCard(recipe: recipe) }
+    private func content(_ sections: [ShelfSection], width: CGFloat) -> some View {
+        Group {
+            if sections.isEmpty { empty } else if hasColumns { columns(sections) } else { rows(sections) }
+        }
+        .animation(reduceMotion ? Motion.reduced : Motion.turn, value: sections.map { $0.recipes.map(\.id) })
+        .transaction { if arranged, !reduceMotion, $0.animation != nil { $0.animation = Motion.turn } }
+        if !offered.isEmpty {
+            ShelfOffer(recipes: offered, name: sectionName, paper: style.paper, isWide: isRegular && width >= 900, open: { selection = $0.id }, add: add, decline: decline) { scan(offered) }
+                .padding(.horizontal, margin)
+                .padding(.top, 4)
+                .rises(once: "shelf.offer.\(section)")
+                .transition(.opacity)
+        }
+    }
+
+    private func rows(_ sections: [ShelfSection]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(sections) { group in
+                heading(group).id(group.id)
+                ForEach(group.recipes) { recipe in
+                    VStack(spacing: 0) {
+                        Divider().padding(.horizontal, margin).opacity(recipe.id == group.recipes.first?.id ? 0 : 1)
+                        button(recipe) { RecipeRow(recipe: recipe).padding(.horizontal, margin).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                     }
-                    .environment(\.recipeNotes, notes(recipe))
-                    .buttonStyle(.plain)
+                    .recipeSwipeActions(for: recipe, removingTagFrom: section)
                     .draggable(RecipeDragItem(id: recipe.id))
-                    .contextMenu { recipeMenu(recipe) }
+                    // A row kept from another order would hold on to its old divider.
+                    .id("\(group.id).\(recipe.id)")
                 }
             }
-            .padding(.horizontal, margin)
-            .animation(reduceMotion ? Motion.reduced : Motion.turn, value: recipes.map(\.id))
         }
+    }
+
+    /// Letters are left off here: most hold a recipe or two, and each would leave a row of columns mostly empty.
+    private func columns(_ sections: [ShelfSection]) -> some View {
+        let groups = sort == .name ? [ShelfSection(id: "names", recipes: sections.flatMap(\.recipes))] : sections
+        let isPhoneCard = showsCards && !isRegular
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(groups) { group in
+                heading(group)
+                GridSection(title: nil, minimum: isPhoneCard ? 150 : showsCards ? 260 : isShort ? 240 : 300, spacing: isPhoneCard || isShort ? 16 : 20) {
+                    ForEach(group.recipes) { recipe in
+                        button(recipe) {
+                            if isPhoneCard { ShelfPicture(recipe: recipe) } else if showsCards { RecipeCard(recipe: recipe) } else { RecipeRow(recipe: recipe) }
+                        }
+                        .draggable(RecipeDragItem(id: recipe.id))
+                    }
+                }
+                .padding(.horizontal, margin)
+                .padding(.bottom, 12)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func heading(_ group: ShelfSection) -> some View {
+        if let title = group.title {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title).appFont(.title3, weight: .bold)
+                Text("\(group.recipes.count)").appFont(.subheadline).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(title), \(RecipesHomeView.countText(group.recipes.count))")
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, margin)
+            .padding(.top, 12)
+            .padding(.bottom, hasColumns ? 12 : 4)
+            .rises(once: "shelf.heading.\(shelf).\(group.id)")
+        }
+    }
+
+    private func button(_ recipe: Recipe, @ViewBuilder label: () -> some View) -> some View {
+        Button { selection = recipe.id } label: { label() }
+            .environment(\.recipeNotes, [sort.note(for: recipe, section: HomeFilter.shelfNote(recipe, in: .category(section), shelves: []), opened: viewed, now: now)])
+            .buttonStyle(.plain)
+            .contextMenu { recipeMenu(recipe) }
     }
 
     private var empty: some View {
         EmptyStateView(symbol: "tray", title: "No recipes here yet", message: "File a recipe in \(sectionName) from its page.")
             .frame(maxWidth: .infinity)
-    }
-
-    private func notes(_ recipe: Recipe) -> [String] {
-        [recipe.totalMinutes.map(RecipeDetailView.duration), HomeFilter.shelfNote(recipe, in: .category(section), shelves: [])].compactMap { $0 }
+            .rises(once: "shelf.empty.\(section)")
     }
 
     private var sectionName: String { CategoryTree.components(section).last ?? name }
@@ -342,18 +445,48 @@ struct ShelfPage: View {
     private var sortMenu: some View {
         Menu {
             Picker("Sort By", selection: Binding(get: { sort }, set: choose)) {
-                ForEach(RecipeSort.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                ForEach(ShelfSort.inMenu, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
             }
             if sort == .shuffle { Button("Shuffle Again", systemImage: "arrow.trianglehead.2.clockwise") { choose(.shuffle) } }
         } label: {
-            Label("Sort By", systemImage: "arrow.up.arrow.down")
-            Text(sort.title)
+            Label("More Ways to Sort", systemImage: "arrow.up.arrow.down")
+            if ShelfSort.inMenu.contains(sort) { Text(sort.title) }
         }
     }
 
-    private func choose(_ sort: RecipeSort) {
-        if sort == .shuffle { browsing?.shuffleSeed = .random(in: .min ... .max) }
-        if remembersSort { savedSort = sort } else { browsing?.chosenSort = sort }
+    private func choose(_ new: ShelfSort) {
+        if new == .shuffle { seed = .random(in: .min ... .max) }
+        opened = RecentlyOpened(rawValue: openedRaw)
+        arranged = true
+        turn { sort = new }
+    }
+
+    // MARK: Filing what was offered
+
+    private func scan(_ recipes: [Recipe]) {
+        candidates = recipes
+        scanning = true
+    }
+
+    private func add(_ recipes: [Recipe]) {
+        let path = section, name = sectionName
+        Haptic.drop.play()
+        Task {
+            for recipe in recipes { await library.addTag(recipe.id, to: path) }
+            let filed = recipes.compactMap { library.recipe(id: $0.id) }.filter { recipe in recipe.tags.contains { CategoryTree.tag($0, isIn: path) } }
+            guard !filed.isEmpty else { return }
+            ToastCenter.shared.show(filed.count == 1 ? "Added to \(name)" : "\(filed.count) added to \(name)") {
+                for recipe in filed.compactMap({ library.recipe(id: $0.id) }) { await library.removeTags(recipe, in: path) }
+            }
+        }
+    }
+
+    private func decline(_ recipes: [Recipe]) {
+        let path = section, ids = recipes.map(\.id)
+        declined.decline(ids, for: path)
+        ToastCenter.shared.show(ids.count == 1 ? "Won't suggest it for \(sectionName) again" : "Won't suggest these for \(sectionName) again") {
+            declined.restore(ids, for: path)
+        }
     }
 
     private func rename() {
@@ -364,21 +497,23 @@ struct ShelfPage: View {
     }
 
     private func rename(to new: String, joins: Bool) {
-        let old = section, oldName = sectionName, oldChips = quickChipsRaw, oldKinds = kinds
+        let old = section, oldName = sectionName, oldChips = quickChipsRaw, oldKinds = kinds, oldDeclined = declined
         let node = CategoryTree.node(at: old, in: library.categoryTree)
         Task {
             guard let undo = await library.renameCategory(old, to: new) else { return }
             let newChips = QuickChip.renaming(old, to: new, in: oldChips)
             if newChips != oldChips { quickChipsRaw = newChips }
             if !joins, let node, CategoryTree.parent(of: old) == nil, CategoryTree.parent(of: new) == nil { kinds.rename(node, to: new) }
+            declined.rename(old, to: new)
             browsing?.filter.rename(old, to: new)
             browsing?.browseFilter.rename(old, to: new)
             show(new)
-            let newName = CategoryTree.displayName(new), newKinds = kinds
+            let newName = CategoryTree.displayName(new), newKinds = kinds, newDeclined = declined
             ToastCenter.shared.show(joins ? "“\(oldName)” is now part of “\(newName)”" : "“\(oldName)” is now “\(newName)”") {
                 await undo()
                 if quickChipsRaw == newChips { quickChipsRaw = oldChips }
                 if kinds == newKinds { kinds = oldKinds }
+                if declined == newDeclined { declined = oldDeclined }
                 show(old)
             }
         }
@@ -390,3 +525,31 @@ struct ShelfPage: View {
     }
 }
 
+private struct OfferKey: Equatable {
+    let recipes: [Recipe]
+    let section: String
+    let declined: Set<UUID>
+}
+
+/// A recipe on a phone's two columns: its picture, or its food on paper, with its name under it where there's room for all of it.
+private struct ShelfPicture: View {
+    let recipe: Recipe
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { RecipeImageView(recipe: recipe) }
+                .clipShape(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                .recipeZoomSource(recipe.id, in: "card", cornerRadius: Radius.medium)
+                .lands(once: "card.\(recipe.id)", tilt: -3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(recipe.title).appFont(.body, weight: .semibold).lineLimit(2)
+                RecipeFacts(recipe: recipe)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -215,3 +215,94 @@ public enum RecipeTags {
         }
     }
 }
+
+// MARK: - Offering recipes for a shelf
+
+extension RecipeTags {
+    private enum ShelfKind {
+        /// Titles naming one of these dishes, or ending in one of these words.
+        case dish(Set<Food>, endings: Set<String>)
+        case ingredient(String)
+        case named([String], FoodMatcher.Named)
+    }
+
+    private static let dishShelves: [String: ShelfKind] = [
+        "Soup": .dish([.soup, .vegetableSoup, .chiliBowl], endings: ["soup", "stew", "chowder", "bisque"]),
+        "Salad": .dish([.salad, .saladPlate], endings: ["salad", "slaw"]),
+        "Dessert": .dish([.cake, .layerCake, .chocolateCake, .cheesecake, .cupcake, .cookie, .brownie, .pie, .pieSlice, .iceCream, .pudding, .donut], endings: []),
+        "Breakfast": .dish([.pancakes, .waffle, .oatmeal, .shakshuka], endings: ["omelet", "omelette", "frittata"]),
+        "Drink": .dish([.glass, .cocktail, .smoothie, .mug], endings: []),
+        "Eggs": .dish([.egg, .boiledEgg, .shakshuka], endings: []),
+    ]
+
+    /// Cuts and shapes that other things come in too: a turkey burger, a cauliflower steak.
+    private static let borrowedWords: Set<String> = ["burger", "steak", "meatball", "meatballs"]
+    private static let beefWords = ["beef", "brisket", "sirloin", "ribeye", "chuck", "flank steak", "skirt steak"]
+    private static let otherBeans = ["green bean", "green beans", "string beans", "vanilla bean", "jelly bean", "jelly beans"]
+    private static let seasonings: Set<String> = ["powder", "seasoning", "fat", "drippings", "bouillon", "paste", "salt"]
+
+    /// Recipes outside `shelf` that plainly belong on it, for offering without being asked. Stricter than `recipes(fitting:among:)`:
+    /// only a title or a main ingredient counts, and a name that isn't a food or a course never finds any.
+    public static func belonging(on shelf: String, among recipes: [Recipe], except declined: Set<UUID> = []) -> [Recipe] {
+        let kinds = shelfKinds(CategoryTree.components(shelf).last ?? shelf)
+        guard !kinds.isEmpty else { return [] }
+        return recipes.filter { recipe in
+            !declined.contains(recipe.id) && !recipe.tags.contains { CategoryTree.tag($0, isIn: shelf) } && kinds.contains { belongs(recipe, to: $0) }
+        }
+        .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    private static func shelfKinds(_ name: String) -> [ShelfKind] {
+        if FoodMatcher.isOneFood(name) { return [shelfKind(name)].compactMap { $0 } }
+        return name.replacingOccurrences(of: " and ", with: "&", options: .caseInsensitive)
+            .split { "&/+,".contains($0) }.compactMap { shelfKind(String($0)) }
+    }
+
+    private static func shelfKind(_ name: String) -> ShelfKind? {
+        if let known = knownTag(name) { return dishShelves[known] ?? (mainKeywords[known] != nil ? .ingredient(known) : nil) }
+        return FoodMatcher.named(name).map { .named(words(in: name), $0) }
+    }
+
+    private static func belongs(_ recipe: Recipe, to kind: ShelfKind) -> Bool {
+        var head = FoodMatcher.headWords(in: recipe.title)
+        if let last = head.last, ["recipe", "recipes"].contains(last) { head.removeLast() }
+        let dish = FoodMatcher.named(recipe.title)
+        switch kind {
+        case .dish(let foods, let endings):
+            guard head.allSatisfy({ !["dressing", "vinaigrette"].contains($0) }) else { return false }
+            if let dish, dish.isDish || foods.contains(.egg), !dish.foods.isDisjoint(with: foods) { return true }
+            return head.last.map { !forms($0).isDisjoint(with: endings) } ?? false
+        case .ingredient(let name):
+            return isMain(name, of: recipe, head: head)
+        case .named(let needles, let food):
+            guard needles.allSatisfy({ needle in head.contains { !forms($0).isDisjoint(with: forms(needle)) } }) else { return false }
+            guard food.isDish else { return true }
+            if let dish, !dish.foods.isDisjoint(with: food.foods) { return true }
+            guard let last = head.last, let needle = needles.last else { return false }
+            return !forms(last).isDisjoint(with: forms(needle))
+        }
+    }
+
+    private static func isMain(_ name: String, of recipe: Recipe, head: [String]) -> Bool {
+        let main = Profile(recipe).mainIngredients
+        guard main.contains(name), let keywords = mainKeywords[name] else { return false }
+        if name == "Beans", otherBeans.contains(where: { contains(head, $0) }) { return false }
+        if contains(head, name.lowercased()) { return true }
+        guard main.intersection(meats).subtracting([name]).isEmpty else { return false }
+        let items = recipe.ingredients.map { Ingredient(parsing: $0).item.lowercased() }.filter { !isStock($0) }.map { words(in: $0) }
+        let inTitle = keywords.filter { contains(head, $0) }
+        if !inTitle.isEmpty {
+            return !inTitle.allSatisfy(borrowedWords.contains) || items.contains { item in beefWords.contains { contains(item, $0) } }
+        }
+        guard meats.contains(name) || name == "Tofu" else { return false }
+        return items.prefix(2).contains { item in seasonings.isDisjoint(with: item) && keywords.contains { contains(item, $0) } }
+    }
+
+    private static func forms(_ word: String) -> Set<String> {
+        var forms: Set = [word]
+        if word.hasSuffix("s") { forms.insert(String(word.dropLast())) }
+        if word.hasSuffix("es") { forms.insert(String(word.dropLast(2))) }
+        if word.hasSuffix("ies") { forms.insert(word.dropLast(3) + "y") }
+        return forms
+    }
+}
