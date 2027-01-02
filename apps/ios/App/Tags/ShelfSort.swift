@@ -8,6 +8,9 @@ enum ShelfSort: String, CaseIterable {
     static let inBar: [ShelfSort] = [.newest, .name, .lastViewed]
     static let inMenu: [ShelfSort] = allCases.filter { !inBar.contains($0) }
 
+    /// Names stay one list for the letters beside them, and a shuffle mixes everything.
+    var isGrouped: Bool { self != .name && self != .shuffle }
+
     var title: String {
         switch self {
         case .newest: "Newest"

@@ -41,6 +41,7 @@ struct ShelfPage: View {
     @State private var seed = Int.random(in: .min ... .max)
     @State private var editing: Recipe?
     @State private var scanning = false
+    @State private var editingGroups = false
     @State private var candidates: [Recipe] = []
     @State private var renaming = false
     @State private var newName = ""
@@ -83,7 +84,10 @@ struct ShelfPage: View {
     private var hasColumns: Bool { showsCards || ((isRegular || isShort) && !typeSize.isAccessibilitySize) }
 
     private var sections: [ShelfSection] {
-        sort.sections(RecipeCollection.category(section).filter(library.recipes), opened: viewed, seed: seed, now: now)
+        let sorted = sort.sections(RecipeCollection.category(section).filter(library.recipes), opened: viewed, seed: seed, now: now)
+        guard sort.isGrouped else { return sorted }
+        let grouped = ShelfSection.groups(sorted.flatMap(\.recipes), under: library.groups(on: shelf, kinds: kinds), rest: "Everything else")
+        return grouped.count > 1 ? grouped : sorted
     }
 
     private func turn(_ change: () -> Void) { withAnimation(reduceMotion ? Motion.reduced : Motion.turn, change) }
@@ -114,6 +118,7 @@ struct ShelfPage: View {
             turn { offered = found }
         }
         .haptic(.tick, trigger: section)
+        .navigationDestination(isPresented: $editingGroups) { EditGroupsPage(shelf: shelf) }
         .panel(item: $editing) { recipe in
             RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
         }
@@ -340,9 +345,10 @@ struct ShelfPage: View {
     }
 
     private func rows(_ sections: [ShelfSection]) -> some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
+        let editable = editable(sections)
+        return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(sections) { group in
-                heading(group).id(group.id)
+                heading(group, edits: group.id == editable).id(group.id)
                 ForEach(group.recipes) { recipe in
                     VStack(spacing: 0) {
                         Divider().padding(.horizontal, margin).opacity(recipe.id == group.recipes.first?.id ? 0 : 1)
@@ -360,10 +366,10 @@ struct ShelfPage: View {
     /// Letters are left off here: most hold a recipe or two, and each would leave a row of columns mostly empty.
     private func columns(_ sections: [ShelfSection]) -> some View {
         let groups = sort == .name ? [ShelfSection(id: "names", recipes: sections.flatMap(\.recipes))] : sections
-        let isPhoneCard = showsCards && !isRegular
+        let isPhoneCard = showsCards && !isRegular, editable = editable(sections)
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(groups) { group in
-                heading(group)
+                heading(group, edits: group.id == editable)
                 GridSection(title: nil, minimum: isPhoneCard ? 150 : showsCards ? 260 : isShort ? 240 : 300, spacing: isPhoneCard || isShort ? 16 : 20) {
                     ForEach(group.recipes) { recipe in
                         button(recipe) {
@@ -378,16 +384,33 @@ struct ShelfPage: View {
         }
     }
 
+    /// The first group's heading has the way to change them all.
+    private func editable(_ sections: [ShelfSection]) -> String? {
+        sections.first.flatMap { $0.id.hasPrefix("group-") ? $0.id : nil }
+    }
+
     @ViewBuilder
-    private func heading(_ group: ShelfSection) -> some View {
+    private func heading(_ group: ShelfSection, edits: Bool) -> some View {
         if let title = group.title {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).appFont(.title3, weight: .bold)
-                Text("\(group.recipes.count)").appFont(.subheadline).foregroundStyle(.secondary)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+            layout {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(title).appFont(.title3, weight: .bold)
+                    Text("\(group.recipes.count)").appFont(.subheadline).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(title), \(RecipesHomeView.countText(group.recipes.count))")
+                .accessibilityAddTraits(.isHeader)
+                if edits {
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                    Button("Edit Groups") { editingGroups = true }
+                        .appFont(.subheadline, weight: .semibold)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.tint)
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle().inset(by: -6))
+                }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(title), \(RecipesHomeView.countText(group.recipes.count))")
-            .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, margin)
             .padding(.top, 12)
             .padding(.bottom, hasColumns ? 12 : 4)
@@ -430,6 +453,7 @@ struct ShelfPage: View {
     private var shelfMenu: some View {
         Divider()
         sortMenu
+        if shelfCount > 1 { Button("Edit Groups", systemImage: "rectangle.grid.1x2") { editingGroups = true } }
         Button("Rename \(sectionName)…", systemImage: "pencil") {
             newName = sectionName
             renaming = true

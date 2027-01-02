@@ -61,6 +61,10 @@ final class RecipeLibrary: ObservableObject {
     @Published private(set) var groceries: [GroceryItem] = []
     @Published private(set) var feeds: [Feed] = []
     @Published private(set) var categoryOrder: [String] = [] { didSet { builtTree = nil } }
+    @Published private(set) var shelfGroups = ShelfGroups()
+    private var groupsWrite: Task<Void, Never>?
+    /// A reload begun before the last choice was saved would bring back the one before it.
+    private var groupWrites = 0
     @Published private(set) var imageStamps: [UUID: Date] = [:]
     @Published private(set) var stepImageStamps: [UUID: Date] = [:]
     @Published private(set) var isICloud = false
@@ -115,7 +119,7 @@ final class RecipeLibrary: ObservableObject {
     }
 
     init(
-        recipes: [Recipe], mealPlan: [MealPlanEntry] = [], upNextNotes: [UpNextNote] = [], groceries: [GroceryItem] = [], feeds: [Feed] = [], categoryOrder: [String] = [],
+        recipes: [Recipe], mealPlan: [MealPlanEntry] = [], upNextNotes: [UpNextNote] = [], groceries: [GroceryItem] = [], feeds: [Feed] = [], categoryOrder: [String] = [], shelfGroups: ShelfGroups = ShelfGroups(),
         images: [UUID: Data] = [:], stepImages: [UUID: Data] = [:], isICloud: Bool = true, remindersStatus: RemindersStatus = .unavailable,
         isLoaded: Bool = true, waitingCount: Int = 0, firstRead: LoadProgress? = nil
     ) {
@@ -128,6 +132,7 @@ final class RecipeLibrary: ObservableObject {
         self.groceries = groceries
         self.feeds = feeds
         self.categoryOrder = categoryOrder
+        self.shelfGroups = shelfGroups
         self.isICloud = isICloud
         self.isLoaded = isLoaded
         self.waitingCount = waitingCount
@@ -294,6 +299,7 @@ final class RecipeLibrary: ObservableObject {
         groceries = snapshot.groceries
         feeds = snapshot.feeds
         categoryOrder = snapshot.categoryOrder
+        shelfGroups = snapshot.shelfGroups ?? ShelfGroups()
         imageStamps = snapshot.imageStamps
         stepImageStamps = snapshot.stepImageStamps
         isICloud = snapshot.isICloud
@@ -311,7 +317,7 @@ final class RecipeLibrary: ObservableObject {
         photos.prepare(photosInOrder, stamps: imageStamps, in: library.images)
         let snapshot = LibrarySnapshot(
             root: library.root, isICloud: isICloud, recipes: recipes, mealPlan: mealPlan, upNextNotes: upNextNotes, groceries: groceries,
-            feeds: feeds, categoryOrder: categoryOrder, imageStamps: imageStamps, stepImageStamps: stepImageStamps
+            feeds: feeds, categoryOrder: categoryOrder, shelfGroups: shelfGroups, imageStamps: imageStamps, stepImageStamps: stepImageStamps
         )
         guard snapshot != savedSnapshot else { return }
         savedSnapshot = snapshot
@@ -391,10 +397,10 @@ final class RecipeLibrary: ObservableObject {
             Task { await self.showFirstRecipes(recipes) }
         }
         let result = await Task.detached {
-            Result { try (library.recipes.listing(progress: report, found: found, coordinated: coordinated), library.mealPlan.listing(), library.upNextNotes.listing(), library.groceries.listing(), library.feeds.listing(), library.images.stampListing(), library.stepImages.stampListing(), library.categoryOrder.load()) }
+            Result { try (library.recipes.listing(progress: report, found: found, coordinated: coordinated), library.mealPlan.listing(), library.upNextNotes.listing(), library.groceries.listing(), library.feeds.listing(), library.images.stampListing(), library.stepImages.stampListing(), library.categoryOrder.load(), try? library.shelfGroups.load()) }
         }.value
         switch result {
-        case .success(let (recipeListing, planListing, noteListing, groceryListing, feedListing, imageListing, stepImageListing, order)):
+        case .success(let (recipeListing, planListing, noteListing, groceryListing, feedListing, imageListing, stepImageListing, order, groups)):
             hasReadLibrary = true
             // Files iCloud has evicted from this device keep the copy already on screen until they download again.
             var recipes = recipeListing.keeping(self.recipes)
@@ -415,6 +421,7 @@ final class RecipeLibrary: ObservableObject {
             let sortedFeeds = feeds.sorted { $0.createdAt < $1.createdAt }
             if sortedFeeds != self.feeds { self.feeds = sortedFeeds }
             if order != categoryOrder { categoryOrder = order }
+            if groupWrites == 0, let groups, groups != shelfGroups { shelfGroups = groups }
             if stamps != imageStamps { imageStamps = stamps }
             if stepStamps != stepImageStamps { stepImageStamps = stepStamps }
             let waiting = recipeListing.notLocal.subtracting(recipes.map(\.id)).count
@@ -530,12 +537,30 @@ final class RecipeLibrary: ObservableObject {
         await perform { library in
             for recipe in changed { try library.recipes.save(recipe) }
             try library.categoryOrder.save(order)
+            try library.shelfGroups.update { $0.rename(path, to: destination) }
         }
         let defaults = UserDefaults.standard, key = AppSettings.Key.declinedForShelves
         guard let saved = defaults.string(forKey: key), recipes.contains(where: { $0.tags.contains { CategoryTree.tag($0, isIn: destination) } }) else { return }
         var declined = DeclinedForShelves(rawValue: saved)
         declined.rename(path, to: destination)
         defaults.set(declined.rawValue, forKey: key)
+    }
+
+    /// Chooses the tags a shelf splits into, in order, or nil to have them picked. Shows at once and saves one after another.
+    func setGroups(_ tags: [String]?, for shelf: String) async {
+        shelfGroups.choose(tags, for: shelf)
+        groupWrites += 1
+        let previous = groupsWrite
+        let write = Task {
+            await previous?.value
+            guard let library = await openedLibrary() else { return groupWrites -= 1 }
+            let result = await Task.detached { Result { try library.shelfGroups.update(replacesDamaged: true) { $0.choose(tags, for: shelf) } } }.value
+            groupWrites -= 1
+            if case .failure(let error) = result { errorMessage = error.localizedDescription }
+            if groupWrites == 0 { await reload() }
+        }
+        groupsWrite = write
+        await write.value
     }
 
     /// Gives a category another path, carrying everything beneath it along, and returns what puts it back. Nil when it couldn't be saved.
