@@ -70,14 +70,14 @@ public enum TranscriptRecipeExtractor {
     }
 
     /// Like `extract`, but says why when there is no recipe. A long transcript that overflows the model's window is retried shorter.
-    public static func run(title: String, transcript: String, material: Material = .captions, found: @escaping @Sendable (String) -> Void = { _ in }) async -> Outcome {
+    public static func run(title: String, transcript: String, material: Material = .captions, progress: ImportProgress? = nil) async -> Outcome {
         let status = AppleIntelligence.status
         guard status.isAvailable else { return .unavailable(status) }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, *) {
             var failure = "The text couldn't be read."
-            var told = 0
-            let source = SocialPostImporter.words(transcript)
+            var told = (ingredients: 0, steps: 0)
+            let source = SocialPostImporter.words(transcript), amounts = SourceAmounts(transcript)
             for limit in [7000, 3500] {
                 let session = LanguageModelSession(instructions: material.instructions)
                 do {
@@ -88,10 +88,16 @@ public enum TranscriptRecipeExtractor {
                     for try await partial in stream {
                         // The last one may still be half written.
                         let ready = (partial.content.ingredients ?? []).dropLast(partial.content.steps == nil ? 1 : 0)
-                        for ingredient in ready.dropFirst(told) {
-                            told += 1
+                        for ingredient in ready.dropFirst(told.ingredients) {
+                            told.ingredients += 1
                             guard let item = ingredient.item, SocialPostImporter.isNamed(item, in: source) else { continue }
-                            found(item)
+                            progress?(.found(amounts.supported(ingredientText(quantity: ingredient.quantity ?? "", unit: ingredient.unit ?? "none", item: item))))
+                        }
+                        let written = (partial.content.steps ?? []).dropLast(partial.content.summary == nil ? 1 : 0)
+                        for step in written.dropFirst(told.steps) {
+                            told.steps += 1
+                            let step = RecipeStandards.standardStep(step)
+                            if !step.isEmpty { progress?(.wrote(step)) }
                         }
                     }
                     let content = try await stream.collect().content

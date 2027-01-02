@@ -42,6 +42,7 @@ enum SocialPostImporter {
 
         progress?(.began(1))
         var (recipe, complete) = build(from: post, extracted: nil)
+        progress?(.titled(recipe.title))
         progress?(.finished(1))
         let written = YouTubeImporter.cleanDescription(post.text)
         let source = [written, post.transcript ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
@@ -49,8 +50,9 @@ enum SocialPostImporter {
         if complete || source.isEmpty {
             progress?(.skipped(2))
         } else {
+            progress?(.source(written.split(whereSeparator: \.isNewline).map(String.init) + post.captions.map(\.text)))
             progress?(.began(2))
-            switch await TranscriptRecipeExtractor.run(title: recipe.title, transcript: source, found: { progress?(.found($0)) }) {
+            switch await TranscriptRecipeExtractor.run(title: recipe.title, transcript: source, progress: progress) {
             case .extracted(let extracted):
                 if let extracted = grounded(extracted, in: source) { (recipe, complete) = build(from: post, extracted: extracted) }
             case .unavailable(let status): aiNote = status.explanation
@@ -58,6 +60,7 @@ enum SocialPostImporter {
             }
             progress?(.finished(2))
         }
+        if complete { progress?(.read(recipe)) }
         let image = await photo
         try Task.checkCancellation()
         progress?(.finished(3))
@@ -96,10 +99,7 @@ enum SocialPostImporter {
         guard isGrounded(extracted, in: source) else { return nil }
         var result = extracted
         let amounts = SourceAmounts(source)
-        result.ingredients = extracted.ingredients.map { text in
-            let ingredient = Ingredient(parsing: text)
-            return ingredient.item.isEmpty || amounts.support(ingredient) ? text : ingredient.item
-        }
+        result.ingredients = extracted.ingredients.map(amounts.supported)
         return result
     }
 
@@ -233,7 +233,7 @@ struct SourceAmounts {
     private let numbers: Set<String>
     private let units: Set<IngredientUnit>
 
-    private static let spoken: [String: String] = [
+    static let spoken: [String: String] = [
         "a": "1", "an": "1", "one": "1", "two": "2", "couple": "2", "pair": "2", "three": "3", "four": "4",
         "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10", "eleven": "11",
         "twelve": "12", "dozen": "12", "fifteen": "15", "twenty": "20", "thirty": "30", "forty": "40",
@@ -245,6 +245,12 @@ struct SourceAmounts {
         let words = source.lowercased().split { !$0.isLetter }.map(String.init)
         numbers = Set(Self.numbers(in: source)).union(words.compactMap { Self.spoken[$0] })
         units = Set(words.compactMap { IngredientUnit(alias: $0) })
+    }
+
+    /// The ingredient, without an amount the source never gives.
+    func supported(_ text: String) -> String {
+        let ingredient = Ingredient(parsing: text)
+        return ingredient.item.isEmpty || support(ingredient) ? text : ingredient.item
     }
 
     func support(_ ingredient: Ingredient) -> Bool {

@@ -54,11 +54,13 @@ public enum YouTubeImporter {
 
         progress?(.began(1))
         var (recipe, complete) = build(from: video, extracted: nil)
+        progress?(.titled(recipe.title))
         progress?(.finished(1))
         var aiNote: String?
         if !complete, let transcript = video.transcript, AppleIntelligence.status.isAvailable {
+            progress?(.source(video.captions.map(\.text)))
             progress?(.began(2))
-            switch await TranscriptRecipeExtractor.run(title: video.title, transcript: transcript, found: { progress?(.found($0)) }) {
+            switch await TranscriptRecipeExtractor.run(title: video.title, transcript: transcript, progress: progress) {
             case .extracted(let extracted):
                 if let extracted = SocialPostImporter.grounded(extracted, in: transcript) { (recipe, complete) = build(from: video, extracted: extracted) }
             case .unavailable(let status): aiNote = status.explanation
@@ -69,6 +71,7 @@ public enum YouTubeImporter {
             if !complete, video.transcript != nil { aiNote = AppleIntelligence.status.explanation }
             progress?(.skipped(2))
         }
+        if complete { progress?(.read(recipe)) }
         let image = await thumbnail
         try Task.checkCancellation()
         progress?(.finished(3))
