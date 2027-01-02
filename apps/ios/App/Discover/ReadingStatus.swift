@@ -10,6 +10,7 @@ struct ReadingStatus: View {
     @ObservedObject var model: ImportProgressModel
     @Environment(\.isShortScreen) private var isShort
     let isReading: Bool
+    var hasFailed = false
     /// Starts as a few words, until there's more to say.
     var isBrief = false
     /// Offers the site itself when it takes a while.
@@ -25,7 +26,7 @@ struct ReadingStatus: View {
                 ReadingPill(openSite: openSite)
             } else {
                 layout {
-                    Waiting(isWorking: isReading && model.isWriting, ending: PotMotion.closing) { since, ended in
+                    Waiting(isWorking: isReading && model.isWriting, hasFailed: hasFailed, ending: PotMotion.closing) { since, ended in
                         PotScene(size: isShort ? 120 : 160, since: since, ended: ended, found: model.found)
                             .padding(isShort ? .leading : .vertical, isShort ? 14 : 8)
                             .onAppear { (showsPot, isStirring) = (true, true) }

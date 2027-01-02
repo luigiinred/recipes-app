@@ -917,7 +917,8 @@ struct RecipeDetailView: View {
                 .foregroundStyle(.secondary)
             if previewSave == nil {
                 if recipe.video != nil {
-                    Waiting(isWorking: findingVideoRecipe, ending: PotMotion.closing) { since, ended in
+                    // Finding one replaces this whole note, so it only ever ends here with nothing.
+                    Waiting(isWorking: findingVideoRecipe, hasFailed: !findingVideoRecipe, ending: PotMotion.closing) { since, ended in
                         PotWaiting(title: "Looking for the recipe", detail: videoReading.foundText, found: videoReading.found, size: 200, since: since, ended: ended)
                             .frame(maxWidth: .infinity)
                     }

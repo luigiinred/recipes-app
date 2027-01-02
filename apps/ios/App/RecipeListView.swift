@@ -322,6 +322,7 @@ private struct RecipeActionsModifier: ViewModifier {
     @State private var draft: ScanDraft?
     @State private var scanning: Task<Void, Never>?
     @State private var page = (number: 0, of: 0)
+    @State private var hasRead = false
     @State private var scanError: String?
 
     func body(content: Content) -> some View {
@@ -366,7 +367,7 @@ private struct RecipeActionsModifier: ViewModifier {
         .environment(\.addRecipeItems, AnyView(addItems))
         .environment(\.addRecipe, AddRecipeAction(pasteLink: { showingImport = true }, scan: startScan, importSample: { sample = ($0, $1); showingImport = true }))
         .overlay {
-            Waiting(isWorking: scanning != nil, ending: PotMotion.closing) { since, ended in
+            Waiting(isWorking: scanning != nil, hasFailed: !hasRead, ending: PotMotion.closing) { since, ended in
                 ScanWaiting(page: page.number, of: page.of, since: since, ended: ended) { scanning?.cancel(); scanning = nil }
             }
         }
@@ -501,7 +502,7 @@ private struct RecipeActionsModifier: ViewModifier {
     }
 
     private func scan(_ recognize: @escaping @Sendable (_ reading: @escaping @Sendable (Int, Int) -> Void) throws -> String) {
-        page = (0, 0)
+        (page, hasRead) = ((0, 0), false)
         scanning = Task {
             let work = Task.detached {
                 Result { try recognize { number, count in Task { @MainActor in page = (number, count) } } }
@@ -515,6 +516,7 @@ private struct RecipeActionsModifier: ViewModifier {
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     scanError = "No text found."
                 } else {
+                    hasRead = true
                     let complete = !recipe.title.isEmpty && !recipe.ingredients.isEmpty && !recipe.steps.isEmpty
                     draft = ScanDraft(recipe: recipe.standardized(), text: text,
                                       notice: complete ? nil : "Only part of a recipe was read. Tap Edit to fill in the rest.")

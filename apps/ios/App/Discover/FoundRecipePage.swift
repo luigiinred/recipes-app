@@ -139,13 +139,13 @@ struct FoundRecipePage: View {
         }
         .overlay(alignment: .bottom) {
             if reading == nil, let entry = found.entry, ToastCenter.shared.current == nil {
-                ReadingStatus(model: loader.progress(for: entry), isReading: isReading, isBrief: true, openSite: openSite, isStirring: $isStirring)
+                ReadingStatus(model: loader.progress(for: entry), isReading: isReading, hasFailed: failure != nil, isBrief: true, openSite: openSite, isStirring: $isStirring)
             } else if isReading, reading == nil, ToastCenter.shared.current == nil {
                 ReadingPill(openSite: openSite).transition(.opacity)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let reading { ReadingStatus(model: reading.progress, isReading: isReading, isStirring: $isStirring) }
+            if let reading { ReadingStatus(model: reading.progress, isReading: isReading, hasFailed: failure != nil, isStirring: $isStirring) }
         }
         .environment(\.holdsShimmer, isStirring)
         .panel(isPresented: $planning) { PlanFoundSheet(found: found) }

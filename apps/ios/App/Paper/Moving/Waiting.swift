@@ -26,6 +26,8 @@ struct WaitClock: Equatable {
 /// Shows what moves while something works. Nothing waits for it: results and taps go through while it finishes.
 struct Waiting<Content: View>: View {
     let isWorking: Bool
+    /// The ending says it worked. Work that was stopped or came to nothing just fades.
+    var hasFailed = false
     var delay = WaitClock.delay
     /// How long the ending plays.
     var ending: TimeInterval
@@ -48,6 +50,8 @@ struct Waiting<Content: View>: View {
                     guard let wait = clock.begin(delay: delay) else { return }
                     try await Task.sleep(for: .seconds(wait))
                     withAnimation(Motion.turn) { clock.show(at: Date()) }
+                } else if hasFailed {
+                    withAnimation(Motion.turn) { clock.hide() }
                 } else if let left = clock.remaining(at: Date(), ending: ending) {
                     try await Task.sleep(for: .seconds(left))
                     clock.end(at: Date())

@@ -60,16 +60,17 @@ final class FeedLoader: ObservableObject {
     func recipe(for entry: FeedEntry) async throws -> ImportResult {
         if let result = results[entry.id] { return result }
         if let running = reading[entry.id] { return try await running.value }
-        let report = progress(for: entry).report
+        let model = progress(for: entry), report = model.report
+        model.reset()
         let task = Task { [read] in try await read(entry.link, report) }
         reading[entry.id] = task
-        defer { (reading[entry.id], readings[entry.id]) = (nil, nil) }
+        defer { reading[entry.id] = nil }
         let result = try await task.value
         results[entry.id] = result
         return result
     }
 
-    /// How far a post's recipe has come, for as long as it's being read.
+    /// How far a post's recipe has come. Kept once it's read, as the pot is still closing on what was found.
     func progress(for entry: FeedEntry) -> ImportProgressModel {
         if let known = readings[entry.id] { return known }
         let model = ImportProgressModel()
