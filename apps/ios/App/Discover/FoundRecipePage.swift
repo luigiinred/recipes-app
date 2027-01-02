@@ -16,8 +16,8 @@ struct FoundSlot {
 /// The one button on a found recipe: white on its photo's color, in the accent on a plain page.
 struct FoundSaveButton: View {
     let slot: FoundSlot
-    /// The color behind the button, for its words.
-    let ink: Color?
+    /// The dish's color, when the button is on its photo.
+    let band: RecipeColor?
     @Environment(\.appAccent) private var accent
     @Environment(\.onAccent) private var onAccent
 
@@ -29,8 +29,8 @@ struct FoundSaveButton: View {
                     .appFont(.headline)
                     .padding(.horizontal, 20)
                     .frame(maxWidth: 420, minHeight: 52)
-                    .foregroundStyle(ink ?? onAccent)
-                    .background(ink == nil ? accent : .white, in: Capsule())
+                    .foregroundStyle(band?.onBright.color ?? onAccent)
+                    .background(band?.bright.color ?? accent, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)

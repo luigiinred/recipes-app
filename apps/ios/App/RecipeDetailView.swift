@@ -792,7 +792,7 @@ struct RecipeDetailView: View {
                     .environment(\.appAccent, onPhoto ? .white : pageAccent)
             }
             if let found {
-                FoundSaveButton(slot: found, ink: onPhoto ? tint(.bottom) : nil)
+                FoundSaveButton(slot: found, band: onPhoto ? pageColor : nil)
             } else if previewSave == nil {
                 actionTiles(onPhoto: onPhoto)
             }
