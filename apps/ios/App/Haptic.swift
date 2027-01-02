@@ -13,17 +13,7 @@ enum Haptic: CaseIterable {
     /// Something went wrong, always with a message on screen.
     case problem
 
-    var feedback: SensoryFeedback {
-        switch self {
-        case .tick: .selection
-        case .snap: .impact(weight: .light)
-        case .drop: .impact(weight: .medium)
-        case .done: .success
-        case .problem: .error
-        }
-    }
-
-    /// For buttons in menus, swipe actions and sheets, which are gone before a view could play it.
+    // SwiftUI's sensoryFeedback plays light and medium impacts alike, so these go through UIKit.
     @MainActor
     func play() {
         #if os(iOS)
@@ -42,11 +32,9 @@ enum Haptic: CaseIterable {
 }
 
 extension View {
-    func haptic<T: Equatable>(_ haptic: Haptic, trigger: T) -> some View {
-        sensoryFeedback(haptic.feedback, trigger: trigger)
-    }
-
-    func haptic<T: Equatable>(_ haptic: Haptic, trigger: T, when condition: @escaping (_ old: T, _ new: T) -> Bool) -> some View {
-        sensoryFeedback(haptic.feedback, trigger: trigger, condition: condition)
+    func haptic<T: Equatable>(_ haptic: Haptic, trigger: T, when condition: @escaping (_ old: T, _ new: T) -> Bool = { _, _ in true }) -> some View {
+        onChange(of: trigger) { old, new in
+            if condition(old, new) { haptic.play() }
+        }
     }
 }
