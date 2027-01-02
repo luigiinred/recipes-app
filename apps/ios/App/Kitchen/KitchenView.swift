@@ -202,7 +202,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     private func top(_ shown: Shown, style: NextMealView.Style, width: CGFloat, insets: EdgeInsets, room: BandRoom? = nil) -> some View {
         KitchenHighlights(pages: shown.pages, showing: Binding { shown.page?.id ?? .now } set: { browsing.kitchenPage = $0 }, style: style, width: width,
-                          now: now, insets: insets, margin: margin, room: room, recipeMenu: recipeMenu)
+                          now: now, insets: insets, margin: margin, room: room, isPaused: isPastTop || sheet != nil || browsing.editsBeside, recipeMenu: recipeMenu)
     }
 
     /// Only where the buttons float over the page, and the page links and the week come first, in either order.
@@ -231,7 +231,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         .modifier(KeptScroll(browsing: browsing))
         .refreshable {
             await refresh()
-            choosePages()
+            choosePages(keepingPlace: true)
         }
         .swipeActionsOutsideLists()
     }

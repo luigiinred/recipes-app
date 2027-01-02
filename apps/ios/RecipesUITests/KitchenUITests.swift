@@ -21,6 +21,7 @@ final class KitchenUITests: XCTestCase {
         app.launchEnvironment["RECIPES_DIR"] = root.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-recentlyViewed", "",
                                 "-mealtimes", "dinner:1439"]
+        if !name.contains("Itself") { app.launchArguments += ["-kitchenTurnsItself", "NO"] }
         app.launch()
     }
 
@@ -28,9 +29,9 @@ final class KitchenUITests: XCTestCase {
 
     private var dots: XCUIElement { app.descendants(matching: .any)["kitchen.pages"].firstMatch }
 
-    private func waitForPage(_ text: String) {
+    private func waitForPage(_ text: String, within seconds: TimeInterval = 5) {
         let isThere = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", text), object: dots)
-        XCTAssertEqual(XCTWaiter().wait(for: [isThere], timeout: 5), .completed, "\(text), not \(String(describing: dots.value))")
+        XCTAssertEqual(XCTWaiter().wait(for: [isThere], timeout: seconds), .completed, "\(text), not \(String(describing: dots.value))")
     }
 
     func testSwipingTheTopKeepsItsPlace() {
@@ -47,6 +48,31 @@ final class KitchenUITests: XCTestCase {
         waitForPage("Page 2 of 3, Up Next")
         swipe(-app.frame.width * 0.6)
         waitForPage("Page 3 of 3, Make It Again")
+    }
+
+    func testSwipingPastTheLastPageComesAroundToTheFirst() {
+        XCTAssertTrue(dots.waitForExistence(timeout: 20))
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.2))
+        for page in ["Page 2 of 3", "Page 3 of 3", "Page 1 of 3", "Page 2 of 3"] {
+            top.press(forDuration: 0.01, thenDragTo: top.withOffset(CGVector(dx: -app.frame.width * 0.6, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
+            waitForPage(page)
+            sleep(1)
+        }
+    }
+
+    func testTheTopTurnsItselfAndComesAround() {
+        XCTAssertTrue(dots.waitForExistence(timeout: 20))
+        for page in ["Page 2 of 3", "Page 3 of 3", "Page 1 of 3", "Page 2 of 3"] { waitForPage(page, within: 12) }
+    }
+
+    func testRefreshingKeepsThePage() {
+        XCTAssertTrue(dots.waitForExistence(timeout: 20))
+        dots.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        waitForPage("Page 2 of 3")
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 480)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(3)
+        waitForPage("Page 2 of 3")
     }
 
     func testScrollingFromTheTopKeepsThePage() {
