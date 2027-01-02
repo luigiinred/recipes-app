@@ -277,7 +277,9 @@ struct VideoEmbed: View {
     var onExpand: () -> Void = {}
     @State private var width: CGFloat = 0
     @State private var aspect: Double = 16 / 9
-    @AppStorage("videoMiniCorner") private var corner = MiniCorner.topTrailing
+    @AppStorage("videoMiniCorner") private var savedCorner = MiniCorner.topTrailing
+    /// Kept apart from the saved one, which can change without the animation around it.
+    @State private var movedCorner: MiniCorner?
     @AppStorage("videoMiniZoom") private var zoom = 1.0
     @State private var drag = CGSize.zero
     @GestureState private var pinch = 1.0
@@ -292,10 +294,23 @@ struct VideoEmbed: View {
     }
 
     private static let maxHeight: CGFloat = 560
+    /// A long, soft arrival that carries on at the speed of the swipe.
+    private static let glide = Animation.spring(duration: 0.55, bounce: 0.14)
     private static let compactMaxHeight: CGFloat = 150
     private static let pinMargin: CGFloat = 8
     private static let shrinkDistance: CGFloat = 160
     private static let pageInset: CGFloat = 24
+
+    private var corner: MiniCorner { movedCorner ?? savedCorner }
+
+    private func move(to new: MiniCorner) {
+        movedCorner = new
+        savedCorner = new
+    }
+
+    private func follow(_ finger: CGSize) {
+        withTransaction(\.tracksVelocity, true) { drag = finger }
+    }
 
     private var miniScale: CGFloat {
         guard width > 0 else { return 1 }
@@ -345,7 +360,7 @@ struct VideoEmbed: View {
                 if isMini { RoundedRectangle(cornerRadius: 12 / miniScale, style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 1 / miniScale).allowsHitTesting(false) }
             }
             #if os(iOS)
-            .gesture(VideoPan(isEnabled: isMini || (popOut != nil && controller.isShown), onlyDown: !isMini) { drag = $0 } ended: { panEnded($0, isMini: isMini) })
+            .gesture(VideoPan(isEnabled: isMini || (popOut != nil && controller.isShown), onlyDown: !isMini) { follow($0) } ended: { panEnded($0, isMini: isMini) })
             #endif
             .overlay(alignment: .topLeading) {
                 if !isMini, controller.canPictureInPicture, !controller.isPictureInPicture { pictureInPictureButton }
@@ -378,14 +393,14 @@ struct VideoEmbed: View {
                     .onEnded { value in zoom = min(2, max(0.75, zoom * value.magnification)) }
             )
             #if os(macOS)
-            .gesture(DragGesture(coordinateSpace: .global).onChanged { drag = $0.translation }.onEnded { panEnded($0.predictedEndTranslation, isMini: true) })
+            .gesture(DragGesture(coordinateSpace: .global).onChanged { follow($0.translation) }.onEnded { panEnded($0.predictedEndTranslation, isMini: true) })
             #endif
             .accessibilityElement()
             .accessibilityLabel("Small video player")
             .accessibilityHint("Expands the video")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, expand)
-            .accessibilityAction(named: "Move to Next Corner") { withAnimation(.snappy) { corner = corner.next } }
+            .accessibilityAction(named: "Move to Next Corner") { withAnimation(Self.glide) { move(to: corner.next) } }
             .accessibilityAction(named: zoom > 1 ? "Make Smaller" : "Make Larger") { withAnimation(.snappy) { zoom = zoom > 1 ? 1 : 1.6 } }
             .accessibilityIdentifier("video.mini")
             .overlay(alignment: .topTrailing) {
@@ -428,9 +443,9 @@ struct VideoEmbed: View {
     }
 
     private func panEnded(_ end: CGSize, isMini: Bool) {
-        withAnimation(.spring(duration: 0.35)) {
+        withAnimation(Self.glide) {
             if isMini {
-                corner = corner.moved(by: end)
+                move(to: corner.moved(by: end))
             } else if end.height > 120 {
                 popOut?.isPopped = true
             }
