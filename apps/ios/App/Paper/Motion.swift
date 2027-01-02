@@ -100,7 +100,8 @@ private struct Arrival: ViewModifier {
 private extension GeometryProxy {
     /// Whether any of it shows in the scroll views around it. Outside a scroll view it always does.
     var isOnScreen: Bool {
-        let whole = CGRect(origin: .zero, size: size)
+        // A scroll view's bounds leave out the strip by the home indicator, where content still shows.
+        let whole = CGRect(origin: .zero, size: size).insetBy(dx: 0, dy: -34)
         return [bounds(of: .scrollView(axis: .vertical)), bounds(of: .scrollView(axis: .horizontal))].allSatisfy { $0?.intersects(whole) ?? true }
     }
 }
