@@ -259,7 +259,7 @@ Verify the Developer Tools path on the final build, and decide whether you want 
 - [ ] **Ship a build with the pot icon and the Instagram, TikTok and Pinterest import** before or with these screenshots, since they show both.
 - [ ] **Support and privacy policy URLs.** Required, and neither exists in the repo.
 - [ ] **Reserve the app name** (see alternates above).
-- [x] **Set the Apple ID** in `App/AppStoreLink.swift`. Without it Settings hides the "Help Support Us" section, and the "Rate us" banner falls back to the in-app rating dialog, which iOS may not show.
+- [x] **Set the Apple ID** in `App/AppStoreLink.swift`. Without it Settings hides the "Help Support Us" section, and the Kitchen's rating card can only open the in-app rating dialog, which iOS may not show.
 - [ ] **Preview the creative assets** in App Store Connect's template for header, search and universal.
 - [ ] **Localize** the captions in `design/` and the copy above if you ship in other languages.
 - [ ] **App Privacy answers** (YouTube embed question above).

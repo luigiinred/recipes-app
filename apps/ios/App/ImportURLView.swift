@@ -159,6 +159,7 @@ struct ImportURLView: View {
         case .failure(let error):
             guard FoundRecipes.failure(error) != .cancelled else { return }
             Haptic.problem.play()
+            RatingStore.shared.had(.failedImport)
             errorMessage = FoundRecipes.failure(error) == .offline ? "You're offline. Try again when you're back." : error.localizedDescription
             offersAppleIntelligence = (error as? RecipeError) == .invalid(RecipeImporter.noRecipeMessage)
             reading = nil

@@ -19,6 +19,7 @@ struct SettingsView: View {
     var inSheet = true
     var listing = AppStoreLink.listing
     var writeReview = AppStoreLink.writeReview
+    @Environment(RatingStore.self) private var ratings: RatingStore?
     @State private var older: [OlderSetting] = []
 
     private static let twoColumnWidth: CGFloat = 700
@@ -109,6 +110,10 @@ struct SettingsView: View {
             Section {
                 if let writeReview {
                     Link(destination: writeReview) { Label("Leave a Review", systemImage: "star.bubble").labelStyle(.settingsAction) }
+                        .environment(\.openURL, OpenURLAction { _ in
+                            ratings?.leftReview()
+                            return .systemAction
+                        })
                 }
                 NavigationLink { AboutPage(listing: listing) } label: { Label("About & Feedback", systemImage: "info.circle") }
             } footer: {

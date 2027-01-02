@@ -14,6 +14,9 @@ struct RecipesApp: App {
 
     @AppStorage(AppSettings.Key.appearance) private var appearance = Appearance.system
 
+    /// Made before onboarding can finish, which is how it tells someone new from someone updating.
+    private let ratings = RatingStore.shared
+
     init() {
         Appearance.migrateLegacy()
         ReminderCenter.shared.install()
@@ -32,6 +35,7 @@ struct RecipesApp: App {
                 .environmentObject(router)
                 .environmentObject(mealie)
                 .environmentObject(discover)
+                .environment(ratings)
                 .appTheme()
                 .onChange(of: appearance, initial: true) { Appearance.shared = appearance }
                 #if os(macOS)

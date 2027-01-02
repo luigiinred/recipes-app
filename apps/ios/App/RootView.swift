@@ -98,7 +98,6 @@ struct RootView: View {
             }
         }
         .environment(browsing)
-        .reviewPrompt()
         .toastHost()
         .tagScanSheet()
         .cleanupScanning()
