@@ -23,12 +23,29 @@ extension Highlights.Kind {
     static let switches: [Highlights.Kind] = [.now, .leftOff, .upNext, .makeAgain]
 }
 
+/// A place in the row of pages. The first page is repeated after the last, so going past the end comes around to it.
+private enum PageSlot: Hashable {
+    case page(Highlights.Kind)
+    case around
+}
+
 /// The pages at the top of the Kitchen. Each slides as one piece in its own color; the dots stay put.
+/// They turn by themselves, except while someone is busy with them or would rather they didn't.
 struct KitchenHighlights<RecipeMenu: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.referenceDate) private var fixedNow
+    /// Off only where a test needs a page to stay.
+    @AppStorage("kitchenTurnsItself") private var mayTurn = true
     @State private var isSwapping = false
-    @State private var position = ScrollPosition(idType: Highlights.Kind.self)
+    @State private var position = ScrollPosition(idType: PageSlot.self)
+    /// On its way from the last page to the first one's copy.
+    @State private var isGoingAround = false
+    @State private var isVisible = false
+    /// Turns someone made, which are felt; the ones the pages make themselves aren't.
+    @State private var turns = 0
     /// Only a finger changes the page from here; jumps pass over the pages between.
     @State private var isDragged = false
     @State private var travel = PagerTravel()
@@ -41,7 +58,22 @@ struct KitchenHighlights<RecipeMenu: View>: View {
     let insets: EdgeInsets
     let margin: CGFloat
     var room: BandRoom?
+    var isPaused = false
     @ViewBuilder let recipeMenu: (Recipe) -> RecipeMenu
+
+    private var slots: [(id: PageSlot, page: KitchenPage)] {
+        pages.map { (.page($0.id), $0) } + (pages.count > 1 ? [(.around, pages[0])] : [])
+    }
+
+    private var turnsItself: Bool {
+        mayTurn && pages.count > 1 && isVisible && !isPaused && !isDragged && !isFocused && !pages[index].dish.showsTimer
+            && !reduceMotion && !isVoiceOverOn && scenePhase == .active && fixedNow == nil
+    }
+
+    private struct Dwell: Equatable {
+        let page: Highlights.Kind
+        let isOn: Bool
+    }
 
     private var index: Int { pages.firstIndex { $0.id == showing } ?? 0 }
     /// Beside a photo the dots go under the words, as they'd vanish over a pale plate.
@@ -54,7 +86,13 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         }
         .onKeyPress(.leftArrow) { step(-1) }
         .onKeyPress(.rightArrow) { step(1) }
-        .haptic(.tick, trigger: showing)
+        .haptic(.tick, trigger: turns)
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
+        .task(id: Dwell(page: showing, isOn: turnsItself)) {
+            guard turnsItself, (try? await Task.sleep(for: .seconds(7))) != nil else { return }
+            turn(to: index + 1, with: .smooth(duration: 0.7))
+        }
     }
 
     /// Keeps a page to its own width, but lets a pulled photo grow past the top.
@@ -63,13 +101,14 @@ struct KitchenHighlights<RecipeMenu: View>: View {
     private var scroller: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 0) {
-                ForEach(pages) { page in
+                ForEach(slots, id: \.id) { slot, page in
                     NextMealView(dish: page.dish, look: page.look, style: style, now: now, insets: insets, margin: margin, room: room)
                         .frame(width: width)
                         .frame(maxHeight: .infinity)
                         .clipShape(column)
                         .modifier(PageMenu(recipe: page.dish.recipe, isCooking: page.dish.showsTimer, menu: recipeMenu))
-                        .accessibilityHidden(page.id != showing)
+                        .accessibilityHidden(slot != .page(showing))
+                        .transformEnvironment(\.recipeZoom) { if slot == .around { $0 = nil } }
                 }
             }
             .scrollTargetLayout()
@@ -77,13 +116,19 @@ struct KitchenHighlights<RecipeMenu: View>: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition($position)
-        .onAppear { position.scrollTo(id: showing) }
-        .onChange(of: width) { position.scrollTo(id: showing) }
-        .onChange(of: pages.map(\.id)) { position.scrollTo(id: showing) }
-        .onChange(of: showing) { if !isDragged { position.scrollTo(id: showing) } }
-        .onScrollPhaseChange { _, phase in isDragged = phase == .tracking || phase == .interacting || phase == .decelerating }
+        .onAppear { settle() }
+        .onChange(of: width) { settle() }
+        .onChange(of: pages.map(\.id)) { settle() }
+        .onChange(of: showing) { if !isDragged, !isGoingAround { position.scrollTo(id: PageSlot.page(showing)) } }
+        .onScrollPhaseChange { _, phase in
+            isDragged = phase == .tracking || phase == .interacting || phase == .decelerating
+            if isDragged { isGoingAround = false }
+            if phase == .idle, pages.count > 1, Int((travel.offset / max(width, 1)).rounded()) == pages.count { settle() }
+        }
         .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / max($0.containerSize.width, 1)).rounded()) } action: { _, index in
-            if isDragged, pages.indices.contains(index) { showing = pages[index].id }
+            guard isDragged, slots.indices.contains(index), slots[index].page.id != showing else { return }
+            showing = slots[index].page.id
+            turns += 1
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { travel.offset = $1 }
         .scrollIndicators(.hidden)
@@ -104,7 +149,7 @@ struct KitchenHighlights<RecipeMenu: View>: View {
             }
         }
         .animation(reduceMotion ? Motion.reduced : Motion.turn, value: showing)
-        .modifier(PagerTint(colors: pages.map(\.look.label), width: width, shift: shift, travel: travel))
+        .modifier(PagerTint(colors: slots.map(\.page.look.label), width: width, shift: shift, travel: travel))
         .padding(.horizontal, 24)
         .padding(.vertical, 10)
         .overlay {
@@ -136,17 +181,35 @@ struct KitchenHighlights<RecipeMenu: View>: View {
 
     @discardableResult
     private func step(_ by: Int) -> KeyPress.Result {
-        guard pages.indices.contains(index + by) else { return .ignored }
-        let next = pages[index + by].id
+        guard slots.indices.contains(index + by) else { return .ignored }
+        turns += 1
         guard reduceMotion else {
-            withAnimation(Motion.turn) { showing = next }
+            turn(to: index + by, with: Motion.turn)
             return .handled
         }
+        let next = slots[index + by].page.id
         withAnimation(.easeIn(duration: 0.1)) { isSwapping = true } completion: {
             showing = next
             withAnimation(.easeOut(duration: 0.1)) { isSwapping = false }
         }
         return .handled
+    }
+
+    private func turn(to next: Int, with animation: Animation) {
+        guard slots.indices.contains(next) else { return }
+        isGoingAround = slots[next].id == .around
+        withAnimation(animation) {
+            showing = slots[next].page.id
+            if isGoingAround { position.scrollTo(id: PageSlot.around) }
+        }
+    }
+
+    /// Goes straight to the page that's showing, which from the first page's copy looks like nothing moved.
+    private func settle() {
+        isGoingAround = false
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { position.scrollTo(id: PageSlot.page(showing)) }
     }
 }
 
