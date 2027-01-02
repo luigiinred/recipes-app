@@ -555,6 +555,12 @@ struct RecipeDetailView: View {
                 .frame(minHeight: grid.isShort ? scrollHeight : min(max(440, scrollHeight * 0.55), 640))
                 .environment(\.colorScheme, .dark)
                 .background { PhotoBand(band: tint, reflection: reflection, axis: .horizontal, words: photoWidth, leading: underSidebar, refreshes: false) { artwork } }
+                .overlay(alignment: .leading) {
+                    if grid.isShort, let importing, importing.phase != .settled {
+                        // The page starts at the screen's bottom edge here, so its paper lies over the picture.
+                        ImportPaper(play: importing).frame(width: photoWidth - grid.insets.leading - 40, height: 200).padding(.leading, grid.insets.leading + 16)
+                    }
+                }
         } else if recipe.video != nil {
             let half = (grid.contentWidth - grid.gutter) / 2
             HStack(alignment: .top, spacing: grid.gutter) {
@@ -847,15 +853,6 @@ struct RecipeDetailView: View {
             }
             if let found {
                 FoundSaveButton(slot: found, band: onPhoto ? pageColor : nil)
-                    .overlay(alignment: .bottom) {
-                        if isShort, let importing, importing.phase != .settled {
-                            // The page itself starts under the screen here, so its paper lies beside the photo.
-                            ImportStrips(source: importing.source, paper: Paper.oat.fill, isLaid: !importing.phase.isOpen && importing.phase != .opening || importing.phase == .recipe,
-                                         cut: importing.phase == .tape || importing.phase == .recipe ? 3 : 0, isGone: importing.phase == .nothing)
-                                .frame(height: 124)
-                                .alignmentGuide(.bottom) { $0[.top] - 16 }
-                        }
-                    }
             } else if previewSave == nil {
                 actionTiles(onPhoto: onPhoto)
             }

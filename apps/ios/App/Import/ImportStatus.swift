@@ -33,7 +33,7 @@ struct ImportStatus: View {
                             .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .padding(.vertical, -12)
+                    .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -12)
                 }
             }
             if progress.steps.count > 1 {
@@ -67,11 +67,20 @@ private struct ImportCover: View {
             if showsTape, play.hasTape {
                 CaptionTape(source: play.progress.sourceLines, ingredients: play.progress.ingredients, steps: play.progress.written, isDone: play.phase != .tape, columns: columns)
             }
-            ImportStrips(source: play.source, paper: Paper.oat.fill, isLaid: play.phase == .paper || play.phase == .tape || play.phase == .recipe,
-                         cut: play.phase == .tape || play.phase == .recipe ? 3 : 0, isGone: play.phase == .nothing)
-                .frame(maxWidth: 640)
+            ImportPaper(play: play)
+                .frame(maxWidth: columns == nil ? 640 : .infinity)
                 .frame(height: height)
         }
+    }
+}
+
+/// The strips by themselves, at the play's own pace.
+struct ImportPaper: View {
+    let play: ImportPlay
+
+    var body: some View {
+        let isCut = play.phase == .tape || play.phase == .recipe
+        ImportStrips(source: play.source, paper: Paper.oat.fill, isLaid: play.phase == .paper || isCut, cut: isCut ? 3 : 0, isGone: play.phase == .nothing)
     }
 }
 

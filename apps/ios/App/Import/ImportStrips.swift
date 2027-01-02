@@ -75,8 +75,10 @@ private struct Strip {
     /// One side of the cut in `size`, a little out of square like anything cut by hand.
     func half(_ isLeading: Bool, in size: CGSize) -> Path {
         func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: size.width * x, y: size.height * y) }
+        // Halves that only met would show a hairline between them before the cut.
+        let seam = 1 / max(size.width, 1)
         let corners = isLeading
-            ? [at(0, 0.04), at(cut + 0.03, 0), at(cut - 0.04, 1), at(0.01, 0.96)]
+            ? [at(0, 0.04), at(cut + 0.03 + seam, 0), at(cut - 0.04 + seam, 1), at(0.01, 0.96)]
             : [at(cut + 0.03, 0), at(0.99, 0.03), at(1, 0.98), at(cut - 0.04, 1)]
         return Path { $0.addLines(corners); $0.closeSubpath() }
     }
@@ -84,6 +86,7 @@ private struct Strip {
 
 private struct StripView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.stillTime) private var stillTime
     let strip: Strip
     let index: Int
     let source: ImportSource
@@ -99,7 +102,7 @@ private struct StripView: View {
     @State private var hasLeft = false
 
     var body: some View {
-        let isUp = !hasLanded && !reduceMotion
+        let isUp = !hasLanded && !reduceMotion && stillTime == nil
         ZStack {
             ForEach([true, false], id: \.self) { isLeading in
                 StripHalf(strip: strip, index: index, isLeading: isLeading, source: source, paper: paper)
@@ -110,7 +113,7 @@ private struct StripView: View {
         .scaleEffect(isUp ? 0.92 : 1)
         .rotationEffect(.degrees(isUp ? 4 : 0))
         .offset(y: isUp ? -30 : 0)
-        .opacity(hasLanded && !hasLeft ? 1 : 0)
+        .opacity(stillTime == nil ? hasLanded && !hasLeft ? 1 : 0 : isCut || isGone ? 0 : 1)
         .onChange(of: isLaid, initial: true) { _, laid in
             guard laid, !hasLanded else { return }
             withAnimation(reduceMotion ? Motion.reduced : Motion.place.delay(Double(index) * 0.07)) { hasLanded = true }
