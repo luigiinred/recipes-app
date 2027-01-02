@@ -30,7 +30,7 @@ struct PaperStage {
     private(set) var context: GraphicsContext
     /// From a drawing's units, centered on zero, to points.
     private(set) var base: CGAffineTransform
-    private let scheme: ColorScheme
+    let scheme: ColorScheme
     private let scale: CGFloat
     /// At small sizes the shadow only blurs the shape.
     let isSmall: Bool

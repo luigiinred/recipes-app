@@ -15,7 +15,9 @@ extension RecipeImporter {
         let title = pageTitle(fromHTML: html) ?? url.host ?? "Recipe"
         let text = visibleText(fromHTML: html)
         let extracted: TranscriptRecipeExtractor.Extracted
-        switch await TranscriptRecipeExtractor.run(title: title, transcript: text, material: .webPage, found: { progress?(.found($0)) }) {
+        progress?(.titled(RecipeStandards.importedTitle(title)))
+        progress?(.source(text.split(whereSeparator: \.isNewline).map(String.init)))
+        switch await TranscriptRecipeExtractor.run(title: title, transcript: text, material: .webPage, progress: progress) {
         case .extracted(let value): extracted = value
         case .unavailable(let status): throw RecipeError.invalid(status.explanation)
         case .failed(let reason): throw RecipeError.invalid("Apple Intelligence couldn't read a recipe from this page. \(reason)")

@@ -42,9 +42,12 @@ public enum RecipeImporter {
         recipe.steps = await StepSplitter.split(recipe.steps)
         try Task.checkCancellation()
         let stepsKept = recipe.steps.count == parsed.steps.count
+        progress?(.titled(recipe.title))
         progress?(.finished(1))
+        progress?(.read(recipe))
         progress?(.began(2))
-        async let cover = RecipeImageProcessing.download(recipe.imageURL, relativeTo: url)
+        let coverLink = recipe.imageURL
+        async let cover = RecipeImageProcessing.download(coverLink, relativeTo: url)
         async let stepPhotos = downloadStepImages(stepImageURLs(fromHTML: html), relativeTo: url)
         let photos = await stepPhotos
         let result = ImportResult(recipe: recipe, imageData: await cover, stepImageData: stepsKept ? photos : [])

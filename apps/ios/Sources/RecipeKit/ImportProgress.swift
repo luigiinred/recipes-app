@@ -8,8 +8,16 @@ public enum ImportEvent: Sendable {
     case finished(Int)
     /// The step turned out not to be needed.
     case skipped(Int)
+    /// What the recipe is called, as soon as that's known.
+    case titled(String)
+    /// The source's own words, a caption or a paragraph at a time, before the on-device model reads them.
+    case source([String])
     /// An ingredient the on-device model has read so far, before the recipe is done.
     case found(String)
+    /// A step it has written so far.
+    case wrote(String)
+    /// The whole recipe in words. Its photos may still be on their way.
+    case read(Recipe)
 }
 
 /// Steps the on-device model takes, which can run for many seconds.

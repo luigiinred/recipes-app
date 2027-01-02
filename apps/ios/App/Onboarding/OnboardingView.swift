@@ -21,7 +21,7 @@ struct OnboardingView: View {
     @State private var previews: [OnboardingSource.ID: ImportResult] = [:]
     @State private var covers: [OnboardingSource.ID: CGImage] = [:]
     @State private var isLoadingPreviews = false
-    @StateObject private var progress = ImportProgressModel()
+    @State private var play: ImportPlay?
 
     init(step: Step = .welcome, loadsPreviews: Bool = true, onFinish: @escaping () -> Void) {
         _step = State(initialValue: step)
@@ -239,9 +239,11 @@ struct OnboardingView: View {
 
     private func importCard(_ source: OnboardingSource) -> some View {
         ScrollView {
-            ImportLoadingView(title: "Importing recipe…", subtitle: source.title, model: progress, cancel: cancelImport)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 40)
+            if let play {
+                ImportLoadingView(title: "Importing recipe…", subtitle: source.title, play: play, cancel: cancelImport)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 40)
+            }
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -264,11 +266,13 @@ struct OnboardingView: View {
         }
         importing = source
         failures[source.id] = nil
-        progress.reset()
+        let play = ImportPlay(ImportProgressModel(), source: source.kind == .video ? .video : .page)
+        self.play = play
         importTask = Task {
             do {
-                let result = try await RecipeImporter.importResult(from: source.url, progress: progress.report)
-                guard !Task.isCancelled else { return }
+                let result = try await RecipeImporter.importResult(from: source.url, progress: play.progress.report)
+                play.reads()
+                try await play.uncovers(after: ImportMoment.passing)
                 reviewing = draft(from: result)
             } catch {
                 if !Task.isCancelled { failures[source.id] = error.localizedDescription }

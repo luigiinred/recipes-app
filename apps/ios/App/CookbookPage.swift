@@ -192,13 +192,15 @@ struct IngredientPage: View {
                         .padding(.top, position == 0 ? spine.rowPadding : 20 - spine.rowPadding)
                         .padding(.bottom, 8 - min(8, spine.rowPadding))
                         .accessibilityAddTraits(.isHeader)
+                        .uncovered(group.items.first?.index ?? 0)
                 }
-                ForEach(group.items, id: \.index) { _, text in
+                ForEach(group.items, id: \.index) { index, text in
                     AlignedIngredientLine(text: text)
                         .padding(.vertical, typeSize.isAccessibilitySize ? 12 : spine.rowPadding)
                         .contentShape(Rectangle())
                         .textSelection(.disabled)
                         .conversionMenu(for: text)
+                        .uncovered(index + 1)
                 }
             }
         }
