@@ -113,6 +113,7 @@ struct PlanDishCard: View {
     @State private var colorsLoaded = 0
 
     var body: some View {
+        let _ = colorsLoaded
         let look = DishLook(KitchenDish(title: entry.title, recipe: recipe, entry: entry, dishName: entry.title), library: library, palette: palette, scheme: scheme)
         VStack(alignment: .leading, spacing: 3) {
             Text(recipe?.title ?? entry.title).appFont(.title3, weight: .heavy).lineLimit(typeSize.isAccessibilitySize ? 5 : look.food == nil ? 2 : 3)
@@ -132,8 +133,11 @@ struct PlanDishCard: View {
         .contentShape(shape)
         .contentShape(.dragPreview, shape)
         .task(id: recipe.map { RecipeColorCache.key(for: $0, in: library) }) {
-            guard let recipe, library.hasImage(recipe.id), !RecipeColorCache.isKnown(recipe, in: library), await RecipeColorCache.load(for: recipe, in: library) != nil else { return }
-            withAnimation(Motion.settle) { colorsLoaded += 1 }
+            guard let recipe, library.hasImage(recipe.id) else { return }
+            // Known by now isn't drawn by now, and the card is still being laid out, so only a color that took a while fades in.
+            let isKnown = RecipeColorCache.isKnown(recipe, in: library)
+            guard await RecipeColorCache.load(for: recipe, in: library) != nil else { return }
+            withAnimation(isKnown ? nil : Motion.settle) { colorsLoaded += 1 }
         }
         .accessibilityElement(children: .combine)
     }
