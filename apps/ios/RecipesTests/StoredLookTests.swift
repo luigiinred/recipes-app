@@ -89,7 +89,7 @@ struct StoredLookTests {
 
     @Test("each choice draws its own page and cards", arguments: [
         ("light", ColorScheme.light, Shade.white, [255, 255, 255]), ("dark", .dark, .gray, [25, 25, 25]),
-        ("sepia", .light, .sepia, [248, 241, 227]), ("black", .dark, .black, [0, 0, 0]),
+        ("sepia", .light, .sepia, [248, 241, 227]), ("darkSepia", .dark, .darkSepia, [34, 26, 19]), ("black", .dark, .black, [0, 0, 0]),
     ] as [(String, ColorScheme, Shade, [UInt8])])
     func pages(saved: String, scheme: ColorScheme, shade: Shade, page: [UInt8]) throws {
         let drawn = try draw([AppSettings.Key.appearance: saved])
@@ -116,7 +116,7 @@ struct StoredLookTests {
         }
     }
 
-    @Test("a part of the screen forced the other way keeps the system's colors", arguments: [Shade.sepia, .gray])
+    @Test("a part of the screen forced the other way keeps the system's colors", arguments: [Shade.sepia, .gray, .darkSepia])
     func forcedScheme(shade: Shade) {
         var values = EnvironmentValues()
         values.appearance = ThemePalette(shade: shade)
@@ -137,13 +137,49 @@ struct StoredLookTests {
     }
 
     @Test("what older versions saved opens as its closest choice", arguments: [
-        ("system", Appearance.system), ("light", .white), ("dark", .gray), ("black", .black), ("sepia", .sepia), ("rose", .system), ("custom", .system),
+        ("system", Appearance.system), ("light", .white), ("dark", .gray), ("black", .black), ("sepia", .sepia), ("darkSepia", .darkSepia), ("rose", .system), ("custom", .system),
     ])
     func legacyModes(saved: String, mode: Appearance) {
         withDefaults([AppSettings.Key.appearance: saved]) { defaults in
             Appearance.migrateLegacy(in: defaults)
             #expect(defaults.string(forKey: AppSettings.Key.appearance) == mode.rawValue)
         }
+    }
+
+    @Test("a choice this version doesn't know opens as System")
+    func unknownChoice() throws {
+        let unknown = try draw([AppSettings.Key.appearance: "fromTheFuture"]), system = try draw([AppSettings.Key.appearance: "system"])
+        #expect(unknown.pixels == system.pixels)
+    }
+
+    @Test("words, links and buttons read on dark sepia's page and cards")
+    func darkSepiaContrast() {
+        let shade = Shade.darkSepia
+        let page = tone(shade.page), card = tone(shade.card), accent = tone(shade.accent)
+        for paper in [page, card] {
+            for surface in [paper, paper.mixed(with: .white, by: 0.07)] {
+                #expect(surface.contrast(with: .white) >= 7)
+                for contrast in [UIAccessibilityContrast.normal, .high] {
+                    let label = UIColor.secondaryLabel.resolvedColor(with: UITraitCollection {
+                        $0.userInterfaceStyle = .dark
+                        $0.accessibilityContrast = contrast
+                    })
+                    let quiet = surface.mixed(with: tone(Color(uiColor: label.withAlphaComponent(1))), by: label.cgColor.alpha)
+                    #expect(quiet.contrast(with: surface) >= (contrast == .high ? 5.5 : 4.5))
+                }
+            }
+            #expect(accent.contrast(with: paper) >= 4.5)
+        }
+        #expect(accent.contrast(with: .white) >= 3, "bold labels on buttons")
+        for hue in stride(from: 0.0, to: 360, by: 20) {
+            let recipe = RecipeColor(hue: hue, chroma: 0.15).accent(for: shade.scheme, on: page)
+            #expect(recipe.contrast(with: page.mixed(with: recipe, by: RecipeColor.wash)) >= 4.5)
+        }
+    }
+
+    private func tone(_ color: Color) -> RecipeColor.Tone {
+        let color = color.resolve(in: EnvironmentValues())
+        return .init(red: Double(color.red), green: Double(color.green), blue: Double(color.blue))
     }
 
     @Test("a custom theme that was dark stays dark")

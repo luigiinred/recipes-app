@@ -4,7 +4,7 @@ import SwiftUI
 /// The page's color, and the app's icon.
 struct AppearanceSettingsPage: View {
     @AppStorage(AppSettings.Key.appearance) private var appearance = Appearance.system
-    @ScaledMetric(relativeTo: .caption) private var nameWidth = 60.0
+    @ScaledMetric(relativeTo: .subheadline) private var nameWidth = 92.0
     @Environment(\.appearance) private var palette
     @Environment(\.appAccent) private var accent
 
@@ -12,7 +12,7 @@ struct AppearanceSettingsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 group("Color scheme") {
-                    FittingGrid(columns: [5, 3, 2, 1], minimumWidth: nameWidth, spacing: 8) {
+                    FittingGrid(columns: [6, 3, 2, 1], minimumWidth: nameWidth, spacing: 8) {
                         ForEach(Appearance.allCases) { modeCard($0) }
                     }
                 }
