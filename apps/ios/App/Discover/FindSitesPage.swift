@@ -48,7 +48,7 @@ struct FindSitesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 #if os(macOS)
-                TextField("Name or address", text: $query).textFieldStyle(.roundedBorder).onSubmit(check)
+                TextField("Name or address", text: $query).textFieldStyle(.roundedBorder).onSubmit(check).frame(maxWidth: 420).padding(.top, 12)
                 #endif
                 if text.isEmpty { shelves } else { results }
             }

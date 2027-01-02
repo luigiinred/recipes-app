@@ -242,7 +242,7 @@ struct DiscoverPage: View {
                     VStack(spacing: 0) { divided(beside) }
                 }
                 .padding(.horizontal, shape.margin)
-                FoundGrid(finds: below, columns: 2).padding(.horizontal, shape.margin)
+                FoundGrid(finds: below, columns: 2).padding(.horizontal, shape.margin).padding(.top, below.isEmpty ? 0 : 20)
             } else {
                 // On a wide but low page, such as a Duo beside its sidebar, the photo leaves room for its title.
                 let ratio = shape == .medium ? max(3 / 2, (size.width - 56) / max(size.height * 0.5, 1)) : 3 / 2
