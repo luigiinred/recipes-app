@@ -106,6 +106,7 @@ struct ShelfPage: View {
         .recipeActions(selection: $selection, findRecipes: !library.recipes.isEmpty
             ? FindRecipesAction(title: sectionName, more: AnyView(shelfMenu)) { scan(RecipeTags.recipes(fitting: section, among: library.recipes)) } : nil)
         .onAppear { opened = RecentlyOpened(rawValue: openedRaw) }
+        .onChange(of: isBeside) { titleInBar = false }
         .task(id: OfferKey(recipes: library.recipes, section: section, declined: declined[section])) {
             let recipes = library.recipes, section = section, declined = declined[section]
             let found = await Task.detached { RecipeTags.belonging(on: section, among: recipes, except: declined) }.value
