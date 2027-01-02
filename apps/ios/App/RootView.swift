@@ -58,7 +58,7 @@ struct RootView: View {
         case .feeds: FeedStreamTab()
         case .plan: PlanTab(showsSmartPlan: showsSmartPlan)
         case .groceries: GroceriesTab()
-        case .settings: SettingsView(inSheet: false, splitsPages: true)
+        case .settings: SettingsView(inSheet: false)
         }
     }
 
@@ -124,6 +124,11 @@ struct RootView: View {
         }
         .onChange(of: router.recipeID, initial: true) { _, id in
             if id != nil { tab = librarySection }
+        }
+        .onChange(of: router.editsKitchen, initial: true) { _, edits in
+            guard edits, !usesHomeScreen else { return }
+            if librarySection == .home { recipesPath = [] } else { otherLibraryPath = [] }
+            tab = .home
         }
         .onChange(of: router.feedPost, initial: true) { _, entry in
             guard let entry else { return }
@@ -321,8 +326,6 @@ struct RecipesRouteDestination: View {
                 #endif
         case .groceries:
             GroceriesView(layout: .combined)
-        case .homeSettings:
-            HomeSettingsPage()
         }
     }
 }

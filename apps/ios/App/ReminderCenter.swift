@@ -1,5 +1,6 @@
 import Foundation
 import RecipeKit
+import SwiftUI
 import UserNotifications
 
 /// Schedules the optional reminders and routes taps on any notification, timers included.
@@ -21,6 +22,14 @@ final class ReminderCenter {
 
     func requestAuthorization() async -> Bool {
         (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+    }
+
+    static var systemSettingsURL: URL? {
+        #if os(iOS)
+        URL(string: UIApplication.openNotificationSettingsURLString)
+        #else
+        URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+        #endif
     }
 
     /// Replaces every pending reminder with the ones the current settings and library call for.

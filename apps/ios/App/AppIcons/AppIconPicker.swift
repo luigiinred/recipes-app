@@ -89,7 +89,7 @@ struct AppIconPicker: View {
             }
         }
         .padding(.vertical, 16)
-        .background(palette.surface.map(AnyShapeStyle.init) ?? AnyShapeStyle(.background.secondary), in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+        .background(palette.groupedCard, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         .alert("Couldn't Change the Icon", isPresented: $failed) {} message: { Text("Try again in a moment.") }
     }
 

@@ -23,11 +23,11 @@ final class DataSettingsUITests: XCTestCase {
         let settings = app.navigationBars["Kitchen"].buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 20))
         settings.tap()
-        let data = app.buttons["Data & Developer"].firstMatch
+        let data = app.buttons["Your Data"].firstMatch
         for _ in 0..<4 where !data.isHittable { app.swipeUp() }
         data.tap()
 
-        app.buttons["Remove Duplicate Recipes"].firstMatch.tap()
+        app.buttons["Remove Duplicate Recipes…"].firstMatch.tap()
         XCTAssertTrue(app.alerts["Remove Duplicates?"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.alerts.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH '2 extra copies'")).exists)
         app.alerts.buttons["Remove"].tap()
@@ -36,14 +36,32 @@ final class DataSettingsUITests: XCTestCase {
         XCTAssertEqual(try library.recipes.list().map(\.title), ["Chili", "Eggrolls"])
 
         app.buttons["Delete All Recipes"].firstMatch.tap()
-        XCTAssertTrue(app.alerts["Delete All Recipes?"].waitForExistence(timeout: 5))
-        app.alerts.buttons["Cancel"].tap()
+        let delete = app.buttons["Delete 2 Recipes"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertFalse(delete.isEnabled)
+        let word = app.textFields["DELETE"].firstMatch
+        word.tap()
+        word.typeText("delete")
+        XCTAssertTrue(delete.isEnabled)
         XCTAssertEqual(try library.recipes.list().count, 2)
-        app.buttons["Delete All Recipes"].firstMatch.tap()
-        app.alerts.buttons["Delete Everything"].tap()
-        XCTAssertTrue(app.buttons["Delete All Recipes"].firstMatch.waitForExistence(timeout: 10))
+        if !delete.isHittable { app.swipeUp() }
+        delete.tap()
         let empty = XCTNSPredicateExpectation(predicate: NSPredicate { [library] _, _ in (try? library!.recipes.list().isEmpty) == true }, object: nil)
         wait(for: [empty], timeout: 10)
+    }
+
+    func testEditKitchenOpensFromSettings() {
+        let app = XCUIApplication()
+        app.launchEnvironment["RECIPES_DIR"] = library.root.path
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Kitchen"].buttons["More"].waitForExistence(timeout: 20))
+        app.navigationBars["Kitchen"].buttons["More"].tap()
+        app.buttons["Settings"].firstMatch.tap()
+        let edit = app.collectionViews.buttons["Edit Kitchen"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Edit Kitchen"].waitForExistence(timeout: 10))
     }
 }
 #endif

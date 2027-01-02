@@ -1,61 +1,6 @@
 import RecipeKit
 import SwiftUI
 
-/// Every Mealie server: the one you sync with and the ones you browse in Discover.
-struct MealieSettingsPage: View {
-    @EnvironmentObject private var mealie: MealieSyncController
-    @EnvironmentObject private var discover: DiscoverController
-    @State private var addingSync = false
-    @State private var addingShared = false
-
-    var body: some View {
-        ThemedForm {
-            Section {
-                if mealie.isConnected {
-                    NavigationLink { MealieServerPage() } label: {
-                        MealieServerRow(name: mealie.host, detail: syncDetail, isSyncServer: true)
-                    }
-                }
-                ForEach(discover.sources) { source in
-                    NavigationLink { MealieSharingPage() } label: {
-                        MealieServerRow(name: source.name, detail: "Browse in Discover · \(source.host)", isSyncServer: false)
-                    }
-                }
-                Button {
-                    if mealie.isConnected { addingShared = true } else { addingSync = true }
-                } label: {
-                    Label("Add Server", systemImage: "plus.circle")
-                }
-            } header: {
-                Text("Servers")
-            } footer: {
-                if !mealie.isConnected {
-                    Text("Add your own Mealie server to sync recipes, photos, timelines, planned meals and groceries.")
-                }
-            }
-            Section {
-                NavigationLink { MealieSharingPage() } label: { Label("Sharing", systemImage: "person.2") }
-            } footer: {
-                Text("Invite someone, share this account or a read-only link, and choose the servers you browse in Discover.")
-            }
-        }
-        .formStyle(.grouped)
-        .settingsSpacing()
-        .themedCanvas()
-        .navigationTitle("Mealie")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .panel(isPresented: $addingSync) { AddMealieServerSheet() }
-        .panel(isPresented: $addingShared) { ConnectCookbookSheet() }
-    }
-
-    private var syncDetail: String {
-        let who = mealie.username.map { " · \($0)" } ?? ""
-        return "Syncing\(who)"
-    }
-}
-
 /// A server's first letter in a circle: filled with the accent for the server you sync with.
 struct MealieServerAvatar: View {
     @Environment(\.appAccent) private var accent
@@ -150,13 +95,8 @@ struct AddMealieServerSheet: View {
                     }
                 }
             }
-            .formStyle(.grouped)
-            .settingsSpacing()
-            .themedCanvas()
-            .navigationTitle("Add Server")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
+            .settingsForm()
+            .settingsPage("Connect to Mealie")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CancelButton() }
             }
@@ -201,26 +141,42 @@ struct AddMealieServerSheet: View {
     }
 }
 
-/// The server you sync with: who you're signed in as, how syncing is going, what it syncs, and signing out.
+/// The server you sync with: who you're signed in as, how the last sync went, what it syncs, and signing out.
 struct MealieServerPage: View {
     @EnvironmentObject private var mealie: MealieSyncController
-    @EnvironmentObject private var library: RecipeLibrary
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.Key.mealieSyncPlan) private var syncPlan = true
     @AppStorage(AppSettings.Key.mealieSyncGroceries) private var syncGroceries = true
     @AppStorage(AppSettings.Key.mealieList) private var listName = "Recipes"
     @State private var isConfirmingSignOut = false
 
+    private var isSyncing: Bool { mealie.status == .syncing }
+
     var body: some View {
         ThemedForm {
             identity
-            server
-            statsSection
+            Section {
+                Button { Task { await mealie.syncNow() } } label: {
+                    LabeledContent { Text(isSyncing ? "" : mealie.syncSummary) } label: {
+                        Label { Text(isSyncing ? "Syncing…" : "Sync Now") } icon: { WorkingIcon(symbol: "arrow.triangle.2.circlepath", isWorking: isSyncing) }
+                            .labelStyle(.settingsAction)
+                    }
+                }
+                .disabled(isSyncing)
+                if let address = mealie.address, let url = MealieClient.normalizedServer(address) {
+                    Link(destination: url) { Label("Open Mealie", systemImage: "safari").labelStyle(.settingsAction) }
+                }
+                if mealie.needsAttention { MealieSyncNotice() }
+            } footer: {
+                if let changes = mealie.lastReport?.changes, !isSyncing, !mealie.needsAttention { Text(changes) }
+            }
             Section {
                 Toggle("Planned Meals", isOn: $syncPlan)
                 Toggle("Groceries", isOn: $syncGroceries)
                 if syncGroceries {
-                    TextField("Shopping list", text: $listName, prompt: Text("Recipes"))
+                    LabeledContent("Shopping List") {
+                        TextField("Shopping List", text: $listName, prompt: Text("Recipes")).labelsHidden().multilineTextAlignment(.trailing)
+                    }
                 }
             } header: {
                 Text("Also Sync")
@@ -228,18 +184,13 @@ struct MealieServerPage: View {
                 Text("Recipes, photos and timelines always sync. Groceries go to one Mealie shopping list, made for you if it doesn't exist.")
             }
             Section {
-                Button("Sign Out of This Server", role: .destructive) { isConfirmingSignOut = true }
+                Button("Sign Out…") { isConfirmingSignOut = true }
             } footer: {
-                Text("Stops syncing and forgets the token. Your recipes stay here and in Mealie.")
+                Text("Stops syncing and forgets the token on all your devices. Your recipes stay here and in Mealie.")
             }
         }
-        .formStyle(.grouped)
-        .settingsSpacing()
-        .themedCanvas()
-        .navigationTitle(mealie.host)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .settingsForm()
+        .settingsPage(mealie.host)
         .confirmationDialog("Sign out of \(mealie.host)?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) {
                 mealie.disconnect()
@@ -253,7 +204,7 @@ struct MealieServerPage: View {
             HStack(spacing: 16) {
                 MealieServerAvatar(name: mealie.host, size: 56)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(mealie.host).appFont(.title3, weight: .semibold).lineLimit(1)
+                    Text(mealie.host).appFont(.title3, weight: .semibold).lineLimit(2).truncationMode(.middle)
                     if let username = mealie.username, !username.isEmpty {
                         Text("Signed in as \(username)").appFont(.subheadline).foregroundStyle(.secondary)
                     }
@@ -262,99 +213,124 @@ struct MealieServerPage: View {
             .padding(.vertical, 6)
         }
     }
+}
 
-    @ViewBuilder
-    private var server: some View {
-        Section {
-            LabeledContent("URL", value: mealie.address ?? "")
-            if let address = mealie.address, let url = MealieClient.normalizedServer(address) {
-                Link(destination: url) { Label("Open Mealie", systemImage: "safari") }
+/// Why the last sync stopped or what it couldn't do, with what to do about it.
+struct MealieSyncNotice: View {
+    @EnvironmentObject private var mealie: MealieSyncController
+    @State private var deleting: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: "exclamationmark.triangle.fill")
+                .labelStyle(NoticeLabelStyle())
+            Text(message).appFont(.subheadline).fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }.fixedSize()
+                VStack(alignment: .leading, spacing: 8) { buttons }
             }
-            syncRow
-            if case .failed(_, let canForce) = mealie.status, canForce {
-                Button("Sync Anyway") { Task { await mealie.syncNow(allowMassDeletion: true) } }
-            }
-        } header: {
-            Text("Server")
-        } footer: {
-            if case .failed(let message, _) = mealie.status {
-                WarningLabel(message: message)
-            } else if case .synced(_, let problems) = mealie.status, !problems.isEmpty {
-                Text(problems.prefix(3).joined(separator: "\n"))
-            } else {
-                Text("Edits made in Mealie appear here within a couple of minutes.")
-            }
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .disabled(mealie.status == .syncing)
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.well, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+        .listRowSeparator(.hidden)
+        .confirmsMassDeletion($deleting)
     }
 
     @ViewBuilder
-    private var statsSection: some View {
-        Section {
-            LabeledContent("Recipes Here", value: library.recipes.count.formatted())
-            if let report = mealie.lastReport {
-                LabeledContent("Recipes on the Server", value: report.serverRecipes.formatted())
-                LabeledContent("Recipes Last Sync", value: report.recipes.summary)
-                LabeledContent("Photos Last Sync", value: report.photos.summary)
-                if syncPlan { LabeledContent("Planned Meals Last Sync", value: report.mealPlan.summary) }
-                if syncGroceries { LabeledContent("Groceries Last Sync", value: report.groceries.summary) }
-            }
-        } header: {
-            Text("Library")
-        } footer: {
-            if mealie.lastReport == nil { Text("Server counts show after the first sync finishes.") }
+    private var buttons: some View {
+        Button("Try Again") { Task { await mealie.syncNow() } }
+            .buttonStyle(.borderedProminent)
+            .fontWeight(.semibold)
+        if let count = mealie.refusedDeletions {
+            Button("Sync Anyway…") { deleting = count }
+                .buttonStyle(.borderless)
+                .fontWeight(.semibold)
+                .tint(.primary)
+                .padding(.horizontal, 12)
         }
     }
 
-    private var isSyncing: Bool { mealie.status == .syncing }
-
-    /// One row starts a sync and shows how the last one went; its arrows become sliced fruit while a sync runs.
-    private var syncRow: some View {
-        Button {
-            guard !isSyncing else { return }
-            Task { await mealie.syncNow() }
-        } label: {
-            LabeledContent {
-                syncStatus
-            } label: {
-                Label {
-                    Text(isSyncing ? "Syncing…" : "Sync Now")
-                        .contentTransition(.numericText())
-                } icon: {
-                    WorkingIcon(symbol: "arrow.triangle.2.circlepath", isWorking: isSyncing)
-                }
-            }
-        }
-        .animation(.snappy, value: isSyncing)
-        .accessibilityHint(isSyncing ? "A sync is running." : "Syncs with Mealie now.")
+    private var title: String {
+        if mealie.refusedDeletions != nil { return "Sync is paused" }
+        if case .synced = mealie.status { return "Some things didn't sync" }
+        return "Mealie didn't sync"
     }
 
-    @ViewBuilder
-    private var syncStatus: some View {
+    private var message: String {
+        if let count = mealie.refusedDeletions {
+            return "It would delete \(count) \(count == 1 ? "item" : "items"), which looks like a mistake. Nothing was changed."
+        }
         switch mealie.status {
-        case .disconnected, .idle:
-            Text("Not synced yet")
-        case .syncing:
-            EmptyView()
-        case .synced(let date, let problems):
-            if problems.isEmpty {
-                Text("Synced \(date.formatted(.relative(presentation: .named)))")
-            } else {
-                Text("\(problems.count) \(problems.count == 1 ? "problem" : "problems")").foregroundStyle(.orange)
+        case .failed(let message, _): return message
+        case .synced(_, let problems): return problems.prefix(3).joined(separator: "\n")
+        default: return ""
+        }
+    }
+
+    private struct NoticeLabelStyle: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 8) {
+                configuration.icon.foregroundStyle(.orange)
+                configuration.title.fontWeight(.semibold)
             }
-        case .failed:
-            Text("Didn't sync").foregroundStyle(.red)
         }
     }
 }
 
-extension MealieSync.Counts {
-    /// "3 received, 1 sent", or "No changes".
-    var summary: String {
-        let parts = [
-            received > 0 ? "\(received) received" : nil,
-            sent > 0 ? "\(sent) sent" : nil,
-            deletedHere + deletedInMealie > 0 ? "\(deletedHere + deletedInMealie) removed" : nil,
-        ].compactMap { $0 }
-        return parts.isEmpty ? "No changes" : parts.joined(separator: ", ")
+extension MealieSyncController {
+    /// True when the last sync left something for the person to do. A refusal stays up while a sync tries again.
+    var needsAttention: Bool {
+        if refusedDeletions != nil { return true }
+        return switch status {
+        case .failed: true
+        case .synced(_, let problems): !problems.isEmpty
+        default: false
+        }
+    }
+
+    /// "Last synced 2 hours ago", with why not since if Mealie can't be reached.
+    var syncSummary: String {
+        let last = lastSynced.map { "Last synced \($0.formatted(.relative(presentation: .named)))" } ?? "Not synced yet"
+        return isOffline ? "Offline. \(last)" : last
+    }
+}
+
+extension View {
+    /// Names how much a refused sync would delete, and deletes no more than that.
+    func confirmsMassDeletion(_ count: Binding<Int?>) -> some View { modifier(MassDeletionConfirmation(count: count)) }
+}
+
+private struct MassDeletionConfirmation: ViewModifier {
+    @EnvironmentObject private var mealie: MealieSyncController
+    @Binding var count: Int?
+
+    func body(content: Content) -> some View {
+        content.alert(
+            count.map { "Delete \($0) \($0 == 1 ? "Item" : "Items")?" } ?? "",
+            isPresented: Binding(get: { count != nil }, set: { if !$0 { count = nil } }), presenting: count
+        ) { count in
+            Button("Delete and Sync", role: .destructive) { Task { await mealie.syncDeleting(count) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Planned meals or groceries that are missing on one side are deleted from the other. Your recipes stay.")
+        }
+    }
+}
+
+extension MealieSync.Report {
+    /// "3 recipes received, 1 sent", or "Nothing to change".
+    var changes: String {
+        func line(_ counts: MealieSync.Counts, _ one: String, _ many: String) -> String? {
+            let total = counts.deletedHere + counts.deletedInMealie
+            let parts = [(counts.received, "received"), (counts.sent, "sent"), (total, "removed")].filter { $0.0 > 0 }
+            guard let first = parts.first else { return nil }
+            return (["\(first.0) \(first.0 == 1 ? one : many) \(first.1)"] + parts.dropFirst().map { "\($0.0) \($0.1)" }).joined(separator: ", ")
+        }
+        let lines = [line(recipes, "recipe", "recipes"), line(mealPlan, "planned meal", "planned meals"), line(groceries, "grocery item", "grocery items")].compactMap { $0 }
+        return lines.isEmpty ? "Nothing to change last time." : lines.joined(separator: ". ") + "."
     }
 }

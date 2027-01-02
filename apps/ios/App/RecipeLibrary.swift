@@ -911,19 +911,6 @@ final class RecipeLibrary: ObservableObject {
         await perform { library in for item in done { try library.groceries.delete(item) } }
     }
 
-    /// Re-saves every recipe whose ingredients or steps aren't in the standard form yet, or that fits a tag it lacks; returns how many changed.
-    func tidyRecipes() async -> Int {
-        let existing = tags
-        let changed = recipes.compactMap { recipe -> Recipe? in
-            var tidy = recipe.standardized()
-            tidy.tags = RecipeTags.standardized(tidy.tags + RecipeTags.matching(existing, for: tidy))
-            return tidy != recipe ? tidy : nil
-        }
-        guard !changed.isEmpty else { return 0 }
-        await perform { library in for recipe in changed { try library.recipes.save(recipe) } }
-        return changed.count
-    }
-
     func clearAllGroceries() async {
         let all = groceries
         show(removingGroceries: Set(all.map(\.id)))

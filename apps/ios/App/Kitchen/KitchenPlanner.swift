@@ -235,20 +235,13 @@ enum MenuThumbnail {
 
 struct MealtimesSheet: View {
     @SheetDismiss private var dismiss
-    @AppStorage(AppSettings.Key.mealtimes) private var raw = ""
 
     var body: some View {
         NavigationStack {
             ThemedForm {
-                Section {
-                    ForEach([Meal.breakfast, .lunch, .snack, .dinner], id: \.self) { meal in
-                        DatePicker(selection: time(meal), displayedComponents: .hourAndMinute) { Label(meal.title, systemImage: meal.symbol) }
-                    }
-                } footer: {
-                    Text("When you usually eat. The Kitchen uses these to say when to start cooking.")
-                }
+                MealtimesSection()
             }
-            .formStyle(.grouped)
+            .settingsForm()
             .panelTitle("Mealtimes")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -256,18 +249,5 @@ struct MealtimesSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { ConfirmButton { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    private func time(_ meal: Meal) -> Binding<Date> {
-        let calendar = Calendar.current
-        return Binding {
-            let minutes = Mealtimes(rawValue: raw)[meal]
-            return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
-        } set: { date in
-            var times = Mealtimes(rawValue: raw)
-            let parts = calendar.dateComponents([.hour, .minute], from: date)
-            times[meal] = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-            raw = times.rawValue
-        }
     }
 }

@@ -116,6 +116,7 @@ enum AppSettings {
         static let mealieList = "mealieShoppingList"
         static let mealieSyncPlan = "mealieSyncMealPlan"
         static let mealieSyncGroceries = "mealieSyncGroceries"
+        static let mealieLastSynced = "mealieLastSynced"
         static let appearance = "appearance"
         static let macAppIcon = "macAppIcon"
         static let hiddenTabs = "hiddenTabs"

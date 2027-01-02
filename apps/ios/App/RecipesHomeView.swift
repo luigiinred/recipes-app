@@ -344,6 +344,9 @@ struct RecipesHomeView: View {
         nonmutating set { browsing.shuffleSeed = newValue }
     }
     @State private var choosingFilter = false
+    #if os(iOS)
+    @State private var editingQuickFilters = false
+    #endif
     @State private var pinnedWidth: CGFloat = 0
     /// A line of chip text, so icon-only chips are as tall as the labeled ones.
     @ScaledMetric(relativeTo: .body) private var chipLine: CGFloat = 22
@@ -470,6 +473,9 @@ struct RecipesHomeView: View {
         .safeAreaBar(edge: .bottom) {
             if showsQuickFilters, !library.recipes.isEmpty, keyboardIsUp || filter.isActive { quickFilterBar }
         }
+        #if os(iOS)
+        .sheet(isPresented: $editingQuickFilters) { QuickFiltersSheet() }
+        #endif
         .sheet(isPresented: $choosingFilter) {
             HomeFilterSheet(filter: Binding(get: { filter }, set: { filter = $0 }), ratingStyle: ratingStyle)
         }
@@ -781,6 +787,11 @@ struct RecipesHomeView: View {
                             }
                             .glassButton(isOn: false)
                         }
+                        #if os(iOS)
+                        Button("Edit") { editingQuickFilters = true }
+                            .glassButton(isOn: false)
+                            .accessibilityLabel("Edit Quick Filters")
+                        #endif
                     }
                 }
             }

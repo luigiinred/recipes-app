@@ -36,7 +36,7 @@ final class CleanupAdvisor {
         UserDefaults.standard.object(forKey: AppSettings.Key.suggestCleanups) as? Bool ?? true
     }
 
-    /// The cleanup waiting for a recipe, with only the kinds of change switched on in AI Improvements.
+    /// The cleanup waiting for a recipe, with only the kinds of change switched on.
     func suggestion(for recipe: Recipe) -> RecipeCleanup? {
         guard let found = suggestions[recipe.id], found.fingerprint == self.fingerprint(of: recipe) else { return nil }
         let filtered = found.cleanup.keeping { CleanupKind($0).isOn }
@@ -353,7 +353,11 @@ struct RecipesToTidyView: View {
                 EmptyStateView(symbol: "sparkles", title: "Everything looks tidy", message: "Recipes that could be cleaned up show here as they're checked.")
             }
         }
-        .navigationTitle("Recipes to Tidy")
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #endif
+        .settingsForm()
+        .settingsPage("Recipes to Tidy")
         .panel(item: $reviewing) { recipe in
             if let cleanup = advisor.suggestion(for: recipe) { CleanupReviewSheet(recipe: recipe, cleanup: cleanup) }
         }
@@ -390,7 +394,7 @@ private struct CleanupScanning: ViewModifier {
     }
 }
 
-/// A kind of change a cleanup can offer, each with its own switch in AI Improvements.
+/// A kind of change a cleanup can offer.
 enum CleanupKind: String, CaseIterable, Identifiable {
     case title, ingredients, sections, steps, notes
 
@@ -416,113 +420,5 @@ enum CleanupKind: String, CaseIterable, Identifiable {
         case .steps: "Split and tidy steps"
         case .notes: "Move loose text into Notes"
         }
-    }
-
-    var detail: String {
-        switch self {
-        case .title: "Write a title in all capitals, like “NO BAKE COOKIES”, as “No Bake Cookies”."
-        case .ingredients: "Write amounts and units one way, like “1/2 cup” and “2 tbsp”, and words in capitals, like “SUGAR”, in lowercase."
-        case .sections: "Turn labels like “Dressing:” into sections, and rarely group a salad and its dressing."
-        case .steps: "Break run-together and numbered steps apart, tidy their capitals, and add periods where sentences run together."
-        case .notes: "Text before the steps, like tips, goes to Notes."
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .title: "textformat"
-        case .ingredients: "list.bullet"
-        case .sections: "square.stack.3d.up"
-        case .steps: "list.number"
-        case .notes: "note.text"
-        }
-    }
-}
-
-/// Everything about AI improvements in one place: the switches, the background queue, and the recipes waiting.
-struct AIImprovementsPage: View {
-    @EnvironmentObject private var library: RecipeLibrary
-    @AppStorage(AppSettings.Key.suggestCleanups) private var suggestsCleanups = true
-    @AppStorage(AppSettings.Key.scanForCleanups) private var scansLibrary = true
-    private let advisor = CleanupAdvisor.shared
-
-    var body: some View {
-        let tidy = advisor.recipesToTidy(in: library.recipes)
-        let waiting = advisor.waiting(in: library.recipes)
-        ThemedForm {
-            Section {
-                Toggle(isOn: $suggestsCleanups) { Label("Suggest Improvements", systemImage: "sparkles") }
-                Toggle(isOn: $scansLibrary) { Label("Check in the Background", systemImage: "arrow.triangle.2.circlepath") }
-                    .disabled(!suggestsCleanups)
-            } footer: {
-                Text("Improvements are only ever suggested: each one is shown as a before and after for you to keep or skip. "
-                     + "The background check works through every recipe while the app is open, and checks a recipe again whenever you change it.")
-            }
-            Section("Improvements") {
-                ForEach(CleanupKind.allCases) { CleanupKindToggle(kind: $0) }
-            }
-            .disabled(!suggestsCleanups)
-            Section {
-                NavigationLink { RecipesToTidyView() } label: {
-                    LabeledContent { Text("\(tidy.count)").monospacedDigit() } label: { Label("Recipes to Tidy", systemImage: "wand.and.stars") }
-                }
-                NavigationLink { WaitingRecipesView() } label: {
-                    LabeledContent { Text("\(waiting.count)").monospacedDigit() } label: { Label("Waiting to Be Checked", systemImage: "hourglass") }
-                }
-                if let progress = advisor.scanProgress {
-                    LabeledContent("Checking now") { Text("\(progress.done) of \(progress.total)").monospacedDigit() }
-                }
-            } header: {
-                Text("Your Recipes")
-            } footer: {
-                if !AppleIntelligence.status.isAvailable {
-                    Text("Without Apple Intelligence, ingredients, labels and numbered steps are still tidied. Grouping ingredients and splitting long steps need it. " + AppleIntelligence.status.explanation)
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .settingsPage("AI Improvements")
-    }
-}
-
-private struct CleanupKindToggle: View {
-    let kind: CleanupKind
-    @AppStorage private var isOn: Bool
-
-    init(kind: CleanupKind) {
-        self.kind = kind
-        _isOn = AppStorage(wrappedValue: true, kind.key)
-    }
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.title)
-                    Text(kind.detail).appFont(.caption).foregroundStyle(.secondary)
-                }
-            } icon: {
-                Image(systemName: kind.symbol)
-            }
-        }
-    }
-}
-
-/// Recipes the background check hasn't reached yet, in the order it will check them.
-private struct WaitingRecipesView: View {
-    @EnvironmentObject private var library: RecipeLibrary
-
-    var body: some View {
-        let waiting = CleanupAdvisor.shared.waiting(in: library.recipes)
-        List(waiting) { recipe in
-            Text(recipe.title).themedRow(raised: true)
-        }
-        .themedCanvas()
-        .overlay {
-            if waiting.isEmpty {
-                EmptyStateView(symbol: "checkmark.circle", title: "All checked", message: "Every recipe has been checked. New and changed recipes show up here until they are.")
-            }
-        }
-        .navigationTitle("Waiting to Be Checked")
     }
 }

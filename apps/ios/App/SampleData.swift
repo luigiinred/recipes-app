@@ -251,6 +251,7 @@ extension View {
             .environment(\.referenceDate, SampleData.now)
             .appTheme()
             .defaultAppStorage(SampleData.defaults)
+            .environment(\.savedSettings, SampleData.defaults)
     }
 }
 

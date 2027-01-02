@@ -46,23 +46,6 @@ struct DiscoverSnapshotTests {
         assertPageSnapshots(of: FollowingPage().environmentObject(SampleData.discover()), coverage: .screen)
     }
 
-    @Test("Mealie settings list the Discover servers")
-    func settings() {
-        assertPageSnapshots(
-            of: MealieSettingsPage().environmentObject(SampleData.discover()),
-            macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet
-        )
-    }
-
-    @Test("Mealie sharing leads to a link and to the cookbooks you follow")
-    func sharing() {
-        let mealie = MealieSyncController(previewing: .idle, address: "https://mealie.example.com", username: "timmy")
-        assertPageSnapshots(
-            of: MealieSharingPage().environmentObject(mealie).environmentObject(SampleData.discover()),
-            macSize: SnapshotEnvironment.macSheetSize, coverage: .sheet
-        )
-    }
-
     @Test("following a cookbook asks for an address, a name and maybe a key")
     func connect() {
         assertPageSnapshots(of: ConnectCookbookSheet().environmentObject(SampleData.discover()), inNavigationStack: false, coverage: .sheet)
