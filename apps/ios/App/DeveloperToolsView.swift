@@ -38,6 +38,8 @@ struct DeveloperToolsView: View {
     @State private var addedSamples = false
     @State private var addedScreenshotLibrary = false
     @State private var screenshotLibraryError: String?
+    @Environment(RatingStore.self) private var ratings: RatingStore?
+    @State private var isTestBuild = false
 
     var body: some View {
         ThemedForm {
@@ -67,6 +69,23 @@ struct DeveloperToolsView: View {
             } footer: {
                 Text("Uses the same importer as Import from Web or YouTube, and saves each recipe straight to your library. Needs a network connection, and YouTube imports can take a while.")
             }
+            if isTestBuild, let ratings {
+                Section {
+                    Button("Show Rating Card", systemImage: "rectangle.badge.checkmark") { ratings.showNow() }
+                    Button("Reset Rating Dates", systemImage: "arrow.counterclockwise") { ratings.reset() }
+                } header: {
+                    Text("Rating card")
+                } footer: {
+                    Text("Shows the Kitchen's card now, or starts its days over as if the app were new. Only test builds have this.")
+                }
+            }
+        }
+        .task {
+            #if DEBUG
+            isTestBuild = true
+            #else
+            isTestBuild = await ReviewPrompt.isTestFlight
+            #endif
         }
         .formStyle(.grouped)
         .settingsSpacing()

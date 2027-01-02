@@ -111,6 +111,7 @@ enum AppSettings {
         static let showDeleteSwipe = "showDeleteInSwipeActions"
         static let onboardingCompleted = "onboardingCompleted"
         static let reviewPromptDismissed = "reviewPromptDismissed"
+        static let ratingAsk = "ratingAsk"
         static let mealieServer = "mealieServer"
         static let mealieUser = "mealieUser"
         static let mealieList = "mealieShoppingList"

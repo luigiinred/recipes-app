@@ -256,6 +256,8 @@ final class HomeBrowsing {
     var kitchenPage: Highlights.Kind?
     @ObservationIgnored var chosenAt: Date?
     @ObservationIgnored var leftAt: Date?
+    /// Whether the rating card was decided on, which happens once a visit.
+    @ObservationIgnored var hasOfferedCard = false
     /// Where the Kitchen was left. Searching takes its place, so it can't keep these itself.
     @ObservationIgnored var kitchenOffset: CGFloat = 0
     /// Which of today's meals is on top, when someone chose one.
@@ -559,7 +561,6 @@ struct RecipesHomeView: View {
             kitchenSection(section, margin: margin)
         }
         .refreshNote(refreshNote)
-        .reviewPromptInset()
     }
 
     private var grid: some View {

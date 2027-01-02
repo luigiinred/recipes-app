@@ -55,7 +55,10 @@ struct Finds: DynamicProperty {
     }
 
     private func explain(_ failure: FoundRecipes.Failure, _ found: FoundRecipe, keptIn place: String? = nil) {
-        if failure != .cancelled { Haptic.problem.play() }
+        if failure != .cancelled {
+            Haptic.problem.play()
+            RatingStore.shared.importFailed()
+        }
         let symbol = failure == .offline ? "wifi.slash" : "exclamationmark.circle.fill"
         let kept = place.map { " Its name is still in \($0)." } ?? ""
         switch failure {

@@ -26,7 +26,7 @@ struct AboutPage: View {
         ThemedForm {
             if let listing {
                 Section {
-                    ShareLink(item: listing, message: Text("I keep all my recipes in Recipes. It's free, open source, and has no ads or account.")) {
+                    ShareLink(item: listing, message: Text(AppShare.message)) {
                         Label("Tell a Friend Who Cooks", systemImage: "heart")
                     }
                 } footer: {

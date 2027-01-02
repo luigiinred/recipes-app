@@ -266,7 +266,10 @@ struct FoundRecipePage: View {
             }
             guard reading == nil else { return finished(.failure(error)) }
             if reason == .offline { play = nil }
-            if reason != .cancelled { failure = reason }
+            if reason != .cancelled {
+                failure = reason
+                RatingStore.shared.importFailed()
+            }
         }
         await picture
     }

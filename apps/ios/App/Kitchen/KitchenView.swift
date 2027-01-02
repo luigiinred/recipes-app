@@ -15,6 +15,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     @EnvironmentObject private var cook: CookSession
     @EnvironmentObject private var timers: TimerCenter
     @Environment(HomeBrowsing.self) private var browsing
+    @Environment(RatingStore.self) private var ratings: RatingStore?
     @Environment(\.openRecipesRoute) private var openRoute
     @Environment(\.appearance) private var appearance
     @Environment(\.colorScheme) private var scheme
@@ -32,8 +33,8 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     @State private var clock = Date()
     @State private var colorsLoaded = 0
     @State private var isPastTop = false
-    /// Where the page links and the week end, from the page's top.
-    @State private var firstEnd: CGFloat?
+    /// How tall the page links and the week are.
+    @State private var firstHeights: [HomeBlock.ID: CGFloat] = [:]
     @State private var sheet: KitchenSheet?
     @State private var swapping: (entry: MealPlanEntry, before: PlanValues)?
 
@@ -86,8 +87,14 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                 .onAppear {
                     guard library.isLoaded else { return }
                     if browsing.highlights == nil { choosePages(keepingPlace: true) } else { choosePagesForNewDay() }
+                    if !browsing.hasOfferedCard { offerCard() }
                 }
-                .onChange(of: library.isLoaded) { if $1 { choosePages(keepingPlace: true) } }
+                .onChange(of: library.isLoaded) {
+                    guard $1 else { return }
+                    choosePages(keepingPlace: true)
+                    offerCard()
+                }
+                .onChange(of: isCooking) { if $1 { withAnimation(reduceMotion ? Motion.reduced : Motion.settle) { ratings?.stepAside() } } }
                 .onChange(of: highlightsOff) { choosePages(keepingPlace: true) }
                 .onChange(of: input.cooking?.recipeID) { if $1 != nil { choosePages() } }
                 .onChange(of: scenePhase) { scenePhaseChanged() }
@@ -121,15 +128,17 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         // A Mac window in the background is only inactive.
         guard scenePhase == .active else { browsing.leftAt = browsing.leftAt ?? Date(); return }
         clock = Date()
-        if let left = browsing.leftAt, Date().timeIntervalSince(left) >= Highlights.keptFor { choosePages() } else { choosePagesForNewDay() }
+        let wasAway = browsing.leftAt.map { Date().timeIntervalSince($0) >= Highlights.keptFor } ?? false, isNewVisit = wasAway || isNewDay
+        if wasAway { choosePages() } else { choosePagesForNewDay() }
+        if isNewVisit { offerCard() }
         browsing.leftAt = nil
     }
 
     private var tomorrow: Date { Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? .distantFuture }
 
-    private func choosePagesForNewDay() {
-        if let chosen = browsing.chosenAt, !Calendar.current.isDate(chosen, inSameDayAs: fixedNow ?? Date()) { choosePages() }
-    }
+    private var isNewDay: Bool { browsing.chosenAt.map { !Calendar.current.isDate($0, inSameDayAs: fixedNow ?? Date()) } ?? false }
+
+    private func choosePagesForNewDay() { if isNewDay { choosePages() } }
 
     private func wake(at date: Date) async {
         guard fixedNow == nil else { return }
@@ -144,6 +153,22 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     private func warm(_ recipe: Recipe?) async {
         guard let recipe, !RecipeColorCache.isKnown(recipe, in: library), await RecipeColorCache.load(for: recipe, in: library) != nil else { return }
         withAnimation(reduceMotion ? Motion.reduced : Motion.settle) { colorsLoaded += 1 }
+    }
+
+    // MARK: The rating card
+
+    private var isCooking: Bool { !timers.timers.isEmpty || cook.cooking(timers: timers.timers).map { $0.expires > now } ?? false }
+
+    private func offerCard() {
+        browsing.hasOfferedCard = true
+        ratings?.kitchenOpened(savedRecipes: library.recipes.count { !$0.isIdea }, isBusy: isCooking || library.waitingCount > 0 || browsing.editsBeside)
+    }
+
+    @ViewBuilder
+    private func ratingCard(_ shown: Shown, isRow: Bool = false) -> some View {
+        if let card = ratings?.card, !browsing.editsBeside {
+            RatingCard(card: card, color: leads(shown) ? shown.page?.look.color : nil, isRow: isRow).padding(.horizontal, margin).transition(.opacity)
+        }
     }
 
     // MARK: Layout
@@ -174,14 +199,13 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                     if !leads { title }
                     let blocks = HomeSection.blocks(rest(shown), pairs: arrangement == .wide), links = blocks.first?.isPages == true ? 1 : 0
                     ForEach(blocks.prefix(links)) { block($0, shown, arrangement) }
-                    KitchenRatingSlot()
+                    ratingCard(shown, isRow: arrangement == .wide)
                     ForEach(blocks.dropFirst(links)) { block($0, shown, arrangement) }
                 }
                 .padding(.top, leads ? KitchenSpace.top : 8)
                 .padding(.bottom, KitchenSpace.section)
                 .padding(.trailing, bar)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .coordinateSpace(.named("kitchen.page"))
                 .background(canvas, in: UnevenRoundedRectangle(topLeadingRadius: leads ? Radius.page : 0, topTrailingRadius: leads ? Radius.page : 0, style: .continuous))
                 .padding(.top, leads ? -Radius.page : 0)
             }
@@ -207,14 +231,20 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     /// Only where the buttons float over the page, and the page links and the week come first, in either order.
     private func room(_ space: GeometryProxy) -> BandRoom? {
-        guard space.size.width < 500, !typeSize.isAccessibilitySize, lastOfFirst != nil else { return nil }
-        return BandRoom(end: firstEnd ?? 416, buttons: space.size.height + space.safeAreaInsets.top + 16)
+        guard space.size.width < 500, !typeSize.isAccessibilitySize, let firsts else { return nil }
+        return BandRoom(end: firstEnd(firsts) ?? 416, buttons: space.size.height + space.safeAreaInsets.top + 16)
     }
 
-    /// The second of the page links and the week.
-    private var lastOfFirst: HomeBlock.ID? {
+    /// The page links and the week, when they come first.
+    private var firsts: [HomeBlock.ID]? {
         let blocks = HomeSection.blocks(sections).dropFirst().prefix(2)
-        return blocks.count == 2 && blocks.contains(where: \.isPages) && blocks.contains { $0.id == HomeSection.week.rawValue } ? blocks.last?.id : nil
+        return blocks.count == 2 && blocks.contains(where: \.isPages) && blocks.contains { $0.id == HomeSection.week.rawValue } ? blocks.map(\.id) : nil
+    }
+
+    /// Where the two would end on the page. A card between them leaves this alone, so it never moves the dish.
+    private func firstEnd(_ firsts: [HomeBlock.ID]) -> CGFloat? {
+        let heights = firsts.compactMap { firstHeights[$0] }
+        return heights.count == firsts.count ? (KitchenSpace.top + heights.reduce(0, +) + KitchenSpace.section).rounded() : nil
     }
 
     private func style(_ arrangement: Arrangement, _ space: GeometryProxy) -> NextMealView.Style {
@@ -275,7 +305,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                 VStack(alignment: .leading, spacing: fold > 0 ? KitchenSpace.section : KitchenSpace.shortSection) {
                     ForEach(Array(rest.enumerated()), id: \.element.id) { index, block in
                         self.block(block, shown, .beside(side, fold: fold), linkBesideTitle: index == 0)
-                        if index == 0 { KitchenRatingSlot() }
+                        if index == 0 { ratingCard(shown) }
                     }
                 }
                 .padding(.top, fold > 0 ? max(space.safeAreaInsets.top, 20) : rest.first?.hasHeading == false ? space.safeAreaInsets.top + 8 : max(space.safeAreaInsets.top - KitchenSpace.barRow, 16))
@@ -294,12 +324,12 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
 
     // MARK: Sections
 
-    /// Only the measured block gets a modifier, as it would give an empty section a gap of its own.
+    /// Only the measured blocks get a modifier, as it would give an empty section a gap of its own.
     @ViewBuilder
     private func block(_ block: HomeBlock, _ shown: Shown, _ arrangement: Arrangement, linkBesideTitle: Bool = false) -> some View {
-        if block.id == lastOfFirst {
+        if firsts?.contains(block.id) == true {
             content(block, shown, arrangement, linkBesideTitle: linkBesideTitle)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("kitchen.page")).maxY.rounded() } action: { firstEnd = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { firstHeights[block.id] = $0 }
         } else {
             content(block, shown, arrangement, linkBesideTitle: linkBesideTitle)
         }
@@ -397,11 +427,6 @@ enum KitchenSpace {
     static let barRow: CGFloat = 38
     /// From the page's edge to its first heading.
     static let top: CGFloat = 32
-}
-
-/// The place for one dismissible card about rating or sharing the app, right under the dish. Nothing is drawn until that card is here.
-struct KitchenRatingSlot: View {
-    var body: some View { EmptyView() }
 }
 
 /// The status bar and bar buttons match the words on the dish while it's under them.
