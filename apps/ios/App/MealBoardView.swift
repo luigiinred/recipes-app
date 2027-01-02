@@ -148,8 +148,8 @@ struct MealBoardView: View {
             router.add = nil
             adding = .day(today)
         }
-        .sensoryFeedback(.selection, trigger: targetedColumn) { _, new in new != nil }
-        .sensoryFeedback(.impact(weight: .medium), trigger: landings)
+        .haptic(.tick, trigger: targetedColumn) { _, new in new != nil }
+        .haptic(.drop, trigger: landings)
         .toolbar {
             #if os(iOS)
             if isCompact {
@@ -486,7 +486,7 @@ struct MealBoardView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .animation(.snappy, value: mealHover)
-        .sensoryFeedback(.selection, trigger: chosenDay)
+        .haptic(.tick, trigger: chosenDay)
         .onChange(of: weekStart) { old, new in
             // Another week shows the same weekday in it, as the iPhone's strip does.
             guard !days.contains(where: { calendar.isDate($0, inSameDayAs: chosenDay) }) else { return }
@@ -893,7 +893,7 @@ struct MealBoardView: View {
         }
         .padding(.top, isShort ? 0 : 4)
         .padding(.bottom, isShort ? 0 : 8)
-        .sensoryFeedback(.selection, trigger: centered)
+        .haptic(.tick, trigger: centered)
         .onAppear {
             if centered == nil { centered = DayKey.string(from: today, calendar: calendar) }
             stripWeek = stripIndex(of: selectedPage).map { $0 / 7 }
@@ -1046,7 +1046,7 @@ struct MealBoardView: View {
                 withAnimation(.snappy) { centered = neighbor(of: selectedPage, by: step) }
             }
         }
-        .sensoryFeedback(.selection, trigger: edgeHover) { _, new in new != nil }
+        .haptic(.tick, trigger: edgeHover) { _, new in new != nil }
         .animation(.snappy, value: library.mealPlan.map(\.id))
         .animation(.snappy, value: targetedColumn)
         .animation(.snappy, value: mealHover)
@@ -1185,8 +1185,16 @@ struct MealBoardView: View {
                 .accessibilityIdentifier("board.card.\(recipe.title)")
                 .movable(.recipe(recipe.id), dragging: $dragging, collapses: !tile) { BoardCardView(recipe: recipe, title: recipe.title, subtitle: nil).dragPreviewEnvironment(library, accent: accent, appearance: appearance) }
                 .contextMenu {
-                    Menu("Plan for", systemImage: "calendar.badge.plus") { dayButtons { day in Task { await library.plan(recipe, on: day, meal: AppSettings.defaultMeal()) } } }
-                    Button("Made It", systemImage: "checkmark.circle") { Task { await library.logMade(recipe) } }
+                    Menu("Plan for", systemImage: "calendar.badge.plus") {
+                        dayButtons { day in
+                            Haptic.drop.play()
+                            Task { await library.plan(recipe, on: day, meal: AppSettings.defaultMeal()) }
+                        }
+                    }
+                    Button("Made It", systemImage: "checkmark.circle") {
+                        Haptic.done.play()
+                        Task { await library.logMade(recipe) }
+                    }
                     Divider()
                     Button("Remove from Up Next", systemImage: "minus.circle", role: .destructive) { Task { await remove(item) } }
                 }
@@ -1196,7 +1204,12 @@ struct MealBoardView: View {
                 .accessibilityIdentifier("board.card.\(note.title)")
                 .movable(.note(note.id), dragging: $dragging, collapses: !tile) { BoardCardView(recipe: nil, title: note.title, subtitle: nil).dragPreviewEnvironment(library, accent: accent, appearance: appearance) }
                 .contextMenu {
-                    Menu("Plan for", systemImage: "calendar.badge.plus") { dayButtons { day in Task { await library.plan(note, on: day, meal: AppSettings.defaultMeal()) } } }
+                    Menu("Plan for", systemImage: "calendar.badge.plus") {
+                        dayButtons { day in
+                            Haptic.drop.play()
+                            Task { await library.plan(note, on: day, meal: AppSettings.defaultMeal()) }
+                        }
+                    }
                     Button("Make It an Idea", systemImage: "lightbulb") { Task { await library.makeIdea(from: note) } }
                     Divider()
                     Button("Remove from Up Next", systemImage: "minus.circle", role: .destructive) { Task { await remove(item) } }

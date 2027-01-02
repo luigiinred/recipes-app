@@ -142,10 +142,12 @@ struct RecipeDetailView: View {
                 ToolbarItem {
                     Menu {
                         Button(recipe.isFavorite ? "Remove Favorite" : "Favorite", systemImage: recipe.isFavorite ? "heart.slash" : "heart") {
+                            Haptic.snap.play()
                             Task { await library.setFavorite(recipe, !recipe.isFavorite) }
                         }
                         RatingMenu(recipe: recipe)
                         Button(recipe.wantToCook ? "Remove from Up Next" : "Add to Up Next", systemImage: recipe.wantToCook ? "minus.circle" : "text.line.first.and.arrowtriangle.forward") {
+                            Haptic.snap.play()
                             Task { await library.setQueued(recipe, !recipe.wantToCook) }
                         }
                         Button("Timeline", systemImage: "clock.arrow.circlepath") { showingTimeline = true }
@@ -788,7 +790,10 @@ struct RecipeDetailView: View {
             }
             statsRow(onPhoto: onPhoto).reading(found?.isReading == true)
             if previewSave == nil, ratingStyle == .stars || recipe.rating != nil {
-                StarRatingView(rating: recipe.rating, emptyColor: onPhoto ? .white.opacity(0.6) : .secondary.opacity(0.5)) { value in Task { await library.setRating(recipe, value) } }
+                StarRatingView(rating: recipe.rating, emptyColor: onPhoto ? .white.opacity(0.6) : .secondary.opacity(0.5)) { value in
+                    Haptic.tick.play()
+                    Task { await library.setRating(recipe, value) }
+                }
                     .environment(\.appAccent, onPhoto ? .white : pageAccent)
             }
             if let found {
@@ -880,6 +885,7 @@ struct RecipeDetailView: View {
                         .disabled(recipe.ingredients.isEmpty)
                 }
                 tile(recipe.wantToCook ? "Queued" : "Up Next", systemImage: recipe.wantToCook ? "checkmark.circle.fill" : "text.line.first.and.arrowtriangle.forward", onPhoto: onPhoto) {
+                    Haptic.snap.play()
                     Task { await library.setQueued(recipe, !recipe.wantToCook) }
                 }
                 tile("Plan", systemImage: "calendar.badge.plus", onPhoto: onPhoto) { addingToCalendar = true }
@@ -1072,6 +1078,7 @@ struct AddToCalendarSheet: View {
                 ToolbarItem(placement: .cancellationAction) { CancelButton() }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmButton(title: "Add") {
+                        Haptic.drop.play()
                         Task { await add(library, day, meal) }
                         dismiss()
                     }

@@ -426,6 +426,7 @@ struct DrinkCard: View {
         }
         .overlay(alignment: .topTrailing) {
             Button {
+                Haptic.snap.play()
                 pendingFavorite = !favorite
                 Task {
                     await library.toggleFavoriteDrink(drink, using: controller ?? DrinksController())
@@ -443,7 +444,6 @@ struct DrinkCard: View {
             }
             .buttonStyle(.plain)
             .animation(.spring(response: 0.35, dampingFraction: 0.55), value: favorite)
-            .sensoryFeedback(.impact(weight: .medium), trigger: favorite)
             .padding(10)
             .accessibilityLabel(favorite ? "Remove Favorite" : "Favorite")
         }

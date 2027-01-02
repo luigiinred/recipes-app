@@ -60,10 +60,12 @@ struct RecipeQuickActions: View {
 
     var body: some View {
         Button(recipe.isFavorite ? "Remove Favorite" : "Favorite", systemImage: recipe.isFavorite ? "heart.slash" : "heart") {
+            Haptic.snap.play()
             Task { await library.setFavorite(recipe, !recipe.isFavorite) }
         }
         RatingMenu(recipe: recipe)
         Button(recipe.wantToCook ? "Remove from Up Next" : "Add to Up Next", systemImage: recipe.wantToCook ? "minus.circle" : "text.line.first.and.arrowtriangle.forward") {
+            Haptic.snap.play()
             Task { await library.setQueued(recipe, !recipe.wantToCook) }
         }
     }
@@ -95,6 +97,7 @@ struct RecipeSwipeActions: ViewModifier {
                 }
                 if (RatingStyle(rawValue: styleRaw) ?? .favorites) == .favorites {
                     Button {
+                        Haptic.snap.play()
                         Task { await library.setFavorite(recipe, !recipe.isFavorite) }
                     } label: {
                         Label(recipe.isFavorite ? "Unfavorite" : "Favorite", systemImage: recipe.isFavorite ? "heart.slash" : "heart")
@@ -102,6 +105,7 @@ struct RecipeSwipeActions: ViewModifier {
                     .tint(accent)
                 }
                 Button {
+                    Haptic.snap.play()
                     Task { await library.setQueued(recipe, !recipe.wantToCook) }
                 } label: {
                     Label("Up Next", systemImage: recipe.wantToCook ? "text.badge.minus" : "text.badge.plus")
@@ -143,6 +147,7 @@ struct RatingMenu: View {
         Menu("Rate", systemImage: recipe.rating == nil ? "star" : "star.fill") {
             ForEach((1...5).reversed(), id: \.self) { stars in
                 Button {
+                    Haptic.tick.play()
                     Task { await library.setRating(recipe, stars) }
                 } label: {
                     if recipe.rating == stars { Label("\(stars) Stars", systemImage: "checkmark") } else { Text("\(stars) \(stars == 1 ? "Star" : "Stars")") }
@@ -150,7 +155,10 @@ struct RatingMenu: View {
             }
             if recipe.rating != nil {
                 Divider()
-                Button("Clear Rating", systemImage: "star.slash") { Task { await library.setRating(recipe, nil) } }
+                Button("Clear Rating", systemImage: "star.slash") {
+                    Haptic.tick.play()
+                    Task { await library.setRating(recipe, nil) }
+                }
             }
         }
     }

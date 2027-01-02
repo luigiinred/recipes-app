@@ -20,6 +20,7 @@ struct RecipeTimelineSheet: View {
                         DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                         TextField("Notes (optional)", text: $note, axis: .vertical)
                         Button("Log It", systemImage: "checkmark.circle.fill") {
+                            Haptic.done.play()
                             Task { await library.logMade(recipe, on: date, note: note) }
                             note = ""
                             date = Date()

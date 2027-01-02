@@ -77,7 +77,7 @@ struct SaveButton: View {
             }
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.impact(weight: .medium), trigger: state) { old, new in old == .idle && new == .saving }
+        .haptic(.done, trigger: state) { $0 == .idle && $1 == .saving }
         .animation(Motion.place, value: state)
         .panel(isPresented: $planning) { PlanFoundSheet(found: found) }
         .accessibilityIdentifier("found.save.\(found.title)")
@@ -121,7 +121,10 @@ struct FoundActions: View {
         if finds.state(of: found) == .idle {
             Button("Save to My Recipes", systemImage: "plus") { finds.save(found) }
         }
-        Button("Add to Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") { finds.queue(found) }
+        Button("Add to Up Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+            Haptic.snap.play()
+            finds.queue(found)
+        }
         Button("Add to Plan", systemImage: "calendar.badge.plus") { planning = true }
         if let address = found.address {
             Divider()

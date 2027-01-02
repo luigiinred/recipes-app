@@ -39,7 +39,7 @@ private struct FoundGestures: ViewModifier {
             .offset(x: offset)
             .background { if swipes, offset != 0 { swipeBackground } }
             .gesture(HorizontalPan(isEnabled: swipes) { offset = post == nil ? max(0, $0) : $0 } ended: { ended($0) })
-            .sensoryFeedback(.impact(weight: .light), trigger: abs(offset) > threshold)
+            .haptic(.tick, trigger: abs(offset) > threshold) { $1 }
             #endif
             .contextMenu { FoundActions(found: found, planning: $planning) }
             .panel(isPresented: $planning) { PlanFoundSheet(found: found) }

@@ -224,12 +224,9 @@ struct TimerSheet: View {
         .onChange(of: timers.timers.contains { $0.id == timer.id }) { _, isRunning in
             if !isRunning { dismiss() }
         }
-        .sensoryFeedback(trigger: drag?.minutes) { _, minutes in
-            guard let minutes else { return nil }
-            return minutes.isMultiple(of: 5) ? .impact(weight: .medium) : .selection
-        }
-        .sensoryFeedback(.success, trigger: changes)
-        .sensoryFeedback(.selection, trigger: steps)
+        .haptic(.tick, trigger: drag?.minutes) { $1 != nil }
+        .haptic(.drop, trigger: changes)
+        .haptic(.tick, trigger: steps)
     }
 
     private func remaining(at date: Date) -> Int { isWaiting ? timer.duration : timer.remaining(at: referenceDate ?? date) }

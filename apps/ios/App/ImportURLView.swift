@@ -127,6 +127,7 @@ struct ImportURLView: View {
     private func start(_ text: String, with read: LinkReading.Importer? = nil) {
         guard reading == nil, !typed.isEmpty else { return }
         guard let url = RecipeAddress.pasted(typed) else {
+            Haptic.problem.play()
             errorMessage = "That doesn't look like a web address."
             return
         }
@@ -151,6 +152,7 @@ struct ImportURLView: View {
             onReview(result)
         case .failure(let error):
             guard FoundRecipes.failure(error) != .cancelled else { return }
+            Haptic.problem.play()
             errorMessage = FoundRecipes.failure(error) == .offline ? "You're offline. Try again when you're back." : error.localizedDescription
             offersAppleIntelligence = (error as? RecipeError) == .invalid(RecipeImporter.noRecipeMessage)
             reading = nil

@@ -76,6 +76,7 @@ struct AddToPlanSheet: View {
                     Section {
                         ForEach(queuedNotes) { note in
                             row(title: note.title, subtitle: "Up Next") {
+                                Haptic.drop.play()
                                 Task { await library.plan(note, on: day ?? Date(), meal: meal) }
                             } thumbnail: {
                                 Image(systemName: "text.alignleft").font(.title3).foregroundStyle(.secondary)
@@ -145,8 +146,10 @@ struct AddToPlanSheet: View {
 
     private func add(_ recipe: Recipe) {
         if let day {
+            Haptic.drop.play()
             Task { await library.plan(recipe, on: day, meal: meal) }
         } else if !recipe.wantToCook {
+            Haptic.snap.play()
             Task { await library.setQueued(recipe, true) }
         }
     }
@@ -154,8 +157,10 @@ struct AddToPlanSheet: View {
     private func addWords() {
         guard !typed.isEmpty else { return }
         if let day {
+            Haptic.drop.play()
             Task { await library.plan(text: typed, on: day, meal: meal) }
         } else {
+            Haptic.snap.play()
             Task { await library.queue(text: typed) }
         }
         dismiss()

@@ -27,7 +27,7 @@ struct ScaleMenu: View {
                 .contentShape(Rectangle())
         }
         .padding(.vertical, -13)
-        .sensoryFeedback(.selection, trigger: scale)
+        .haptic(.tick, trigger: scale)
         .accessibilityLabel("Scale recipe")
         .accessibilityValue(servings.map { "\(title), serves \($0)" } ?? title)
     }

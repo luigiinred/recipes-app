@@ -29,7 +29,7 @@ struct DiscoverNames: View {
         Group {
             if typeSize.isAccessibilitySize { picker } else { capsules }
         }
-        .sensoryFeedback(.selection, trigger: selected)
+        .haptic(.tick, trigger: selected)
         .navigationDestination(isPresented: $showingDrinks) { DrinksView() }
     }
 
