@@ -4,10 +4,12 @@ import ImageIO
 import Vision
 
 public enum RecipeScanner {
-    /// Blocking: call off the main thread.
-    public static func recognizeText(in images: [CGImage]) throws -> String {
+    /// Blocking: call off the main thread. Stops between pages when its task is cancelled. `reading` hears each page's number as it's started.
+    public static func recognizeText(in images: [CGImage], reading: (Int) -> Void = { _ in }) throws -> String {
         var pages: [String] = []
-        for image in images {
+        for (index, image) in images.enumerated() {
+            try Task.checkCancellation()
+            reading(index + 1)
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true

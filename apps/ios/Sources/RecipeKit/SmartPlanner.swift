@@ -38,6 +38,8 @@ public struct PlanRequest: Sendable {
 
     public static func slotKey(_ day: String, _ meal: Meal) -> String { "\(day)|\(meal.rawValue)" }
 
+    public var openSlots: Int { freeSlots.count }
+
     var freeSlots: [(day: Int, meal: Meal)] {
         days.indices.flatMap { day in
             meals.sorted { $0.order < $1.order }.compactMap { meal in
@@ -66,8 +68,9 @@ public enum SmartPlanner {
     public static var isAvailable: Bool { AppleIntelligence.status.isAvailable }
 
     /// Asks the on-device model for a plan and falls back to a simple rotation when it isn't available or gives nothing usable.
-    public static func suggest(_ request: PlanRequest) async -> (suggestions: [PlanSuggestion], usedAppleIntelligence: Bool) {
-        if let generated = await generate(request), !generated.isEmpty { return (generated, true) }
+    /// `found` hears each meal as it's picked.
+    public static func suggest(_ request: PlanRequest, found: @escaping @Sendable (PlanSuggestion) -> Void = { _ in }) async -> (suggestions: [PlanSuggestion], usedAppleIntelligence: Bool) {
+        if let generated = await generate(request, found: found), !generated.isEmpty { return (generated, true) }
         return (rotation(request), false)
     }
 
@@ -141,14 +144,22 @@ public enum SmartPlanner {
             """
     }
 
-    private static func generate(_ request: PlanRequest) async -> [PlanSuggestion]? {
+    private static func generate(_ request: PlanRequest, found: @escaping @Sendable (PlanSuggestion) -> Void) async -> [PlanSuggestion]? {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, *), isAvailable, !request.recipes.isEmpty, !request.freeSlots.isEmpty {
             let limited = PlanRequest(days: request.days, meals: request.meals, recipes: Array(request.recipes.prefix(60)), taken: request.taken)
             let session = LanguageModelSession(instructions: AIAction.planWeek.instructions())
             do {
-                let response = try await session.respond(to: prompt(for: limited), generating: GeneratedWeekPlan.self)
-                return validated(response.content.meals.map { ($0.recipeNumber, $0.dayNumber, $0.meal) }, for: limited)
+                let stream = session.streamResponse(to: prompt(for: limited), generating: GeneratedWeekPlan.self)
+                var told: Set<PlanSuggestion.ID> = []
+                for try await partial in stream {
+                    // The last one may still be half written.
+                    let picks = (partial.content.meals ?? []).dropLast().compactMap { meal in
+                        meal.recipeNumber.flatMap { recipe in meal.dayNumber.flatMap { day in meal.meal.map { (recipe, day, $0) } } }
+                    }
+                    for meal in validated(picks, for: limited) where told.insert(meal.id).inserted { found(meal) }
+                }
+                return validated(try await stream.collect().content.meals.map { ($0.recipeNumber, $0.dayNumber, $0.meal) }, for: limited)
             } catch {
                 return nil
             }

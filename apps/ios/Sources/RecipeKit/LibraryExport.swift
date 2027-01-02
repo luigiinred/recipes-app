@@ -52,10 +52,12 @@ public struct LibraryExport: Codable, Sendable {
 }
 
 extension Library {
-    public func export(at date: Date = Date()) throws -> LibraryExport {
+    /// `progress` hears which recipe is being gathered, out of how many.
+    public func export(at date: Date = Date(), progress: (Int, Int) -> Void = { _, _ in }) throws -> LibraryExport {
         let recipes = try recipes.list()
         var images: [String: Data] = [:]
-        for recipe in recipes {
+        for (index, recipe) in recipes.enumerated() {
+            progress(index + 1, recipes.count)
             if let data = self.images.data(for: recipe.id) { images[recipe.id.uuidString.lowercased()] = data }
         }
         var stepImages: [String: Data] = [:]

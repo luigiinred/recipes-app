@@ -70,20 +70,31 @@ public enum TranscriptRecipeExtractor {
     }
 
     /// Like `extract`, but says why when there is no recipe. A long transcript that overflows the model's window is retried shorter.
-    public static func run(title: String, transcript: String, material: Material = .captions) async -> Outcome {
+    public static func run(title: String, transcript: String, material: Material = .captions, found: @escaping @Sendable (String) -> Void = { _ in }) async -> Outcome {
         let status = AppleIntelligence.status
         guard status.isAvailable else { return .unavailable(status) }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, *) {
             var failure = "The text couldn't be read."
+            var told = 0
+            let source = SocialPostImporter.words(transcript)
             for limit in [7000, 3500] {
                 let session = LanguageModelSession(instructions: material.instructions)
                 do {
-                    let response = try await session.respond(
+                    let stream = session.streamResponse(
                         to: "\(material.labels.title): \(title)\n\n\(material.labels.body):\n\(String(transcript.prefix(limit)))",
                         generating: GeneratedRecipe.self
                     )
-                    let content = response.content
+                    for try await partial in stream {
+                        // The last one may still be half written.
+                        let ready = (partial.content.ingredients ?? []).dropLast(partial.content.steps == nil ? 1 : 0)
+                        for ingredient in ready.dropFirst(told) {
+                            told += 1
+                            guard let item = ingredient.item, SocialPostImporter.isNamed(item, in: source) else { continue }
+                            found(item)
+                        }
+                    }
+                    let content = try await stream.collect().content
                     return .extracted(Extracted(
                         ingredients: content.ingredients.map(\.standardText).filter { !$0.isEmpty },
                         steps: content.steps.map(RecipeStandards.standardStep).filter { !$0.isEmpty },

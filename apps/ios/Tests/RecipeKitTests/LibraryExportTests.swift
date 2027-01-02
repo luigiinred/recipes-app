@@ -35,6 +35,14 @@ final class LibraryExportTests: XCTestCase {
         XCTAssertNil(decoded.images[toast.id.uuidString.lowercased()])
     }
 
+    func testExportCountsEveryRecipe() throws {
+        let library = Library(root: directory)
+        for title in ["Soup", "Toast", "Tea"] { try library.recipes.save(Recipe(title: title)) }
+        var heard: [[Int]] = []
+        _ = try library.export { heard.append([$0, $1]) }
+        XCTAssertEqual(heard, [[1, 3], [2, 3], [3, 3]])
+    }
+
     func testEmptyLibraryExports() throws {
         let export = try Library(root: directory).export()
         XCTAssertTrue(export.recipes.isEmpty)
