@@ -33,13 +33,14 @@ struct DeleteAllPage: View {
                             ForEach(counts.rows, id: \.name) { row in
                                 GridRow {
                                     Text(row.number.formatted()).fontWeight(.bold).monospacedDigit().gridColumnAlignment(.trailing)
-                                    Text(row.name).fixedSize(horizontal: false, vertical: true)
+                                    Text(row.name)
                                 }
                                 .accessibilityElement(children: .combine)
                             }
                         }
                         Text(consequences).appFont(.subheadline).foregroundStyle(.secondary)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
                     .listRowBackground(Color.clear)
