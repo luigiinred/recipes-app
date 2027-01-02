@@ -13,7 +13,7 @@ struct FoundSlot {
     let save: () -> Void
 }
 
-/// The one button on a found recipe: white on its photo's color, in the accent on a plain page.
+/// The one button on a found recipe: the dish's bright color on its photo, the accent on a plain page.
 struct FoundSaveButton: View {
     let slot: FoundSlot
     /// The dish's color, when the button is on its photo.
@@ -69,6 +69,7 @@ struct FoundRecipePage: View {
 
     @State private var result: ImportResult?
     @State private var photo: Data?
+    @State private var triedPhoto = false
     @State private var failure: FoundRecipes.Failure?
     @State private var isSlow = false
     @State private var planning = false
@@ -125,7 +126,7 @@ struct FoundRecipePage: View {
         let isReading = mine == nil && read == nil && failure == nil
         return RecipeDetailView(
             recipe: mine ?? shown, previewSave: mine == nil ? {} : nil, previewImage: mine == nil ? image : nil, previewSaveInToolbar: false,
-            reservesArtwork: mine == nil && image == nil && expectsPhoto && failure == nil,
+            reservesArtwork: mine == nil && image == nil && expectsPhoto && failure == nil && !(triedPhoto && read != nil),
             found: mine == nil ? FoundSlot(credit: found.credit, state: finds.state(of: found), isReading: isReading || failure == .offline,
                                            isTitled: found.isTitled || !isReading, isOffline: failure == .offline, save: save) : nil
         )
@@ -221,6 +222,7 @@ struct FoundRecipePage: View {
 
     private func loadPhoto() async {
         guard photo == nil else { return }
+        defer { triedPhoto = true }
         if case .cookbook(let source, let id) = found.origin {
             photo = await discover.catalog(for: source)?.photo(for: id)
         } else if let url = found.imageURL, url.isWeb {
