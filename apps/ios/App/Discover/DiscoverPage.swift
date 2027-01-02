@@ -466,6 +466,7 @@ struct FindSitesRow: View {
             LinkTile(symbol: "globe", title: "Find Sites", detail: "Blogs, channels and friends' cookbooks")
         }
         .buttonStyle(.plain)
+        .slidesIn(once: "findSites")
     }
 }
 

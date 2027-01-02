@@ -21,7 +21,10 @@ extension View {
     }
 
     /// Slides a list row in from its trailing side the first time it comes into view.
-    func slidesIn(once name: String) -> some View { modifier(Arrival(order: nil, name: name, from: .init(offset: 36, opacity: 0.4))) }
+    func slidesIn(once name: String) -> some View { modifier(Arrival(order: nil, name: name, from: .init(offset: CGSize(width: 36, height: 0), opacity: 0.4))) }
+
+    /// Lifts a heading, a strip or a line of words into place the first time it comes into view.
+    func rises(once name: String) -> some View { modifier(Arrival(order: nil, name: name, from: .init(offset: CGSize(width: 0, height: 14), opacity: 0.4))) }
 }
 
 extension View {
@@ -41,12 +44,13 @@ private struct Arrival: ViewModifier {
     struct Start {
         var scale: Double = 1
         var angle: Double = 0
-        var offset: CGFloat = 0
+        var offset = CGSize.zero
         var opacity: Double = 1
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.windowHeight) private var windowHeight
     let order: Int?
     let name: String?
     let start: Start
@@ -79,10 +83,10 @@ private struct Arrival: ViewModifier {
     func body(content: Content) -> some View {
         let still = arrived || reduceMotion
         content
-            .onGeometryChange(for: Bool.self) { $0.isOnScreen } action: { if $0 { arrive() } }
+            .onGeometryChange(for: Bool.self) { [windowHeight] in $0.isOnScreen(windowHeight) } action: { if $0 { arrive() } }
             .scaleEffect(still ? 1 : start.scale)
             .rotationEffect(.degrees(still ? 0 : start.angle))
-            .offset(x: still ? 0 : start.offset * (direction == .rightToLeft ? -1 : 1))
+            .offset(x: still ? 0 : start.offset.width * (direction == .rightToLeft ? -1 : 1), y: still ? 0 : start.offset.height)
             .opacity(still ? 1 : start.opacity)
     }
 
@@ -95,9 +99,29 @@ private struct Arrival: ViewModifier {
 }
 
 private extension GeometryProxy {
-    /// Whether any of it shows in the scroll views around it. Outside a scroll view it always does.
-    var isOnScreen: Bool {
-        let whole = CGRect(origin: .zero, size: size)
-        return [bounds(of: .scrollView(axis: .vertical)), bounds(of: .scrollView(axis: .horizontal))].allSatisfy { $0?.intersects(whole) ?? true }
+    /// Whether any of it shows in the window, and in a sideways scroll view around it.
+    /// A scroll view's own bounds leave out what its bars float over, where content still shows.
+    func isOnScreen(_ windowHeight: CGFloat) -> Bool {
+        let place = frame(in: .global)
+        guard place.maxY > 0, place.minY < windowHeight else { return false }
+        return bounds(of: .scrollView(axis: .horizontal))?.intersects(CGRect(origin: .zero, size: size)) ?? true
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var windowHeight = CGFloat.infinity
+}
+
+extension View {
+    func readsWindowHeight() -> some View { modifier(WindowHeight()) }
+}
+
+private struct WindowHeight: ViewModifier {
+    @State private var height = CGFloat.infinity
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.windowHeight, height)
+            .background { Color.clear.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.ignoresSafeArea() }
     }
 }

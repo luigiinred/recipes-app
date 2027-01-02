@@ -32,6 +32,7 @@ struct WellRow: View {
         .contentShape(shape)
         .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
+        .slidesIn(once: "well.\(title)")
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.medium, style: .continuous) }
@@ -56,6 +57,7 @@ private struct PageLink: View {
         .frame(minWidth: 62, maxWidth: .infinity)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .rises(once: "link.\(title)")
     }
 }
 

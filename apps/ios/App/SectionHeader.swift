@@ -49,5 +49,6 @@ struct SectionHeader: View {
             }
             if linkBesideTitle { Spacer(minLength: 0) }
         }
+        .rises(once: "heading.\(title)")
     }
 }

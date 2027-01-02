@@ -357,7 +357,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         let margin = inset ?? margin, isAlone = inset == nil
         switch section {
         case .today:
-            if let next = shown.next { NextMealView(dish: next.dish, look: next.look, style: .card, now: now).padding(.horizontal, margin) }
+            if let next = shown.next { NextMealView(dish: next.dish, look: next.look, style: .card, now: now).rises(once: "today").padding(.horizontal, margin) }
         case .week:
             KitchenWeek(week: shown.week, now: now, isWide: arrangement == .wide, startsAfterToday: shown.next != nil, margin: margin, linkBesideTitle: linkBesideTitle)
         case .upNext where !library.upNext.isEmpty:
