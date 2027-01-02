@@ -47,13 +47,13 @@ struct AppScreenSnapshotTests {
 
     @Test("iPad: Plan, the month")
     func iPadPlan() {
+        SampleData.defaults.set(true, forKey: "comingUpShowsMonth")
+        defer { SampleData.defaults.removeObject(forKey: "comingUpShowsMonth") }
         assertPageSnapshots(of: RootView(tab: .plan), inNavigationStack: false, coverage: .iPad)
     }
 
-    @Test("iPad: Plan, the week's columns")
+    @Test("iPad: Plan, the coming days beside Up Next")
     func iPadPlanWeek() {
-        SampleData.defaults.set(false, forKey: "planShowsMonth")
-        defer { SampleData.defaults.removeObject(forKey: "planShowsMonth") }
         assertPageSnapshots(of: RootView(tab: .plan), inNavigationStack: false, coverage: .iPad)
     }
 
@@ -62,14 +62,14 @@ struct AppScreenSnapshotTests {
         assertPageSnapshots(of: RootView(tab: .recipes, searchQuery: "tomato"), inNavigationStack: false)
     }
 
-    @Test("Plan tab: My Week")
+    @Test("Plan tab: the coming days")
     func planWeek() {
-        assertPageSnapshots(of: MealBoardView(open: { _ in }), coverage: .adaptive)
+        assertPageSnapshots(of: PlanPage(open: { _ in }), coverage: .adaptive)
     }
 
-    @Test("Plan tab: an empty week offers to create a plan")
+    @Test("Plan tab: nothing planned")
     func planEmptyWeek() {
-        assertPageSnapshots(of: RootView(tab: .plan).environmentObject(RecipeLibrary(recipes: SampleData.recipes)), inNavigationStack: false)
+        assertPageSnapshots(of: RootView(recipesPath: [.plan]).environmentObject(RecipeLibrary(recipes: SampleData.recipes)), inNavigationStack: false)
     }
 
     @Test("Plan creator: recommended recipes")
@@ -77,9 +77,9 @@ struct AppScreenSnapshotTests {
         assertPageSnapshots(of: PlanCreatorSheet(weekStart: SampleData.now), inNavigationStack: false, coverage: .sheet)
     }
 
-    @Test("Plan tab: smart plan sheet over My Week")
+    @Test("Smart plan sheet")
     func planSmart() {
-        assertPageSnapshots(of: RootView(tab: .plan, showsSmartPlan: true), inNavigationStack: false)
+        assertPageSnapshots(of: SmartPlanSheet(weekStart: SampleData.now), inNavigationStack: false, coverage: .sheet)
     }
 
     @Test("Groceries tab")
@@ -97,7 +97,7 @@ struct AppScreenSnapshotTests {
         assertPageSnapshots(of: RootView(section: .plan, selection: SampleData.chili.id), inNavigationStack: false)
     }
 
-    @Test("Plan: My Week")
+    @Test("Plan: the coming days")
     func planWeek() {
         assertPageSnapshots(of: RootView(section: .plan), inNavigationStack: false)
     }

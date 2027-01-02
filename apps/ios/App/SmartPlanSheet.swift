@@ -48,7 +48,7 @@ struct SmartPlanSheet: View {
                 ToolbarItem(placement: .cancellationAction) { CancelButton() }
                 if phase == .review {
                     ToolbarItem(placement: .confirmationAction) {
-                        ConfirmButton(title: "Add to My Week", isDisabled: suggestions.isEmpty) {
+                        ConfirmButton(title: "Add to Plan", isDisabled: suggestions.isEmpty) {
                             Haptic.drop.play()
                             Task { await library.plan(suggestions) }
                             dismiss()
@@ -76,7 +76,7 @@ struct SmartPlanSheet: View {
             } header: {
                 Text("Plan These Meals")
             } footer: {
-                Text("Only empty slots this week are filled. Recipes in Up Next come first, then favorites, and they leave the queue once planned.")
+                Text("Fills empty meals \(PlanSpan.words(from: weekStart, calendar: calendar)). Recipes in Up Next come first, then favorites, and they leave the queue once planned.")
             }
             Section {
                 Button { run() } label: {

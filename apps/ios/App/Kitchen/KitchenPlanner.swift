@@ -7,8 +7,14 @@ struct KitchenPlanner {
     let library: RecipeLibrary
     let cook: CookSession
 
+    /// A weekday alone only names a day in the coming week.
+    static func name(of day: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let week = calendar.date(byAdding: .day, value: 7, to: calendar.startOfDay(for: now)) ?? now
+        return day < week ? day.formatted(.dateTime.weekday(.wide)) : day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    }
+
     func plan(_ recipe: Recipe, on day: Date, meal: Meal) {
-        run("\(meal.title) on \(day.formatted(.dateTime.weekday(.wide))) is \(recipe.title)", symbol: "calendar.badge.checkmark", haptic: .drop) {
+        run("\(meal.title) on \(Self.name(of: day)) is \(recipe.title)", symbol: "calendar.badge.checkmark", haptic: .drop) {
             await library.plan(recipe, on: day, meal: meal)
         }
     }
@@ -42,11 +48,11 @@ struct KitchenPlanner {
         run("\(entry.title) is back in Up Next", symbol: "text.line.first.and.arrowtriangle.forward", haptic: .snap) { await library.unplan(entry) }
     }
 
-    func madeIt(_ recipe: Recipe) {
+    func madeIt(_ recipe: Recipe, on date: Date = Date()) {
         Haptic.done.play()
         let wasCooking = cook.current == recipe.id
         Task {
-            let undo = await library.undoable { await library.logMade(recipe) }
+            let undo = await library.undoable { await library.logMade(recipe, on: date) }
             let session = wasCooking ? cook.finish() : nil
             ToastCenter.shared.show("Made \(recipe.title)") {
                 await undo()

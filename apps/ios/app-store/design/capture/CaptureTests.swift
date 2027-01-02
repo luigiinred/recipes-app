@@ -53,7 +53,7 @@ final class CaptureTests: XCTestCase {
             let shared = DiscoverController(previewing: discover ? [DiscoverCatalog(previewing: source, recipes: set.recipes.filter { !$0.isIdea }, images: set.images)] : [])
             let chosen = canvas.phone ? phone ?? AnyView(view) : AnyView(view)
             let base = stack ? AnyView(NavigationStack { chosen }) : chosen
-            SampleData.defaults.set(true, forKey: "planShowsMonth"); SampleData.defaults.set(true, forKey: AppSettings.Key.homeTipDismissed); SampleData.defaults.set(true, forKey: AppSettings.Key.feedDiscoverDismissed)
+            SampleData.defaults.set(true, forKey: "comingUpShowsMonth"); SampleData.defaults.set(true, forKey: AppSettings.Key.homeTipDismissed); SampleData.defaults.set(true, forKey: AppSettings.Key.feedDiscoverDismissed)
             let root = base
                 .environmentObject(library).environmentObject(loader)
                 .environmentObject(CookSession(current: burrata.id, stepIndex: [burrata.id: step]))

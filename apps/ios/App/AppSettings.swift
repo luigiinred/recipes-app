@@ -133,7 +133,6 @@ enum AppSettings {
         static let settingsInTabBar = "settingsInTabBar"
         static let firstTab = "firstTab"
         static let tabOrder = "tabOrder"
-        static let boardShowsUpNext = "boardShowsUpNext"
         static let mealCalendar = "syncMealPlanToCalendar"
         static let groceryGrouping = "groceryGrouping"
         static let suggestCleanups = "suggestCleanups"

@@ -50,8 +50,8 @@ struct PlanCreatorSheet: View {
                         ForEach(Meal.allCases, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
                     }
                 } footer: {
-                    Text(openDays.isEmpty ? "Every day left this week already has a \(meal.title.lowercased())." :
-                        "\(openDays.count) open \(openDays.count == 1 ? "day" : "days") this week. Recipes fill them in the order you pick them.")
+                    Text(openDays.isEmpty ? "Every day \(PlanSpan.words(from: weekStart, calendar: calendar)) already has a \(meal.title.lowercased())." :
+                        "\(openDays.count) open \(openDays.count == 1 ? "day" : "days") \(PlanSpan.words(from: weekStart, calendar: calendar)). Recipes fill them in the order you pick them.")
                 }
                 Section {
                     ForEach(recommended) { recipe in
@@ -80,7 +80,7 @@ struct PlanCreatorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CancelButton() }
                 ToolbarItem(placement: .confirmationAction) {
-                    ConfirmButton(title: "Add to My Week", isDisabled: suggestions.isEmpty) {
+                    ConfirmButton(title: "Add to Plan", isDisabled: suggestions.isEmpty) {
                         Haptic.drop.play()
                         Task { await library.plan(suggestions) }
                         dismiss()
@@ -119,5 +119,13 @@ struct PlanCreatorSheet: View {
 
     private func toggle(_ id: UUID) {
         if let index = chosen.firstIndex(of: id) { chosen.remove(at: index) } else { chosen.append(id) }
+    }
+}
+
+/// The seven days a planner fills.
+enum PlanSpan {
+    static func words(from first: Date, calendar: Calendar) -> String {
+        let last = calendar.date(byAdding: .day, value: 6, to: first) ?? first
+        return "from \(first.formatted(.dateTime.month(.wide).day())) to \(last.formatted(.dateTime.month(.wide).day()))"
     }
 }

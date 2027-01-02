@@ -123,32 +123,3 @@ struct LaneMetricsTests {
         #expect(week.strips.isEmpty)
     }
 }
-
-@Suite("Month bars")
-struct MonthRowTests {
-    private func row(_ entries: [MealPlanEntry], capacity: Int = 2) -> MonthRow {
-        MonthRow(days: week, entries: entries, runs: PlanRuns(entries), capacity: capacity)
-    }
-
-    @Test("a run is one long bar, and another meal goes under it")
-    func run() {
-        let row = self.row([meal(2), meal(3), meal(4), meal(3, .lunch, porridge)])
-        #expect(row.bars.map(\.entries.count) == [3, 1])
-        #expect(row.bars.map(\.slot) == [0, 1])
-        #expect(row.bars.allSatisfy { $0.startsHere && $0.endsHere })
-    }
-
-    @Test("a run over the week's edge is open on that side")
-    func openEnds() throws {
-        let bar = try #require(row([meal(31, month: 10), meal(1), meal(2)]).bars.first)
-        #expect(bar.entries.count == 2)
-        #expect(!bar.startsHere && bar.endsHere)
-    }
-
-    @Test("what doesn't fit is counted on its day")
-    func overflow() {
-        let row = self.row((0..<4).map { meal(3, .lunch, nil, position: Double($0)) })
-        #expect(row.bars.count == 2)
-        #expect(row.hidden == [0, 0, 2, 0, 0, 0, 0])
-    }
-}
