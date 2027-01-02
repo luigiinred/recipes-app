@@ -38,9 +38,11 @@ struct FoundSaveButton: View {
                     .contentTransition(.symbolEffect(.replace))
                     .appFont(.headline)
                     .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
                     .frame(maxWidth: 420, minHeight: 52)
                     .foregroundStyle(slot.paper == nil ? band?.onBright.color ?? onAccent : band?.deep.color ?? accent)
                     .background(slot.paper == nil ? band?.bright.color ?? accent : PaperColor(hex: 0xFFF6E6).color(in: .light), in: Capsule())
+                    .geometryGroup()
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -237,11 +239,15 @@ struct FoundRecipePage: View {
     }
 
     private func open() async {
-        guard finds.recipe(for: found) == nil, read == nil else { return await loadPhoto() }
+        guard finds.recipe(for: found) == nil else {
+            play?.reads()
+            return await loadPhoto()
+        }
         startPlay()
         async let picture: Void = loadPhoto()
         do {
-            let read = if let reading { try await reading.result() } else { try await finds.read(found)() }
+            let isBack = read != nil
+            let read = if let read { read } else if let reading { try await reading.result() } else { try await finds.read(found)() }
             if isNews(read.recipe), reading == nil || read.isComplete {
                 play?.reads()
             } else {
@@ -249,7 +255,7 @@ struct FoundRecipePage: View {
                 try await play?.clears()
             }
             result = read
-            finished(.success(read))
+            if !isBack { finished(.success(read)) }
             try await play?.uncovers()
             withAnimation(Motion.settle) { isClear = true }
         } catch {
