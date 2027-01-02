@@ -45,7 +45,7 @@ private struct PageLink: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            PageDisc(icon: icon, size: 52).padding(.bottom, 6)
+            PageDisc(icon: icon, size: 52).lands(once: "page.\(title)").padding(.bottom, 6)
             Text(title).appFont(.footnote, weight: .semibold)
             if let count {
                 Text(count).appFont(.caption).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())

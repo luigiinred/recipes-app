@@ -20,7 +20,7 @@ struct UpNextRows<RecipeMenu: View>: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: columns), spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     VStack(spacing: 0) {
-                        row(item)
+                        row(item).slidesIn(once: "upNext.\(item.id)")
                         if index + columns < items.count { Divider().padding(.leading, 70) }
                     }
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))

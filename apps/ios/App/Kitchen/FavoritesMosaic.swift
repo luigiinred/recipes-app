@@ -63,6 +63,7 @@ struct FavoritesMosaic<RecipeMenu: View>: View {
         .recipeZoomSource(recipe.id, in: "favorite", cornerRadius: Radius.medium)
         .draggable(RecipeDragItem(id: recipe.id))
         .contextMenu { recipeMenu(recipe) }
+        .lands(once: "favorite.\(recipe.id)", tilt: -3)
     }
 }
 

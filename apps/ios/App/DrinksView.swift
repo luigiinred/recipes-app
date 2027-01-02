@@ -448,6 +448,7 @@ struct DrinkCard: View {
             .accessibilityLabel(favorite ? "Remove Favorite" : "Favorite")
         }
         .recipeZoomSource(drink.zoomID, in: place, cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
+        .lands(once: "drink.\(drink.id)", tilt: -3)
     }
 }
 
