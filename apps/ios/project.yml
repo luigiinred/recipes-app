@@ -92,7 +92,7 @@ targets:
     sources:
       - ShareExtension
       - App/Haptic.swift
-      - App/ImportProgressView.swift
+      - App/Import
       - App/RecipeEditorView.swift
       - App/IngredientEntryBar.swift
       - App/EmptyStateView.swift

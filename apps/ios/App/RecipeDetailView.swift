@@ -29,13 +29,15 @@ struct RecipeDetailView: View {
     var risesFromBelow = false
     /// Set on a recipe that isn't yours: who made it, and the one button that keeps it.
     var found: FoundSlot?
+    /// The page or video this recipe is being read from, while that plays.
+    var play: ImportPlay?
 
     @Environment(\.dismiss) private var dismiss
     @State private var editing = false
     @State private var shareThumbnail: CGImage?
     @State private var mealieURL: URL?
-    @State private var findingVideoRecipe = false
-    @StateObject private var videoReading = ImportProgressModel()
+    /// Reading your own saved video again.
+    @State private var finding: ImportPlay?
     @StateObject private var player = VideoPlayerController()
     @State private var findingTimestamps = false
     @State private var timestampMessage: String?
@@ -114,6 +116,7 @@ struct RecipeDetailView: View {
             }
         }
         .recipeTinted(pageTint)
+        .follows(finding)
         .collapsesSidebarWhenUnfolded()
         .task { if let resumesVideoAt, recipe.video != nil { player.play(from: resumesVideoAt) } }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
@@ -342,15 +345,19 @@ struct RecipeDetailView: View {
                 }
                 VStack(alignment: .leading, spacing: 24) {
                     if !tintedHero { header() }
-                    if recipe.isIdea {
-                        ideaNote
-                    } else {
-                        TwoPaneLayout(stackedSpacing: 32) {
-                            ingredientList
-                            if !recipe.steps.isEmpty { steps }
+                    VStack(alignment: .leading, spacing: 24) {
+                        if recipe.isIdea {
+                            ideaNote
+                        } else {
+                            TwoPaneLayout(stackedSpacing: 32) {
+                                ingredientList
+                                if !recipe.steps.isEmpty { steps }
+                            }
                         }
+                        footer
                     }
-                    footer
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .underPaper(importing)
                 }
                 .padding(24)
                 .frame(maxWidth: 900, alignment: .leading)
@@ -448,7 +455,7 @@ struct RecipeDetailView: View {
 
     private var photoColor: RecipeColor? { recipeColor ?? RecipeColorCache.color(for: recipe, preview: previewImage, in: library) }
 
-    private var pageColor: RecipeColor { showsPaper ? food.paper.recipeColor : photoColor ?? .cocoa }
+    private var pageColor: RecipeColor { found?.paper.map(\.color.recipeColor) ?? (showsPaper ? food.paper.recipeColor : photoColor ?? .cocoa) }
 
     /// The photo's or the paper's color for everything under it; nil where there's neither.
     private var pageTint: Color? { tintedHero || showsPaper ? palette.tint(pageColor) : nil }
@@ -496,8 +503,9 @@ struct RecipeDetailView: View {
                     .frame(maxWidth: 720, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { directionsHeight = $0 }
                 }
-                .environment(\.spine, grid.isShort ? .short : .wide)
                 .frame(width: grid.contentWidth, alignment: .leading)
+                .underPaper(importing, height: grid.isShort ? 220 : 300, columns: stacks ? nil : ImportColumns(side: grid.sideWidth, gutter: grid.gutter))
+                .environment(\.spine, grid.isShort ? .short : .wide)
                 .padding(.vertical, grid.isShort ? 24 : 32)
                 .frame(maxWidth: .infinity)
                 .padding(.leading, grid.insets.leading)
@@ -603,8 +611,12 @@ struct RecipeDetailView: View {
                     }
                     VStack(alignment: .leading, spacing: 28) {
                         if !tintedHero { header() }
-                        if !recipe.steps.isEmpty { steps }
-                        footer
+                        VStack(alignment: .leading, spacing: 28) {
+                            if !recipe.steps.isEmpty { steps }
+                            footer
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .underPaper(importing)
                     }
                     .padding(24)
                     .frame(maxWidth: 720, alignment: .leading)
@@ -636,7 +648,7 @@ struct RecipeDetailView: View {
                             .clipped()
                             .growsWhenPulled(from: .bottom, refreshes: false)
                     }
-                    ingredientList.padding(24).padding(.trailing, trailingInset)
+                    ingredientList.underPaper(importing, showsTape: false).padding(24).padding(.trailing, trailingInset)
                 }
             }
             .ignoresSafeArea(edges: .top)
@@ -664,7 +676,7 @@ struct RecipeDetailView: View {
     @ViewBuilder
     private var footer: some View {
         if !recipe.notes.isEmpty, found == nil {
-            section("Notes") { Text(recipe.notes).foregroundStyle(.secondary) }.padding(.top, 8)
+            section("Notes") { Text(recipe.notes).foregroundStyle(.secondary).uncovered(8) }.padding(.top, 8)
         }
         if let credit, !recipe.isIdea, found?.isReading != true {
             VStack(alignment: .leading, spacing: 4) {
@@ -675,8 +687,16 @@ struct RecipeDetailView: View {
                         .foregroundStyle(.tint)
                 }
             }
+            .uncovered(8)
         }
     }
+
+    private var importing: ImportPlay? { play ?? finding }
+
+    private var isFindingRecipe: Bool { finding.map { !$0.phase.isOpen } ?? false }
+
+    /// The reading still has to say what's in it, so its progress shows where the facts will be.
+    private var isUnread: Bool { isFindingRecipe || found != nil && play.map { !$0.phase.isOpen } ?? false }
 
     private var credit: FoundCredit? { found?.credit ?? FoundCredit(saved: recipe) }
 
@@ -725,6 +745,12 @@ struct RecipeDetailView: View {
         if previewSave != nil, let data = previewImage,
            let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: RecipeLibrary.thumbnailSize) {
             Image(decorative: image, scale: 1).resizable().scaledToFill()
+        } else if let paper = found?.paper {
+            Rectangle().fill(paper.color.fill).overlay {
+                FoodArt(paper.food, size: 190, angle: .degrees(-8)).lands().id(paper.food)
+                    .padding(.top, isBoxed ? 0 : topInset)
+                    .padding(.bottom, isBoxed ? 0 : Self.heroOverlap)
+            }
         } else if reservesArtwork {
             Color.secondary.opacity(0.12).background(pageStyle)
         } else {
@@ -789,7 +815,12 @@ struct RecipeDetailView: View {
                     .reading(found?.isTitled == false)
                 if found == nil { tagChips(onPhoto: onPhoto) }
             }
-            statsRow(onPhoto: onPhoto).reading(found?.isReading == true)
+            if isUnread, let importing {
+                ImportStatus(play: importing, wayOut: found?.openSite.map { ("Open Site", $0) }, note: found?.canLeave == true ? "You can leave. This keeps going." : nil, isOnColor: onPhoto)
+                    .transition(.opacity)
+            } else {
+                statsRow(onPhoto: onPhoto).reading(found?.isReading == true)
+            }
             if previewSave == nil, ratingStyle == .stars || recipe.rating != nil {
                 StarRatingView(rating: recipe.rating, emptyColor: onPhoto ? .white.opacity(0.6) : .secondary.opacity(0.5)) { value in
                     Haptic.tick.play()
@@ -799,10 +830,19 @@ struct RecipeDetailView: View {
             }
             if let found {
                 FoundSaveButton(slot: found, band: onPhoto ? pageColor : nil)
+                    .overlay(alignment: .bottom) {
+                        if isShort, let importing, importing.phase != .settled {
+                            // The page itself starts under the screen here, so its paper lies beside the photo.
+                            ImportStrips(source: importing.source, paper: Paper.oat.fill, isLaid: !importing.phase.isOpen && importing.phase != .opening || importing.phase == .recipe,
+                                         cut: importing.phase == .tape || importing.phase == .recipe ? 3 : 0, isGone: importing.phase == .nothing)
+                                .frame(height: 124)
+                                .alignmentGuide(.bottom) { $0[.top] - 16 }
+                        }
+                    }
             } else if previewSave == nil {
                 actionTiles(onPhoto: onPhoto)
             }
-            if !recipe.summary.isEmpty {
+            if !recipe.summary.isEmpty, !isUnread || found == nil {
                 Text(recipe.summary).appFont(.callout).foregroundStyle(onPhoto ? AnyShapeStyle(Self.bandDetail) : AnyShapeStyle(.secondary)).reading(found?.isReading == true)
             }
         }
@@ -917,22 +957,14 @@ struct RecipeDetailView: View {
                 .foregroundStyle(.secondary)
             if previewSave == nil {
                 if recipe.video != nil {
-                    // Finding one replaces this whole note, so it only ever ends here with nothing.
-                    Waiting(isWorking: findingVideoRecipe, hasFailed: !findingVideoRecipe, ending: PotMotion.closing) { since, ended in
-                        PotWaiting(title: "Looking for the recipe", detail: videoReading.foundText, found: videoReading.found, size: 200, since: since, ended: ended)
-                            .frame(maxWidth: .infinity)
-                    }
-                    Button(findingVideoRecipe ? "Looking…" : "Find the Recipe in This Video", systemImage: "sparkles") {
-                        findingVideoRecipe = true
-                        videoReading.reset()
-                        Task {
-                            await VideoRecipeFinder.findRecipe(for: recipe, in: library, progress: videoReading.report)
-                            findingVideoRecipe = false
-                        }
+                    Button("Find the Recipe in This Video", systemImage: "sparkles") {
+                        let play = ImportPlay(ImportProgressModel(), source: .video)
+                        finding = play
+                        Task { await VideoRecipeFinder.findRecipe(for: recipe, in: library, progress: play.progress.report) ? play.reads() : play.ends() }
                     }
                     .buttonStyle(.borderedProminent)
                     .foregroundStyle(Theme.onAccent)
-                    .disabled(findingVideoRecipe)
+                    .disabled(isFindingRecipe)
                 }
                 Button("Add Ingredients and Steps", systemImage: "pencil") { editing = true }
                     .buttonStyle(.bordered)
@@ -941,6 +973,7 @@ struct RecipeDetailView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
+        .uncovered()
     }
 
     private var ingredientList: some View {
@@ -985,6 +1018,7 @@ struct RecipeDetailView: View {
                 SectionHeader(title: title)
                 trailing()
             }
+            .uncovered()
             content()
         }
     }

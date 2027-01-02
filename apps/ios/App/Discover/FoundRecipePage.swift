@@ -10,7 +10,17 @@ struct FoundSlot {
     /// Off while even the title is still on its way.
     var isTitled = true
     var isOffline = false
+    /// What lies in the photo's place when none is coming.
+    var paper: Cutout?
+    /// The reading goes on without this page.
+    var canLeave = false
+    var openSite: (() -> Void)?
     let save: () -> Void
+
+    struct Cutout: Equatable {
+        let food: Food
+        let color: Paper
+    }
 }
 
 /// The one button on a found recipe: the dish's bright color on its photo, the accent on a plain page.
@@ -70,22 +80,24 @@ struct FoundRecipePage: View {
     @State private var photo: Data?
     @State private var triedPhoto = false
     @State private var failure: FoundRecipes.Failure?
-    @State private var isSlow = false
-    @State private var isStirring = false
+    @State private var play: ImportPlay?
+    /// A photo that came with the recipe waits for the paper to be out of its way.
+    @State private var isClear = false
     @State private var planning = false
     @State private var attempt = 0
 
-    init(found: FoundRecipe, reading: LinkReading? = nil, result: ImportResult? = nil, finished: @escaping (Result<ImportResult, Error>) -> Void = { _ in }) {
+    init(found: FoundRecipe, reading: LinkReading? = nil, result: ImportResult? = nil, play: ImportPlay? = nil, finished: @escaping (Result<ImportResult, Error>) -> Void = { _ in }) {
         self.found = found
         self.reading = reading
         self.finished = finished
         _result = State(initialValue: result)
+        _play = State(initialValue: play)
     }
 
     private var read: ImportResult? { found.entry.flatMap { loader.results[$0.id] } ?? result }
 
     /// The photo the post or the cookbook came with; a page that has none may bring one.
-    private var image: Data? { photo ?? read?.imageData }
+    private var image: Data? { photo ?? (play == nil || isClear ? read?.imageData : nil) }
 
     private var expectsPhoto: Bool {
         if case .cookbook(let source, let id) = found.origin { return discover.catalog(for: source)?.library.hasImage(id) == true }
@@ -105,6 +117,8 @@ struct FoundRecipePage: View {
         .animation(Motion.settle, value: read != nil)
         .animation(Motion.turn, value: mine?.id)
         .calmsMotion()
+        .follows(play, isWanted: isNews)
+        .onAppear(perform: startPlay)
         .task(id: attempt) { await open() }
         .onChange(of: Connection.shared.isOffline) { _, isOffline in
             guard !isOffline, failure == .offline else { return }
@@ -124,11 +138,16 @@ struct FoundRecipePage: View {
 
     private func page(_ mine: Recipe?) -> some View {
         let isReading = mine == nil && read == nil && failure == nil
+        let paper = mine == nil && image == nil ? cutout : nil
         return RecipeDetailView(
             recipe: mine ?? shown, previewSave: mine == nil ? {} : nil, previewImage: mine == nil ? image : nil, previewSaveInToolbar: false,
-            reservesArtwork: mine == nil && image == nil && expectsPhoto && failure == nil && !(triedPhoto && read != nil),
-            found: mine == nil ? FoundSlot(credit: found.credit, state: finds.state(of: found), isReading: isReading || failure == .offline,
-                                           isTitled: found.isTitled || !isReading, isOffline: failure == .offline, save: save) : nil
+            reservesArtwork: paper != nil || mine == nil && image == nil && expectsPhoto && failure == nil && !(triedPhoto && read != nil),
+            found: mine == nil ? FoundSlot(
+                credit: found.credit, state: finds.state(of: found), isReading: isReading && play == nil || failure == .offline,
+                isTitled: found.isTitled || !isReading || play?.progress.title != nil, isOffline: failure == .offline,
+                paper: paper, canLeave: reading == nil, openSite: found.address.map { url in { openURL(url) } }, save: save
+            ) : nil,
+            play: play
         )
         .toolbar {
             if mine == nil {
@@ -137,35 +156,41 @@ struct FoundRecipePage: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) {
-            if reading == nil, let entry = found.entry, ToastCenter.shared.current == nil {
-                ReadingStatus(model: loader.progress(for: entry), isReading: isReading, hasFailed: failure != nil, isBrief: true, openSite: openSite, isStirring: $isStirring)
-            } else if isReading, reading == nil, ToastCenter.shared.current == nil {
-                ReadingPill(openSite: openSite).transition(.opacity)
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let reading { ReadingStatus(model: reading.progress, isReading: isReading, hasFailed: failure != nil, isStirring: $isStirring) }
-        }
-        .environment(\.holdsShimmer, isStirring)
         .panel(isPresented: $planning) { PlanFoundSheet(found: found) }
     }
 
-    private var openSite: (() -> Void)? { isSlow ? found.address.map { url in { openURL(url) } } : nil }
+    /// The recipe's food, where no photo is expected.
+    private var cutout: FoundSlot.Cutout? {
+        if case .cookbook = found.origin { return nil }
+        guard !found.isVideo, !expectsPhoto || triedPhoto && read != nil else { return nil }
+        if let recipe = read?.recipe ?? play?.progress.recipe {
+            let food = FoodMatcher.match(recipe)
+            return .init(food: food, color: food.paper)
+        }
+        let title = found.isTitled ? found.title : play?.progress.title
+        let food = title.flatMap(FoodMatcher.food(named:))
+        return .init(food: food ?? .bowl, color: food?.paper ?? .tomato)
+    }
 
     private func save() {
         finds.save(found, read: reading.map { reading in { try await reading.result() } })
     }
 
-    /// What's known so far, in the shape of a whole recipe while the rest is on its way.
+    /// What's known so far, in the shape of a whole recipe where nothing lies over the rest.
     private var shown: Recipe {
-        if var recipe = read?.recipe {
+        if var recipe = read?.recipe ?? play?.progress.recipe {
+            if read == nil { recipe.id = found.zoomID }
             if recipe.sourceURL?.isEmpty != false { recipe.sourceURL = found.address?.absoluteString }
             return recipe
         }
-        var recipe = failure == nil || failure == .offline ? Recipe.placeholder : Recipe(title: found.title)
+        let isBlank = failure == .offline || failure == nil && play == nil
+        var recipe = isBlank ? Recipe.placeholder : Recipe(title: found.title)
         recipe.id = found.zoomID
-        if found.isTitled || failure != nil { recipe.title = found.title }
+        if found.isTitled || failure != nil {
+            recipe.title = found.title
+        } else {
+            recipe.title = play?.progress.title ?? Recipe.placeholder.title
+        }
         recipe.tags = []
         recipe.sourceURL = found.address?.absoluteString
         return recipe
@@ -197,21 +222,44 @@ struct FoundRecipePage: View {
         }
     }
 
+    /// Whether this page will show the recipe. A link's goes to the editor when parts are missing, or to the one you have.
+    private func isNews(_ recipe: Recipe) -> Bool {
+        guard !recipe.isIdea else { return false }
+        guard reading != nil, finds.recipe(for: found) == nil else { return true }
+        return library.recipe(at: recipe.sourceURL.flatMap(URL.init(string:))) == nil
+    }
+
+    /// A page or a video has something to cut away. A cookbook's recipe is only fetched.
+    private func startPlay() {
+        guard play == nil, read == nil, finds.recipe(for: found) == nil else { return }
+        guard let progress = reading?.progress ?? found.entry.map(loader.progress(for:)) else { return }
+        play = ImportPlay(progress, source: found.isVideo ? .video : .page)
+    }
+
     private func open() async {
         guard finds.recipe(for: found) == nil, read == nil else { return await loadPhoto() }
-        let slow = Task {
-            try? await Task.sleep(for: .seconds(6))
-            if !Task.isCancelled { withAnimation(Motion.turn) { isSlow = true } }
-        }
-        defer { slow.cancel() }
+        startPlay()
         async let picture: Void = loadPhoto()
         do {
             let read = if let reading { try await reading.result() } else { try await finds.read(found)() }
+            if isNews(read.recipe), reading == nil || read.isComplete {
+                play?.reads()
+            } else {
+                play?.ends()
+                try await play?.clears()
+            }
             result = read
             finished(.success(read))
+            try await play?.uncovers()
+            withAnimation(Motion.settle) { isClear = true }
         } catch {
-            guard reading == nil else { return finished(.failure(error)) }
             let reason = FoundRecipes.failure(error)
+            if reason != .cancelled {
+                play?.ends()
+                guard (try? await play?.clears()) != nil || play == nil else { return }
+            }
+            guard reading == nil else { return finished(.failure(error)) }
+            if reason == .offline { play = nil }
             if reason != .cancelled { failure = reason }
         }
         await picture
@@ -228,24 +276,5 @@ struct FoundRecipePage: View {
                   (response as? HTTPURLResponse).map({ $0.statusCode < 400 }) ?? true else { return }
             photo = data
         }
-    }
-}
-
-/// Says the recipe is on its way; after a while it offers the site itself.
-struct ReadingPill: View {
-    var openSite: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text("Reading the recipe").appFont(.subheadline, weight: .semibold)
-            if let openSite {
-                Button("Open Site", action: openSite).appFont(.subheadline, weight: .semibold).foregroundStyle(.tint).buttonStyle(.borderless)
-            }
-        }
-        .padding(.horizontal, 18)
-        .frame(minHeight: 44)
-        .glassEffect(.regular, in: Capsule())
-        .padding(.bottom, 16)
-        .accessibilityIdentifier("found.reading")
     }
 }

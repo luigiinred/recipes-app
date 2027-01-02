@@ -51,39 +51,3 @@ struct PaperButtonStyle: ButtonStyle {
             .contentShape(Rectangle())
     }
 }
-
-/// A pot being stirred with what it's doing underneath: import steps, a title and a way out.
-struct ImportLoadingView: View {
-    let title: String
-    var subtitle: String?
-    @ObservedObject var model: ImportProgressModel
-    var cancel: (() -> Void)?
-    @State private var opened = Date()
-    @Environment(\.isShortScreen) private var isShort
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = isShort ? AnyLayout(HStackLayout(spacing: 32)) : AnyLayout(VStackLayout(spacing: 18))
-        layout {
-            VStack(spacing: isShort ? 12 : 18) {
-                PotScene(size: isShort || typeSize.isAccessibilitySize ? 150 : 200, since: opened, found: model.found)
-                VStack(spacing: 6) {
-                    Text(title).appFont(.title2, weight: .bold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    if let subtitle {
-                        Text(subtitle).appFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2)
-                    }
-                }
-            }
-            VStack(spacing: 18) {
-                ImportProgressView(model: model)
-                    .padding(18)
-                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                if let cancel {
-                    Button("Cancel", action: cancel).buttonStyle(PaperButtonStyle(prominent: false))
-                }
-            }
-        }
-        .frame(maxWidth: isShort ? 660 : 380)
-        .padding(24)
-    }
-}

@@ -18,6 +18,7 @@ struct ImportURLView: View {
     @State private var errorMessage: String?
     @State private var offersAppleIntelligence = false
     @State private var isSaving = false
+    @State private var isLeaving = false
 
     init(reading: LinkReading? = nil, link: URL? = nil, importer: LinkReading.Importer? = nil, onReview: @escaping (ImportResult) -> Void, onOpen: @escaping (Recipe) -> Void) {
         _reading = State(initialValue: reading)
@@ -36,6 +37,8 @@ struct ImportURLView: View {
                         .onChange(of: library.found.state(of: found)) { _, state in
                             isSaving = state == .saving
                             guard case .saved(let id) = state, let recipe = library.recipe(id: id) else { return }
+                            guard !isLeaving else { return }
+                            isLeaving = true
                             onOpen(recipe)
                             dismiss()
                         }
@@ -138,16 +141,19 @@ struct ImportURLView: View {
     }
 
     private func openKnown(_ recipe: Recipe) {
+        isLeaving = true
         ToastCenter.shared.show("Already in My Recipes")
         onOpen(recipe)
         dismiss()
     }
 
     private func finished(_ outcome: Result<ImportResult, Error>) {
+        guard !isLeaving else { return }
         switch outcome {
         case .success(let result):
             if let known = library.recipe(at: result.recipe.sourceURL.flatMap(URL.init(string:))) { return openKnown(known) }
             guard !result.isComplete, !isSaving else { return }
+            isLeaving = true
             dismiss()
             onReview(result)
         case .failure(let error):

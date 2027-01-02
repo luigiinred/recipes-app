@@ -15,7 +15,7 @@ final class ShareModel: ObservableObject {
     @Published private(set) var host: String?
     /// The blog or channel behind a shared post or video, offered to follow beside the recipe.
     @Published private(set) var source: Source?
-    let progress = ImportProgressModel()
+    @Published private(set) var play: ImportPlay?
 
     private(set) var result: ImportResult?
     private(set) var recipeLibrary = RecipeLibrary(recipes: [])
@@ -28,6 +28,7 @@ final class ShareModel: ObservableObject {
             return
         }
         host = url.host?.replacingOccurrences(of: "www.", with: "")
+        play = ImportPlay(ImportProgressModel(), source: YouTubeImporter.videoID(from: url) == nil ? .page : .video)
         destination = await Task.detached {
             let inbox = ShareInbox.shared
             inbox?.adopt(Library(root: RecipeLocation.localRoot))
@@ -74,17 +75,23 @@ final class ShareModel: ObservableObject {
 
     private func importRecipe(from url: URL) async {
         do {
-            let result = try await RecipeImporter.importResult(from: url, progress: progress.report)
+            let result = try await RecipeImporter.importResult(from: url, progress: play?.progress.report)
             guard let destination else { return }
             let recipes = await Task.detached { destination.recipes() }.value
             self.result = result
             recipeLibrary = RecipeLibrary(recipes: recipes)
             if let existing = recipeLibrary.recipe(at: result.recipe.sourceURL.flatMap(URL.init(string:))) ?? recipeLibrary.recipe(at: url) {
+                play?.ends()
+                try await play?.clears()
                 state = .saved(existing, note: "It was already in My Recipes.")
             } else {
+                play?.reads()
+                try await play?.uncovers(after: 0.25)
                 state = .preview
             }
         } catch {
+            play?.ends()
+            try? await play?.clears()
             state = .failed(error.localizedDescription)
         }
     }
@@ -168,8 +175,10 @@ struct ShareView: View {
             switch model.state {
             case .loading:
                 ScrollView {
-                    ImportLoadingView(title: "Reading recipe…", subtitle: model.host, model: model.progress, cancel: cancel)
-                        .frame(maxWidth: .infinity)
+                    if let play = model.play {
+                        ImportLoadingView(title: "Reading recipe…", subtitle: model.host, play: play, cancel: cancel)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
