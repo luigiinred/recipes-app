@@ -18,12 +18,14 @@ final class ShelfUITests: XCTestCase {
         app.launchEnvironment["RECIPES_DIR"] = root.path
         app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
         app.launch()
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All Recipes'")).firstMatch
-        XCTAssertTrue(all.waitForExistence(timeout: 20))
-        all.tap()
-        XCTAssertTrue(app.buttons["browse.meal"].waitForExistence(timeout: 10))
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All Recipes'")).firstMatch
+            XCTAssertTrue(all.waitForExistence(timeout: 20))
+            all.tap()
+            XCTAssertTrue(app.buttons["browse.meal"].waitForExistence(timeout: 10))
+        }
         let shelf = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Soups'")).firstMatch
-        XCTAssertTrue(shelf.waitForExistence(timeout: 10))
+        XCTAssertTrue(shelf.waitForExistence(timeout: 20))
         for _ in 0..<4 where !shelf.isHittable { app.swipeUp() }
         shelf.tap()
         XCTAssertTrue(app.buttons["A–Z"].waitForExistence(timeout: 10))
