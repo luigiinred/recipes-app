@@ -12,7 +12,6 @@ struct ShelfPage: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     #endif
     @Environment(HomeBrowsing.self) private var browsing: HomeBrowsing?
-    @Environment(\.discover) private var scope
     @Environment(\.appearance) private var appearance
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -71,9 +70,7 @@ struct ShelfPage: View {
 
     var body: some View {
         Group {
-            if library.recipes.isEmpty, let scope {
-                DiscoverStatusView(catalog: scope.catalog)
-            } else if library.recipes.isEmpty {
+            if library.recipes.isEmpty {
                 EmptyLibraryView()
             } else {
                 GeometryReader { space in
@@ -86,11 +83,8 @@ struct ShelfPage: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .recipeActions(selection: $selection, findRecipes: scope == nil && !library.recipes.isEmpty
+        .recipeActions(selection: $selection, findRecipes: !library.recipes.isEmpty
             ? FindRecipesAction(title: sectionName, more: AnyView(shelfMenu)) { scanning = true } : nil)
-        .toolbar {
-            if scope != nil { ToolbarItem(placement: .primaryAction) { Menu { sortMenu } label: { Label("More", systemImage: "ellipsis") } } }
-        }
         .sensoryFeedback(.selection, trigger: section)
         .panel(item: $editing) { recipe in
             RecipeEditorView(recipe: recipe) { saved, image, steps in Task { await library.save(saved, image: image, steps: steps) } }
@@ -155,7 +149,7 @@ struct ShelfPage: View {
         let inset = space.safeAreaInsets
         return HStack(spacing: -Radius.page) {
             title
-                .padding(.bottom, inset.bottom + (scope == nil ? 44 : 0))
+                .padding(.bottom, inset.bottom + 44)
                 .padding(.leading, inset.leading)
                 .padding(.trailing, Radius.page)
                 .frame(maxHeight: .infinity, alignment: .bottomLeading)
@@ -204,7 +198,7 @@ struct ShelfPage: View {
         .padding(.bottom, 20)
         .frame(maxWidth: isShort ? .infinity : 460, alignment: .leading)
         .padding(.trailing, isShort || typeSize.isAccessibilitySize ? 0 : 132)
-        .shelfRootDrop(scope == nil)
+        .categoryRootDrop()
     }
 
     /// A row of sections, and one more for each section picked that has its own. Beside the band they wrap, having no full width to scroll across.
@@ -232,14 +226,12 @@ struct ShelfPage: View {
             .accessibilityLabel("All of \(parent.name)")
         ForEach(parent.children) { node in
             chip(node.name, path: node.path, isOn: CategoryTree.tag(section, isIn: node.path))
-                .categoryDragAndDrop(scope == nil ? node.path : nil, axis: .horizontal, cornerRadius: 18)
+                .categoryDragAndDrop(node.path, axis: .horizontal, cornerRadius: 18)
                 .contextMenu {
-                    if scope == nil {
-                        Button("Make It a Shelf", systemImage: "square.grid.2x2") {
-                            turn { section = shelf }
-                            $kinds.keepShelf(node.path, movedTo: nil)
-                            Task { await library.moveCategory(node.path, toParent: nil, before: nil) }
-                        }
+                    Button("Make It a Shelf", systemImage: "square.grid.2x2") {
+                        turn { section = shelf }
+                        $kinds.keepShelf(node.path, movedTo: nil)
+                        Task { await library.moveCategory(node.path, toParent: nil, before: nil) }
                     }
                 }
         }
@@ -276,7 +268,8 @@ struct ShelfPage: View {
                         .buttonStyle(.plain)
                         .contextMenu { recipeMenu(recipe) }
                     }
-                    .libraryRowActions(for: recipe, removingTagFrom: section, readOnly: scope != nil)
+                    .recipeSwipeActions(for: recipe, removingTagFrom: section)
+                    .draggable(RecipeDragItem(id: recipe.id))
                 }
             }
             .animation(reduceMotion ? Motion.reduced : Motion.turn, value: recipes.map(\.id))
@@ -294,7 +287,7 @@ struct ShelfPage: View {
                     }
                     .environment(\.recipeNotes, notes(recipe))
                     .buttonStyle(.plain)
-                    .recipeDrag(recipe, enabled: scope == nil)
+                    .draggable(RecipeDragItem(id: recipe.id))
                     .contextMenu { recipeMenu(recipe) }
                 }
             }
@@ -318,20 +311,16 @@ struct ShelfPage: View {
 
     @ViewBuilder
     private func recipeMenu(_ recipe: Recipe) -> some View {
-        if let scope {
-            DiscoverAddButton(catalog: scope.catalog, scope: scope, id: recipe.id)
-        } else {
-            RecipeQuickActions(recipe: recipe)
-            Button("Edit", systemImage: "pencil") {
-                #if os(macOS)
-                router.editRecipeID = recipe.id
-                selection = recipe.id
-                #else
-                editing = recipe
-                #endif
-            }
-            Button("Take Off \(sectionName)", systemImage: "tag.slash") { Task { await library.removeTags(recipe, in: section) } }
+        RecipeQuickActions(recipe: recipe)
+        Button("Edit", systemImage: "pencil") {
+            #if os(macOS)
+            router.editRecipeID = recipe.id
+            selection = recipe.id
+            #else
+            editing = recipe
+            #endif
         }
+        Button("Take Off \(sectionName)", systemImage: "tag.slash") { Task { await library.removeTags(recipe, in: section) } }
     }
 
     @ViewBuilder
@@ -401,10 +390,3 @@ struct ShelfPage: View {
     }
 }
 
-private extension View {
-    /// A section dropped on the shelf's name comes off it and becomes a shelf.
-    @ViewBuilder
-    func shelfRootDrop(_ isOn: Bool) -> some View {
-        if isOn { categoryRootDrop() } else { self }
-    }
-}

@@ -182,10 +182,6 @@ struct ShareCookbookSheet: View {
     }
 }
 
-private extension String {
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
-}
-
 #if os(iOS)
 private struct ActivitySheet: UIViewControllerRepresentable {
     let link: MealieLink
