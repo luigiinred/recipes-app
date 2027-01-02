@@ -50,13 +50,13 @@ struct WaitClockTests {
 @Suite("Moving paper")
 @MainActor
 struct MovingPaperTests {
-    @Test("what a post's reading found stays while the pot closes")
-    func progressStays() async throws {
+    @Test("a post read again starts with fresh progress")
+    func progressStartsOver() async throws {
         let entry = FeedEntry(title: "Soup", link: URL(string: "https://example.com/soup")!)
         let loader = FeedLoader(seed: [:]) { _ in ImportResult(recipe: Recipe(title: "Soup")) }
         let model = loader.progress(for: entry)
         _ = try await loader.recipe(for: entry)
-        #expect(loader.progress(for: entry) === model)
+        #expect(loader.progress(for: entry) !== model)
     }
 
     @Test("the fruit pulled over a dish isn't its color")
