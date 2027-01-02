@@ -34,6 +34,10 @@ struct CookModeView: View {
         recipeColor ?? recipe.flatMap { RecipeColorCache.color(for: $0, in: library) } ?? .cocoa
     }
 
+    private var reflection: PhotoReflection? {
+        recipe.flatMap { palette.reflection(of: $0, isVideo: $0.video != nil, color: recipeColor ?? RecipeColorCache.color(for: $0, in: library), in: library) }
+    }
+
     private var tint: Color? { hasBand ? palette.tint(color, on: colorScheme == .dark ? .cookbookNight : .cookbookPaper) : nil }
 
     /// Over its own recipe's page, Cook Mode comes in itself: the color holds at the top and the steps slide up under it.
@@ -140,7 +144,7 @@ struct CookModeView: View {
             .safeAreaInset(edge: .top, spacing: 0) { titleView.frame(maxWidth: .infinity).padding(.vertical, 12) }
             .safeAreaInset(edge: .bottom, spacing: 0) { stepBar }
             #endif
-            .background { if hasBand { palette.band(color).opacity(isRising ? 0 : 1).ignoresSafeArea() } }
+            .background { if hasBand { ReflectedPhoto(band: palette.band(color), reflection: reflection).opacity(isRising ? 0 : 1).ignoresSafeArea() } }
             #if os(iOS)
             .containerBackground(showsPageBeneath ? Color.clear : canvas, for: .navigation)
             #endif
