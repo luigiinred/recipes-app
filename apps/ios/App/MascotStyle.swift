@@ -6,7 +6,7 @@ import AppKit
 #endif
 
 extension Color {
-    /// The warm page color behind the mascots: cream by day, a dark cocoa by night.
+    /// The warm page color behind welcome and import pages: cream by day, a dark cocoa by night.
     static var paper: Color {
         #if os(iOS)
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.11, green: 0.09, blue: 0.08, alpha: 1) : UIColor(red: 0.99, green: 0.97, blue: 0.93, alpha: 1) })
@@ -52,51 +52,38 @@ struct PaperButtonStyle: ButtonStyle {
     }
 }
 
-/// The tomato in the middle with its friends on either side.
-struct MascotCluster: View {
-    var height: CGFloat = 170
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: -height * 0.12) {
-            MascotView(character: .potato, scene: .idle, height: height * 0.62, phase: 0.35)
-            MascotView(character: .tomato, scene: .wave, height: height)
-                .zIndex(1)
-            VStack(spacing: -height * 0.06) {
-                MascotView(character: .lemon, scene: .idle, height: height * 0.5, phase: 0.6)
-                MascotView(character: .chili, scene: .idle, height: height * 0.5, phase: 0.15)
-            }
-        }
-    }
-}
-
-/// A character tossing veggies with what it is doing underneath: import steps, a title and a way out.
+/// A pot being stirred with what it's doing underneath: import steps, a title and a way out.
 struct ImportLoadingView: View {
     let title: String
     var subtitle: String?
     @ObservedObject var model: ImportProgressModel
     var cancel: (() -> Void)?
-    var mascotHeight: CGFloat = 170
-    /// Who is cooking, and where in the loop to hold them, for previews and snapshots.
-    var character: MascotCharacter?
-    var mascotFrozenAt: Double?
+    @State private var opened = Date()
+    @Environment(\.isShortScreen) private var isShort
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(spacing: 18) {
-            MascotLoader(height: mascotHeight, character: character, frozenAt: mascotFrozenAt)
-            VStack(spacing: 6) {
-                Text(title).appFont(.title2, weight: .bold).multilineTextAlignment(.center)
-                if let subtitle {
-                    Text(subtitle).appFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2)
+        let layout = isShort ? AnyLayout(HStackLayout(spacing: 32)) : AnyLayout(VStackLayout(spacing: 18))
+        layout {
+            VStack(spacing: isShort ? 12 : 18) {
+                PotScene(size: isShort || typeSize.isAccessibilitySize ? 150 : 200, since: opened, found: model.found)
+                VStack(spacing: 6) {
+                    Text(title).appFont(.title2, weight: .bold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    if let subtitle {
+                        Text(subtitle).appFont(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2)
+                    }
                 }
             }
-            ImportProgressView(model: model)
-                .padding(18)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            if let cancel {
-                Button("Cancel", action: cancel).buttonStyle(PaperButtonStyle(prominent: false))
+            VStack(spacing: 18) {
+                ImportProgressView(model: model)
+                    .padding(18)
+                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                if let cancel {
+                    Button("Cancel", action: cancel).buttonStyle(PaperButtonStyle(prominent: false))
+                }
             }
         }
-        .frame(maxWidth: 380)
+        .frame(maxWidth: isShort ? 660 : 380)
         .padding(24)
     }
 }

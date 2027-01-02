@@ -11,26 +11,31 @@ extension View {
 /// Fades the content's one copy as a band sweeps across, so overlapping shapes never draw twice.
 private struct Shimmer: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var sweeping = false
+    @Environment(\.holdsShimmer) private var isHeld
 
     func body(content: Content) -> some View {
         if reduceMotion {
             content
         } else {
-            content
-                .mask {
-                    GeometryReader { geometry in
-                        LinearGradient(
-                            stops: [.init(color: .black.opacity(0.55), location: 0.35), .init(color: .black, location: 0.5), .init(color: .black.opacity(0.55), location: 0.65)],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                        .frame(width: geometry.size.width * 3)
-                        .offset(x: sweeping ? 0 : -geometry.size.width * 2)
-                    }
-                    .ignoresSafeArea()
-                }
-                .onAppear { withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) { sweeping = true } }
+            content.mask { if isHeld { Color.black.opacity(0.7).ignoresSafeArea() } else { Sweep() } }
         }
+    }
+}
+
+private struct Sweep: View {
+    @State private var sweeping = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            LinearGradient(
+                stops: [.init(color: .black.opacity(0.55), location: 0.35), .init(color: .black, location: 0.5), .init(color: .black.opacity(0.55), location: 0.65)],
+                startPoint: .leading, endPoint: .trailing
+            )
+            .frame(width: geometry.size.width * 3)
+            .offset(x: sweeping ? 0 : -geometry.size.width * 2)
+        }
+        .ignoresSafeArea()
+        .onAppear { withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) { sweeping = true } }
     }
 }
 

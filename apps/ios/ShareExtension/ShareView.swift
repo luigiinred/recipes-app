@@ -231,7 +231,7 @@ struct ShareView: View {
                 }
             case .saving:
                 VStack(spacing: 8) {
-                    ProgressView().controlSize(.large)
+                    WorkingIcon(symbol: nil, isWorking: true, size: 48)
                     Text("Saving…").appFont(.title3, weight: .bold)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

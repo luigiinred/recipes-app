@@ -35,6 +35,7 @@ struct RecipeDetailView: View {
     @State private var shareThumbnail: CGImage?
     @State private var mealieURL: URL?
     @State private var findingVideoRecipe = false
+    @StateObject private var videoReading = ImportProgressModel()
     @StateObject private var player = VideoPlayerController()
     @State private var findingTimestamps = false
     @State private var timestampMessage: String?
@@ -916,10 +917,16 @@ struct RecipeDetailView: View {
                 .foregroundStyle(.secondary)
             if previewSave == nil {
                 if recipe.video != nil {
+                    // Finding one replaces this whole note, so it only ever ends here with nothing.
+                    Waiting(isWorking: findingVideoRecipe, hasFailed: !findingVideoRecipe, ending: PotMotion.closing) { since, ended in
+                        PotWaiting(title: "Looking for the recipe", detail: videoReading.foundText, found: videoReading.found, size: 200, since: since, ended: ended)
+                            .frame(maxWidth: .infinity)
+                    }
                     Button(findingVideoRecipe ? "Looking…" : "Find the Recipe in This Video", systemImage: "sparkles") {
                         findingVideoRecipe = true
+                        videoReading.reset()
                         Task {
-                            await VideoRecipeFinder.findRecipe(for: recipe, in: library)
+                            await VideoRecipeFinder.findRecipe(for: recipe, in: library, progress: videoReading.report)
                             findingVideoRecipe = false
                         }
                     }

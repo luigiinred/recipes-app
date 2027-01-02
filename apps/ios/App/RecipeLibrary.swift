@@ -14,6 +14,11 @@ struct LoadProgress: Equatable {
     var total: Int
 }
 
+extension RecipeLibrary {
+    /// The first read from iCloud, when it's long enough to be worth counting out.
+    var countedLoad: LoadProgress? { loadProgress.flatMap { isFirstRead && !isLoaded && $0.total >= 100 ? $0 : nil } }
+}
+
 struct StepImageChanges {
     var added: [UUID: Data] = [:]
     var removed: [UUID] = []
@@ -112,7 +117,7 @@ final class RecipeLibrary: ObservableObject {
     init(
         recipes: [Recipe], mealPlan: [MealPlanEntry] = [], upNextNotes: [UpNextNote] = [], groceries: [GroceryItem] = [], feeds: [Feed] = [], categoryOrder: [String] = [],
         images: [UUID: Data] = [:], stepImages: [UUID: Data] = [:], isICloud: Bool = true, remindersStatus: RemindersStatus = .unavailable,
-        isLoaded: Bool = true, waitingCount: Int = 0
+        isLoaded: Bool = true, waitingCount: Int = 0, firstRead: LoadProgress? = nil
     ) {
         cache = nil
         photos = RecipePhotos(cache: nil, keepsAll: true)
@@ -126,6 +131,8 @@ final class RecipeLibrary: ObservableObject {
         self.isICloud = isICloud
         self.isLoaded = isLoaded
         self.waitingCount = waitingCount
+        loadProgress = firstRead
+        isFirstRead = firstRead != nil
         for (id, data) in images {
             guard let image = RecipeImageProcessing.thumbnail(from: data, maxPixelSize: Self.thumbnailSize) else { continue }
             photos.add(image, for: id, stamp: .distantPast)
@@ -949,9 +956,9 @@ final class RecipeLibrary: ObservableObject {
         await perform { try $0.eraseAll() }
     }
 
-    func exportJSON() async throws -> Data {
+    func exportJSON(progress: @escaping @Sendable (LoadProgress) -> Void = { _ in }) async throws -> Data {
         guard let library = await openedLibrary() else { throw RecipeError.invalid("The library isn't ready yet.") }
-        return try await Task.detached { try library.export().jsonData() }.value
+        return try await Task.detached { try library.export { progress(LoadProgress(done: $0, total: $1)) }.jsonData() }.value
     }
 
     /// Puts a change on screen before it's written, so a drop lands at once; the reload after the write confirms it.

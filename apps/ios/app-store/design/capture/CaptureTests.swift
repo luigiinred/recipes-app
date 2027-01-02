@@ -46,7 +46,6 @@ final class CaptureTests: XCTestCase {
     let sourceID = UUID()
     func shoot(_ scene: String, _ view: some View, phone: AnyView? = nil, size: CGSize? = nil, stack: Bool = false, step: Int = 3, plan: [MealPlanEntry]? = nil, discover: Bool = false) {
         let only = ProcessInfo.processInfo.environment["CAPTURE_ONLY"]
-        MascotCast.deterministic = true
         for canvas in canvases() where only == nil || only == canvas.name {
             let burrata = recipe("Burrata in Tomato Sauce"), (feedList, loader) = feeds()
             let library = RecipeLibrary(recipes: set.recipes, mealPlan: plan ?? set.plan, groceries: set.groceries, feeds: feedList, images: set.images, stepImages: set.stepImages, remindersStatus: .synced(now))
@@ -60,7 +59,7 @@ final class CaptureTests: XCTestCase {
                 .environmentObject(CookSession(current: burrata.id, stepIndex: [burrata.id: step]))
                 .environmentObject(TimerCenter(seed: [CookTimer(label: "Burrata · step 2", duration: 1200, endsAt: now.addingTimeInterval(443))]))
                 .environmentObject(AppRouter()).environmentObject(MealieSyncController(previewing: .disconnected)).environmentObject(shared)
-                .environment(\.referenceDate, now).appTheme().defaultAppStorage(SampleData.defaults)
+                .environment(\.referenceDate, now).environment(\.stillTime, 1.05).appTheme().defaultAppStorage(SampleData.defaults)
                 .scrollEdgeEffectHidden(true, for: .all)
             let shown = size ?? canvas.size
             #if os(iOS)

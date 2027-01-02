@@ -146,6 +146,7 @@ struct EmptyLibraryView: View {
             RecipeRowsSkeleton()
                 .padding(.top, 16)
                 .accessibilityHidden(true)
+                .environment(\.holdsShimmer, library.countedLoad != nil)
                 .overlay(alignment: .top) { if library.isFirstRead { syncStatus.padding(.top, 72) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -153,6 +154,7 @@ struct EmptyLibraryView: View {
 
     private var syncStatus: some View {
         VStack(spacing: 6) {
+            if let load = library.countedLoad { CarrotCount(done: load.done, total: load.total, size: 200).padding(.bottom, 6) }
             Text("Syncing recipes…").appFont(.headline)
             if let detail = progressDetail {
                 Text(detail)
@@ -318,7 +320,9 @@ private struct RecipeActionsModifier: ViewModifier {
     @State private var showingFileImporter = false
     @State private var showingScanner = false
     @State private var draft: ScanDraft?
-    @State private var progressMessage: String?
+    @State private var scanning: Task<Void, Never>?
+    @State private var page = (number: 0, of: 0)
+    @State private var hasRead = false
     @State private var scanError: String?
 
     func body(content: Content) -> some View {
@@ -363,13 +367,8 @@ private struct RecipeActionsModifier: ViewModifier {
         .environment(\.addRecipeItems, AnyView(addItems))
         .environment(\.addRecipe, AddRecipeAction(pasteLink: { showingImport = true }, scan: startScan, importSample: { sample = ($0, $1); showingImport = true }))
         .overlay {
-            if let progressMessage {
-                VStack(spacing: 4) {
-                    MascotLoader(height: 120)
-                    Text(progressMessage).appFont(.headline)
-                }
-                .padding(20)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+            Waiting(isWorking: scanning != nil, hasFailed: !hasRead, ending: PotMotion.closing) { since, ended in
+                ScanWaiting(page: page.number, of: page.of, since: since, ended: ended) { scanning?.cancel(); scanning = nil }
             }
         }
         .toolbar {
@@ -442,7 +441,7 @@ private struct RecipeActionsModifier: ViewModifier {
             DocumentScanner(
                 onFinish: { images in
                     showingScanner = false
-                    scan { try RecipeScanner.recognizeText(in: images) }
+                    scan { reading in try RecipeScanner.recognizeText(in: images) { reading($0, images.count) } }
                 },
                 onCancel: { showingScanner = false }
             )
@@ -451,10 +450,11 @@ private struct RecipeActionsModifier: ViewModifier {
         #endif
         .fileImporter(isPresented: $showingFileImporter, allowedContentTypes: [.image, .pdf]) { result in
             guard case .success(let url) = result else { return }
-            scan {
+            scan { reading in
                 let accessing = url.startAccessingSecurityScopedResource()
                 defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-                return try RecipeScanner.recognizeText(in: try RecipeScanner.images(from: url))
+                let images = try RecipeScanner.images(from: url)
+                return try RecipeScanner.recognizeText(in: images) { reading($0, images.count) }
             }
         }
         .alert("Couldn't Scan", isPresented: Binding(get: { scanError != nil }, set: { if !$0 { scanError = nil } })) {
@@ -501,17 +501,22 @@ private struct RecipeActionsModifier: ViewModifier {
         }
     }
 
-    private func scan(_ recognize: @escaping @Sendable () throws -> String) {
-        progressMessage = "Reading recipe…"
-        Task {
-            let result = await Task.detached { Result { try recognize() } }.value
-            progressMessage = nil
+    private func scan(_ recognize: @escaping @Sendable (_ reading: @escaping @Sendable (Int, Int) -> Void) throws -> String) {
+        (page, hasRead) = ((0, 0), false)
+        scanning = Task {
+            let work = Task.detached {
+                Result { try recognize { number, count in Task { @MainActor in page = (number, count) } } }
+            }
+            let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+            guard !Task.isCancelled else { return }
+            scanning = nil
             switch result {
             case .success(let text):
                 let recipe = RecipeTextParser.parse(text)
                 if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     scanError = "No text found."
                 } else {
+                    hasRead = true
                     let complete = !recipe.title.isEmpty && !recipe.ingredients.isEmpty && !recipe.steps.isEmpty
                     draft = ScanDraft(recipe: recipe.standardized(), text: text,
                                       notice: complete ? nil : "Only part of a recipe was read. Tap Edit to fill in the rest.")
@@ -520,6 +525,24 @@ private struct RecipeActionsModifier: ViewModifier {
                 scanError = error.localizedDescription
             }
         }
+    }
+}
+
+/// A photo or PDF being read, and a way out of it.
+struct ScanWaiting: View {
+    let page: Int
+    let of: Int
+    let since: Date
+    var ended: Date?
+    let stop: () -> Void
+
+    var body: some View {
+        PotWaiting(title: "Reading the recipe", detail: of > 1 ? "Page \(page) of \(of)" : nil, size: 200, since: since, ended: ended) {
+            Button("Stop", action: stop).buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        }
+        .padding(24)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .padding(20)
     }
 }
 

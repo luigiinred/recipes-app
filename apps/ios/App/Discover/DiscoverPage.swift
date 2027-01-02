@@ -101,7 +101,7 @@ struct DiscoverPage: View {
     private var page: some View {
         Group {
             if layout == .swipe, !library.feeds.isEmpty, selected == .all {
-                OneAtATime(hidden: hiddenPosts)
+                OneAtATime(hidden: hiddenPosts, refresh: refresh)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         // Touching the safe area, a sideways scroll view insets its content by the bar's height.
                         names(margin: 20).padding(.top, 1).padding(.bottom, 8)
@@ -118,7 +118,6 @@ struct DiscoverPage: View {
         #endif
         .toolbar { ToolbarItem(placement: .primaryAction) { more } }
         .navigationDestination(isPresented: $findingSites) { FindSitesPage() }
-        .refreshable { await refresh() }
         .onAppear { if hidden == nil { hidden = loader.viewed.ids } }
         .onChange(of: selected) { category = .all }
         .onChange(of: router.cookbook, initial: true) { _, id in
@@ -151,6 +150,7 @@ struct DiscoverPage: View {
                     .padding(.bottom, 20)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .fruitRefreshable { await refresh() }
                 .frame(width: left)
                 Color.clear.frame(width: gap)
                 ScrollView {
@@ -160,6 +160,7 @@ struct DiscoverPage: View {
                     }
                     .padding(.bottom, 24)
                 }
+                .fruitRefreshable { await refresh() }
                 .frame(maxWidth: .infinity)
             }
         } else {
@@ -173,6 +174,7 @@ struct DiscoverPage: View {
                 .padding(.top, shape == .short ? 0 : 8)
                 .padding(.bottom, 24)
             }
+            .fruitRefreshable { await refresh() }
             .onChange(of: shape == .short, initial: true) { isShort = $1 }
         }
     }
@@ -663,6 +665,7 @@ private struct OneAtATime: View {
     @EnvironmentObject private var loader: FeedLoader
     @AppStorage(AppSettings.Key.feedMarkViewed) private var markMode = FeedMarkMode.onClose
     let hidden: Set<String>
+    let refresh: () async -> Void
     @State private var position: String?
 
     var body: some View {
@@ -696,6 +699,7 @@ private struct OneAtATime: View {
         .scrollPosition(id: $position)
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
+        .fruitRefreshable { await refresh() }
         .onChange(of: position) { old, new in
             // The position starts unset on the first page.
             guard markMode != .manual, let old = old ?? finds.first?.id, old != Self.endID, let new,

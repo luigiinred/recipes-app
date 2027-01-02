@@ -128,7 +128,6 @@ func assertPageSnapshots<Page: View>(
     column: UInt = #column
 ) {
     guard isPinnedOSVersion() else { return }
-    MascotCast.deterministic = true
     RecipeColorCache.remember(RecipeColor(hue: 25, chroma: 0.12), for: SampleData.videoRecipe, in: SampleData.library())
     _ = sampleReflections
     UserDefaults.standard.set(true, forKey: AppSettings.Key.recentlyViewedStartsOff)
@@ -137,7 +136,7 @@ func assertPageSnapshots<Page: View>(
     #endif
     let content = inNavigationStack ? AnyView(NavigationStack { page }) : AnyView(page)
     // The offscreen renderer can't draw the glass scroll-edge effect; it paints those areas black.
-    let root = AnyView(content.withSampleEnvironment()).hidingScrollEdgeEffect()
+    let root = AnyView(content.environment(\.stillTime, 1.05).withSampleEnvironment()).hidingScrollEdgeEffect()
 
     func snapshotName(_ parts: String?...) -> String {
         ([name] + parts).compactMap { $0 }.joined(separator: "-")

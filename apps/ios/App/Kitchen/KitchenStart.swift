@@ -19,11 +19,11 @@ struct KitchenStart: View {
         if !library.isLoaded, library.errorMessage != nil {
             EmptyLibraryView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !library.isLoaded || library.waitingCount > 0 {
-            KitchenLoading(message: waitingLine, pages: pages, margin: margin)
-                .refreshable { await refresh() }
+            KitchenLoading(message: waitingLine, load: isOffline ? nil : library.countedLoad, pages: pages, margin: margin)
+                .fruitRefreshable { await refresh() }
                 .task { for await path in NWPathMonitor() { isOffline = path.status == .unsatisfied } }
         } else {
-            GeometryReader { space in first(space) }.refreshable { await refresh() }
+            GeometryReader { space in first(space) }.fruitRefreshable(fruit: .watermelon) { await refresh() }
         }
     }
 
@@ -107,6 +107,7 @@ private struct KitchenLoading: View {
     @Environment(\.referenceDate) private var referenceDate
     @Environment(\.dynamicTypeSize) private var typeSize
     let message: String?
+    let load: LoadProgress?
     let pages: [HomeSection]
     let margin: CGFloat
 
@@ -137,6 +138,7 @@ private struct KitchenLoading: View {
             }
         }
         .scrollEdgeEffectHidden(true, for: .top)
+        .environment(\.holdsShimmer, load != nil)
     }
 
     private var rest: some View {
@@ -151,8 +153,11 @@ private struct KitchenLoading: View {
         ZStack(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: 12) {
                 Spacer()
-                ForEach([90.0, 260, 190], id: \.self) { width in
-                    Capsule().fill(.well).frame(maxWidth: width, minHeight: width == 260 ? 32 : 18, maxHeight: width == 260 ? 32 : 18)
+                // The carrot stands where these would.
+                if load == nil {
+                    ForEach([90.0, 260, 190], id: \.self) { width in
+                        Capsule().fill(.well).frame(maxWidth: width, minHeight: width == 260 ? 32 : 18, maxHeight: width == 260 ? 32 : 18)
+                    }
                 }
                 if message != nil { Color.clear.frame(height: 40) }
             }
@@ -164,7 +169,11 @@ private struct KitchenLoading: View {
             .loadingPlaceholder()
             .accessibilityHidden(message != nil)
             if let message {
-                Text(message).appFont(.headline).monospacedDigit().contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true).padding(margin).padding(.leading, leading).padding(.trailing, trailing)
+                VStack(alignment: .leading, spacing: 12) {
+                    if let load { CarrotCount(done: load.done, total: load.total) }
+                    Text(message).appFont(.headline).monospacedDigit().contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(margin).padding(.leading, leading).padding(.trailing, trailing)
             }
         }
         .frame(minHeight: height)

@@ -87,7 +87,7 @@ struct DeveloperToolsView: View {
             }
             Spacer()
             switch statuses[source.id] {
-            case .running: ProgressView().controlSize(.small)
+            case .running: WorkingIcon(symbol: nil, isWorking: true).accessibilityLabel("Importing")
             case .saved: Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
             case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             case nil: Image(systemName: "plus.circle").foregroundStyle(.secondary)

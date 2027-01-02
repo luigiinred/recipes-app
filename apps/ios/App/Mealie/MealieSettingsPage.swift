@@ -307,7 +307,7 @@ struct MealieServerPage: View {
 
     private var isSyncing: Bool { mealie.status == .syncing }
 
-    /// One row starts a sync and shows how the last one went; its arrows turn while a sync runs.
+    /// One row starts a sync and shows how the last one went; its arrows become sliced fruit while a sync runs.
     private var syncRow: some View {
         Button {
             guard !isSyncing else { return }
@@ -320,8 +320,7 @@ struct MealieServerPage: View {
                     Text(isSyncing ? "Syncing…" : "Sync Now")
                         .contentTransition(.numericText())
                 } icon: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .symbolEffect(.rotate, options: .repeat(.continuous), isActive: isSyncing)
+                    WorkingIcon(symbol: "arrow.triangle.2.circlepath", isWorking: isSyncing)
                 }
             }
         }

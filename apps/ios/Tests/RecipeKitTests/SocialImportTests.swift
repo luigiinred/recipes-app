@@ -107,4 +107,11 @@ final class SocialImportTests: XCTestCase {
         XCTAssertEqual(recipe.ingredients, ["2 cans beans", "1 cup stock"])
         XCTAssertEqual(recipe.steps, [#"Simmer the "beans"."#])
     }
+
+    func testAnIngredientIsNamedWhateverItsNumber() {
+        let source = SocialPostImporter.words("Crush the tomatoes, then add an onion.")
+        XCTAssertTrue(SocialPostImporter.isNamed("2 cups crushed tomatoes", in: source))
+        XCTAssertTrue(SocialPostImporter.isNamed("3 onions", in: source))
+        XCTAssertFalse(SocialPostImporter.isNamed("1 lb beef", in: source))
+    }
 }

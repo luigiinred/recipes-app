@@ -164,10 +164,10 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
         if case .beside(let side, let fold) = arrangement {
             beside(shown, space, side: side, fold: fold)
         } else {
-            scroll {
+            scroll(inset: leads ? space.safeAreaInsets.top : 0, fruit: leads ? shown.page?.look.pulledFruit : nil) {
                 if leads {
                     top(shown, style: style(arrangement, space), width: space.size.width + bar, insets: space.safeAreaInsets, room: room(space))
-                        .overlay(alignment: .top) { statusShade(shown.page?.look) }
+                        .overlay(alignment: .top) { if let look = shown.page?.look, look.food == nil { StatusShade() } }
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).maxY < space.safeAreaInsets.top + Radius.page } action: { isPastTop = $0 }
                 }
                 VStack(alignment: .leading, spacing: KitchenSpace.section) {
@@ -224,26 +224,16 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
     /// Before a theme sets one, the page is the system's background, which has to be drawn where the dish's color runs behind it.
     private var canvas: AnyShapeStyle { appearance.canvas.map(AnyShapeStyle.init) ?? AnyShapeStyle(.background) }
 
-    private func scroll(@ViewBuilder content: () -> some View) -> some View {
+    private func scroll(inset: CGFloat, fruit: SliceMotion.Fruit? = nil, @ViewBuilder content: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content() }
         }
         .modifier(KeptScroll(browsing: browsing))
-        .refreshable {
+        .fruitRefreshable(inset: inset, fruit: fruit) {
             await refresh()
             choosePages(keepingPlace: true)
         }
         .swipeActionsOutsideLists()
-    }
-
-    /// Darkens the photo behind the clock and bar buttons, whatever is in it.
-    @ViewBuilder
-    private func statusShade(_ look: DishLook?) -> some View {
-        if let look, look.food == nil {
-            LinearGradient(colors: [.black.opacity(0.36), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 90)
-                .visualEffect { content, proxy in content.offset(y: -max(proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)) }
-                .allowsHitTesting(false)
-        }
     }
 
     private var title: some View {
@@ -265,7 +255,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicators(.hidden)
-                    .overlay(alignment: .top) { statusShade(shown.page?.look) }
+                    .overlay(alignment: .top) { if let look = shown.page?.look, look.food == nil { StatusShade() } }
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
@@ -281,7 +271,7 @@ struct KitchenView<Other: View, RecipeMenu: View>: View {
             }
             .frame(width: side)
             if fold > 0 { Color.clear.frame(width: fold) } else if !leads { Divider() }
-            scroll {
+            scroll(inset: space.safeAreaInsets.top) {
                 VStack(alignment: .leading, spacing: fold > 0 ? KitchenSpace.section : KitchenSpace.shortSection) {
                     ForEach(Array(rest.enumerated()), id: \.element.id) { index, block in
                         self.block(block, shown, .beside(side, fold: fold), linkBesideTitle: index == 0)
@@ -441,5 +431,16 @@ private struct KeptScroll: ViewModifier {
                 isBack = true
             }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, offset in if isBack { browsing.kitchenOffset = offset } }
+    }
+}
+
+/// Darkens the photo behind the clock and bar buttons, whatever is in it.
+private struct StatusShade: View {
+    @Environment(\.refreshRoom) private var room
+
+    var body: some View {
+        LinearGradient(colors: [.black.opacity(0.36), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 90)
+            .visualEffect { [room] content, proxy in content.offset(y: -max(proxy.frame(in: .scrollView(axis: .vertical)).minY + room, 0)) }
+            .allowsHitTesting(false)
     }
 }

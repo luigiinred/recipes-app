@@ -13,6 +13,10 @@ struct SmartPlanSheet: View {
     @State private var suggestions: [PlanSuggestion] = []
     @State private var usedAppleIntelligence = false
 
+    @State private var picked: [PlanSuggestion] = []
+    @State private var openSlots = 0
+    @State private var planning: Task<Void, Never>?
+
     private enum Phase { case options, working, review }
 
     private var calendar: Calendar { AppSettings.calendar(weekStart: weekStartSetting) }
@@ -25,10 +29,17 @@ struct SmartPlanSheet: View {
             Group {
                 switch phase {
                 case .options: options
-                case .working: working
+                case .working: Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).themedCanvas()
                 case .review: review
                 }
             }
+            .overlay {
+                Waiting(isWorking: phase == .working, ending: PotMotion.closing) { since, ended in
+                    PotWaiting(title: "Planning your week", detail: pickedText, found: picked.compactMap { library.recipe(id: $0.recipeID) }.map(FoodMatcher.match),
+                               since: since, ended: ended) { SegmentBar(done: picked.count, total: openSlots).frame(maxWidth: 220) }
+                }
+            }
+            .onDisappear { planning?.cancel() }
             .panelTitle("Smart Plan")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -84,29 +95,10 @@ struct SmartPlanSheet: View {
         .formStyle(.grouped)
     }
 
-    /// The review list's shape while the plan is being worked out.
-    private var working: some View {
-        ThemedList {
-            Section {
-                Label("Planning your week…", systemImage: "sparkles").appFont(.footnote).foregroundStyle(.secondary)
-            }
-            ForEach(0..<4, id: \.self) { _ in
-                Section(header: Text("Wednesday, November 4")) {
-                    ForEach(Meal.allCases.filter(meals.contains), id: \.self) { meal in
-                        HStack(spacing: 12) {
-                            Image(systemName: meal.symbol).frame(width: 24)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("A recipe for this meal").appFont(.body)
-                                Text(meal.title).appFont(.caption)
-                            }
-                        }
-                        .loadingPlaceholder()
-                    }
-                }
-                .redacted(reason: .placeholder)
-            }
-        }
-        .allowsHitTesting(false)
+    private var pickedText: String? {
+        guard openSlots > 0 else { return nil }
+        let one = meals.count == 1 ? meals.first?.title.lowercased() ?? "meal" : "meal"
+        return "\(picked.count) of \(openSlots) \(openSlots == 1 ? one : one == "lunch" ? "lunches" : one + "s")"
     }
 
     private var review: some View {
@@ -159,9 +151,10 @@ struct SmartPlanSheet: View {
                           isFavorite: $0.isFavorite || ($0.rating ?? 0) >= 4, isQueued: $0.wantToCook)
         }
         let request = PlanRequest(days: dayKeys, meals: Meal.allCases.filter(meals.contains), recipes: candidates, taken: taken)
-        phase = .working
-        Task {
-            let result = await SmartPlanner.suggest(request)
+        (picked, openSlots, phase) = ([], request.openSlots, .working)
+        planning = Task {
+            let result = await SmartPlanner.suggest(request) { meal in Task { @MainActor in picked.append(meal) } }
+            guard !Task.isCancelled else { return }
             suggestions = result.suggestions
             usedAppleIntelligence = result.usedAppleIntelligence
             phase = .review

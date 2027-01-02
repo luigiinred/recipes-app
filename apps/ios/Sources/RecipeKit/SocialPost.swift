@@ -31,7 +31,7 @@ enum SocialPostImporter {
     static func importResult(
         progress: ImportProgress?, fetch: () async throws -> SocialPost
     ) async throws -> ImportResult {
-        progress?(.plan(["Finding the post and captions", "Reading the recipe", "Writing it up with the on-device model", "Downloading the photo"]))
+        progress?(.plan(["Finding the post and captions", "Reading the recipe", SlowImportStep.writing, "Downloading the photo"]))
         TranscriptRecipeExtractor.prewarm()
         progress?(.began(0))
         let post = try await fetch()
@@ -50,7 +50,7 @@ enum SocialPostImporter {
             progress?(.skipped(2))
         } else {
             progress?(.began(2))
-            switch await TranscriptRecipeExtractor.run(title: recipe.title, transcript: source) {
+            switch await TranscriptRecipeExtractor.run(title: recipe.title, transcript: source, found: { progress?(.found($0)) }) {
             case .extracted(let extracted):
                 if let extracted = grounded(extracted, in: source) { (recipe, complete) = build(from: post, extracted: extracted) }
             case .unavailable(let status): aiNote = status.explanation
@@ -76,16 +76,19 @@ enum SocialPostImporter {
 
     /// Given only a teaser, the model makes up a recipe, so most ingredients must be named in the source.
     static func isGrounded(_ extracted: TranscriptRecipeExtractor.Extracted, in source: String) -> Bool {
-        func words(_ text: String) -> [String] {
-            text.lowercased().split { !$0.isLetter }.map(String.init).filter { $0.count > 2 }
-        }
-        let sourceWords = Set(words(source))
-        let named = extracted.ingredients.filter { ingredient in
-            words(Ingredient(parsing: ingredient).item).contains { word in
-                sourceWords.contains(word) || sourceWords.contains(word + "s") || (word.hasSuffix("s") && sourceWords.contains(String(word.dropLast())))
-            }
-        }
+        let sourceWords = words(source)
+        let named = extracted.ingredients.filter { isNamed($0, in: sourceWords) }
         return named.count >= 2 && named.count * 2 > extracted.ingredients.count
+    }
+
+    static func words(_ text: String) -> Set<String> {
+        Set(text.lowercased().split { !$0.isLetter }.map(String.init).filter { $0.count > 2 })
+    }
+
+    static func isNamed(_ ingredient: String, in sourceWords: Set<String>) -> Bool {
+        words(Ingredient(parsing: ingredient).item).contains { word in
+            sourceWords.contains(word) || sourceWords.contains(word + "s") || (word.hasSuffix("s") && sourceWords.contains(String(word.dropLast())))
+        }
     }
 
     /// Nil when the recipe is made up; otherwise the recipe without the amounts its source never gives.

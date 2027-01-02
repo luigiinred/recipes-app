@@ -59,7 +59,6 @@ struct FoundRecipePage: View {
     @EnvironmentObject private var loader: FeedLoader
     @EnvironmentObject private var discover: DiscoverController
     @Environment(\.openURL) private var openURL
-    @Environment(\.verticalSizeClass) private var height
     @AppStorage(AppSettings.Key.feedMarkViewed) private var markMode = FeedMarkMode.onClose
     @AppStorage(AppSettings.Key.feedReader) private var opensInReader = true
     let found: FoundRecipe
@@ -72,6 +71,7 @@ struct FoundRecipePage: View {
     @State private var triedPhoto = false
     @State private var failure: FoundRecipes.Failure?
     @State private var isSlow = false
+    @State private var isStirring = false
     @State private var planning = false
     @State private var attempt = 0
 
@@ -138,23 +138,20 @@ struct FoundRecipePage: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if isReading, reading == nil, ToastCenter.shared.current == nil {
-                ReadingPill(openSite: isSlow ? found.address.map { url in { openURL(url) } } : nil).transition(.opacity)
+            if reading == nil, let entry = found.entry, ToastCenter.shared.current == nil {
+                ReadingStatus(model: loader.progress(for: entry), isReading: isReading, hasFailed: failure != nil, isBrief: true, openSite: openSite, isStirring: $isStirring)
+            } else if isReading, reading == nil, ToastCenter.shared.current == nil {
+                ReadingPill(openSite: openSite).transition(.opacity)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if isReading, let reading {
-                ImportProgressBar(model: reading.progress)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
-                    .frame(maxWidth: height == .compact ? 300 : 480)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
-                    .frame(maxWidth: .infinity, alignment: height == .compact ? .leading : .center)
-                    .transition(.opacity)
-            }
+            if let reading { ReadingStatus(model: reading.progress, isReading: isReading, hasFailed: failure != nil, isStirring: $isStirring) }
         }
+        .environment(\.holdsShimmer, isStirring)
         .panel(isPresented: $planning) { PlanFoundSheet(found: found) }
     }
+
+    private var openSite: (() -> Void)? { isSlow ? found.address.map { url in { openURL(url) } } : nil }
 
     private func save() {
         finds.save(found, read: reading.map { reading in { try await reading.result() } })

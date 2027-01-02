@@ -1,7 +1,7 @@
 # onboarding Specification
 
 ## Purpose
-A welcome tour introduces the app and helps the user import a first recipe, and a cast of animated food mascots gives empty, loading and welcome screens their character. Both run in the app on iPhone, iPad and Mac; the mascots also appear in the Share extension.
+A welcome tour introduces the app and helps the user import a first recipe, and cut-paper animations show that it is working. Both run in the app on iPhone, iPad and Mac; the animations also appear in the Share extension.
 
 ## Requirements
 
@@ -71,37 +71,25 @@ The system SHALL show the first saved tour recipe on the Make it yours page with
 - **WHEN** the user taps Add to Up Next on the Make it yours page
 - **THEN** the recipe joins Up Next and the button reads "In Up Next"
 
-### Requirement: Mascot characters and scenes
-The system SHALL draw four mascot characters (tomato, potato, lemon, chili) and decorative produce (basil, garlic, broccoli, carrot, pea pod, red pepper) at runtime from rigged SVG artwork bundled with the app, animating them in looping scenes: idle, wave, hop, sour (lemon only; other characters hop), stir-fry in a wok, holding an empty wok, and paging through or writing in a book. Mascots are hidden from VoiceOver.
+### Requirement: Moving paper while the app works
+The system SHALL show cut-paper animations while it works, in the app and in the Share extension: a stirring pot for importing a link, reading a scan, finding a video's recipe and Smart Plan; sliced fruit for pull to refresh and for rows and buttons that work; and a carrot cut by a real count for exporting and for a first read of 100 or more recipes from iCloud. They are hidden from VoiceOver, which reads the words beside them. Results and taps never wait for them.
 
-#### Scenario: Animated by default
-- **GIVEN** Reduce Motion is off
-- **WHEN** a screen with a mascot is shown
-- **THEN** the mascot plays its scene in a loop
+#### Scenario: Importing a link
+- **WHEN** an import is running
+- **THEN** a pot is stirred above the import progress, and ingredients fall in only as they are really read
+
+#### Scenario: A short wait
+- **WHEN** a wait ends within 0.4 seconds
+- **THEN** no animation is shown
+
+#### Scenario: Stopped or failed
+- **WHEN** work is stopped or comes to nothing
+- **THEN** the pot fades away without its lid landing
 
 ### Requirement: Reduce Motion
-The system SHALL hold every mascot and produce decoration on a single still frame, chosen per scene, when Reduce Motion is on.
+The system SHALL hold the pot still, fade between opened fruits, and cut the carrot without moving the knife when Reduce Motion is on.
 
 #### Scenario: Reduce Motion on
 - **GIVEN** Reduce Motion is turned on
-- **WHEN** an empty state with a waving mascot is shown
-- **THEN** the mascot is drawn still, mid-wave
-
-### Requirement: Loading mascots
-The system SHALL show a mascot tossing veggies in a wok while something loads: importing a link in the app or the Share extension, reading a scan, Smart Plan, and the first library load ("Syncing recipes…"). Loading and empty-state mascots pick a random character, never the same one twice in a row.
-
-#### Scenario: Importing a link
-- **WHEN** the user pastes a recipe link and the import is running
-- **THEN** a mascot stir-frying in a wok is shown above the import progress
-
-#### Scenario: Different face each time
-- **WHEN** two loading screens appear one after another
-- **THEN** they show different characters
-
-### Requirement: Empty-state mascots
-The system SHALL show a mascot with a title and message on empty screens: no recipes yet, an empty collection or category, the Search tab before typing, an empty Up Next, an empty grocery list, cook mode with nothing to cook, and Smart Plan with nothing to plan (the lemon, puckering at something sour). The welcome tour shows the tomato waving among its friends on its first and last pages.
-
-#### Scenario: Empty library
-- **GIVEN** the library has loaded with no recipes
-- **WHEN** the recipe list is shown
-- **THEN** a waving mascot appears over "No recipes yet"
+- **WHEN** a scan is being read
+- **THEN** the pot is drawn still

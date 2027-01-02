@@ -15,6 +15,11 @@ final class SmartPlannerTests: XCTestCase {
         XCTAssertEqual(plan.map(\.recipeID), [queued.id, loved.id])
     }
 
+    func testOpenSlotsLeaveOutTakenOnes() {
+        let request = PlanRequest(days: days, meals: [.lunch, .dinner], recipes: [], taken: [PlanRequest.slotKey(days[1], .dinner)])
+        XCTAssertEqual(request.openSlots, 5)
+    }
+
     func testRotationNeverRepeatsARecipeWithinADay() {
         let request = PlanRequest(days: ["2026-10-12"], meals: [.lunch, .dinner], recipes: [recipe("Only")])
         XCTAssertEqual(SmartPlanner.rotation(request).count, 1)

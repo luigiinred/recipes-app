@@ -168,6 +168,7 @@ struct NextMealPage {
                            other: another.map { id in
                                .init(title: "Another", kind: .run {
                                    Haptic.tick.play()
+                                   browsing.tosses += 1
                                    withAnimation(motion) { browsing.kitchenIdea = id }
                                }, hint: "Shows another recipe")
                            },
@@ -186,6 +187,8 @@ struct DishLook {
     var reflection: PhotoReflection?
     /// Whether the words, and the status bar over them, are light.
     var isDark = true
+    /// An orange is lost on most dishes, and a melon on green ones.
+    var pulledFruit = SliceMotion.Fruit.watermelon
     var tilt: Angle = .zero
     var dishID = ""
 }
@@ -197,6 +200,7 @@ extension DishLook {
             let known = RecipeColorCache.color(for: recipe, in: library), color = known ?? .cocoa
             self.init(band: palette.band(color), label: .white, button: color.bright.color, quietButton: .white.opacity(0.13), onButton: color.onBright.color,
                       reflection: library.hasImage(recipe.id) ? palette.reflection(of: recipe, color: known, in: library) : nil, dishID: dish.id)
+            if let known, (90..<180).contains(OKLCH(known.deep).hue) { pulledFruit = .orange }
         } else {
             self.init(food: dish.recipe.map(FoodMatcher.match) ?? FoodMatcher.food(named: dish.dishName) ?? .bowl, scheme: scheme)
             tilt = (dish.recipe?.id ?? dish.entry?.id).map(Food.tilt) ?? .zero
@@ -208,5 +212,6 @@ extension DishLook {
         let paper = food.paper, fill = paper.fill.color(in: scheme)
         self.init(band: fill, label: paper.label, button: paper.label, quietButton: paper.isDark ? .black.opacity(0.18) : .white.opacity(0.3),
                   onButton: fill, food: food, isDark: paper.isDark)
+        if paper == .pea || paper == .basil { pulledFruit = .orange }
     }
 }

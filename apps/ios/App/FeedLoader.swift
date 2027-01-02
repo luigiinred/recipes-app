@@ -21,7 +21,8 @@ final class FeedLoader: ObservableObject {
     private var fresh: Set<String> = []
     private var lastOfflineRefresh: Date?
     private let fetches: Bool
-    private let read: @Sendable (URL) async throws -> ImportResult
+    private let read: LinkReading.Importer
+    private var readings: [String: ImportProgressModel] = [:]
     private var reading: [String: Task<ImportResult, Error>] = [:]
     private let cache = FeedCache.standard
     private let viewedStore: ViewedPostsStore?
@@ -39,10 +40,14 @@ final class FeedLoader: ObservableObject {
     init(seed: [String: State]? = nil, results: [String: ImportResult] = [:], viewed: ViewedPosts = ViewedPosts(),
          read: (@Sendable (URL) async throws -> ImportResult)? = nil) {
         fetches = seed == nil
-        self.read = read ?? (seed == nil ? { try await RecipeImporter.importResult(from: $0) } : { _ in
-            try await Task.sleep(for: .seconds(3600))
-            throw CancellationError()
-        })
+        self.read = if let read { { url, _ in try await read(url) } } else if seed == nil {
+            { try await RecipeImporter.importResult(from: $0, progress: $1) }
+        } else {
+            { _, _ in
+                try await Task.sleep(for: .seconds(3600))
+                throw CancellationError()
+            }
+        }
         viewedStore = fetches ? .standard : nil
         self.viewed = viewedStore?.load() ?? viewed
         states = seed ?? [:]
@@ -55,12 +60,22 @@ final class FeedLoader: ObservableObject {
     func recipe(for entry: FeedEntry) async throws -> ImportResult {
         if let result = results[entry.id] { return result }
         if let running = reading[entry.id] { return try await running.value }
-        let task = Task { [read] in try await read(entry.link) }
+        let model = progress(for: entry), report = model.report
+        model.reset()
+        let task = Task { [read] in try await read(entry.link, report) }
         reading[entry.id] = task
         defer { reading[entry.id] = nil }
         let result = try await task.value
         results[entry.id] = result
         return result
+    }
+
+    /// How far a post's recipe has come. Kept once it's read, as the pot is still closing on what was found.
+    func progress(for entry: FeedEntry) -> ImportProgressModel {
+        if let known = readings[entry.id] { return known }
+        let model = ImportProgressModel()
+        readings[entry.id] = model
+        return model
     }
 
     func load(_ feed: Feed, force: Bool = false) async {

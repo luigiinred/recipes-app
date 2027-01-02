@@ -41,9 +41,7 @@ private struct ImportPreviewChrome: ViewModifier {
                     Button(action: edit) { Label("Edit", systemImage: "pencil").padding(.horizontal, 6) }
                         .buttonStyle(.glass)
                     Button(action: save) {
-                        Group {
-                            if isSaving { ProgressView() } else { Label("Save Recipe", systemImage: "checkmark") }
-                        }
+                        Label { Text(isSaving ? "Saving" : "Save Recipe") } icon: { WorkingIcon(symbol: "checkmark", isWorking: isSaving, isOnRed: true) }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent)

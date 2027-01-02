@@ -3,7 +3,7 @@ import Foundation
 extension RecipeImporter {
     /// Reads a recipe off a page that has no recipe data, with the on-device language model.
     public static func importResultWithAppleIntelligence(from url: URL, progress: ImportProgress? = nil) async throws -> ImportResult {
-        progress?(.plan(["Fetching the page", "Reading it with Apple Intelligence", "Downloading the photo"]))
+        progress?(.plan(["Fetching the page", SlowImportStep.readingPage, "Downloading the photo"]))
         let status = AppleIntelligence.status
         guard status.isAvailable else { throw RecipeError.invalid(status.explanation) }
         TranscriptRecipeExtractor.prewarm()
@@ -15,7 +15,7 @@ extension RecipeImporter {
         let title = pageTitle(fromHTML: html) ?? url.host ?? "Recipe"
         let text = visibleText(fromHTML: html)
         let extracted: TranscriptRecipeExtractor.Extracted
-        switch await TranscriptRecipeExtractor.run(title: title, transcript: text, material: .webPage) {
+        switch await TranscriptRecipeExtractor.run(title: title, transcript: text, material: .webPage, found: { progress?(.found($0)) }) {
         case .extracted(let value): extracted = value
         case .unavailable(let status): throw RecipeError.invalid(status.explanation)
         case .failed(let reason): throw RecipeError.invalid("Apple Intelligence couldn't read a recipe from this page. \(reason)")

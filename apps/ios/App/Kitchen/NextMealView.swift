@@ -45,6 +45,7 @@ struct NextMealView: View {
         KitchenBand(style: style, look: look, insets: insets, margin: margin, room: room) { words } photo: {
             if let recipe = dish.recipe { RecipeImageView(recipe: recipe).recipeZoomSource(recipe.id, in: "next", cornerRadius: 0) }
         } open: { open() }
+        .overlay { if dish.ideaID != nil { TossScene(size: 200, tosses: browsing.tosses).offset(y: -44) } }
     }
 
     // MARK: Words

@@ -12,6 +12,12 @@ final class ImportProgressModel: ObservableObject {
     }
 
     @Published private(set) var steps: [Step] = []
+    /// What the on-device model has read so far, and how many ingredients that is.
+    @Published private(set) var found: [Food] = []
+    @Published private(set) var foundCount = 0
+
+    /// The on-device model is working, which can take a while.
+    var isWriting: Bool { steps.contains { $0.state == .running && SlowImportStep.titles.contains($0.title) } }
 
     var fraction: Double {
         guard !steps.isEmpty else { return 0 }
@@ -22,6 +28,7 @@ final class ImportProgressModel: ObservableObject {
 
     func reset() {
         steps = []
+        (found, foundCount) = ([], 0)
     }
 
     /// Safe to call from any thread; events apply in order on the main actor.
@@ -38,6 +45,9 @@ final class ImportProgressModel: ObservableObject {
             case .began(let index): set(index, .running)
             case .finished(let index): set(index, .done)
             case .skipped(let index): set(index, .skipped)
+            case .found(let ingredient):
+                foundCount += 1
+                if let food = FoodMatcher.food(named: ingredient) { found.append(food) }
             }
         }
     }
@@ -61,6 +71,7 @@ struct ImportProgressView: View {
                     icon(for: step.state)
                         .frame(width: 22, height: 22)
                     Text(step.title)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(step.state == .waiting || step.state == .skipped ? Color.secondary : Color.primary)
                     Spacer(minLength: 0)
                 }
@@ -76,7 +87,7 @@ struct ImportProgressView: View {
     private func icon(for state: ImportProgressModel.State) -> some View {
         switch state {
         case .waiting: Image(systemName: "circle").foregroundStyle(.tertiary)
-        case .running: ProgressView().controlSize(.small)
+        case .running: Image(systemName: "circle.dotted").foregroundStyle(accent)
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(accent).symbolEffect(.bounce, value: state)
         case .skipped: Image(systemName: "minus.circle").foregroundStyle(.tertiary)
         }

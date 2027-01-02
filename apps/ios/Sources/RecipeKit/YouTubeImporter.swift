@@ -43,7 +43,7 @@ public enum YouTubeImporter {
 
     public static func importResult(from url: URL, progress: ImportProgress? = nil) async throws -> ImportResult {
         guard let id = videoID(from: url) else { throw RecipeError.invalid("That isn't a YouTube video link.") }
-        progress?(.plan(["Finding the video and captions", "Reading the recipe", "Writing it up with the on-device model", "Downloading the photo"]))
+        progress?(.plan(["Finding the video and captions", "Reading the recipe", SlowImportStep.writing, "Downloading the photo"]))
         TranscriptRecipeExtractor.prewarm()
         progress?(.began(0))
         let video = try await fetchVideo(id: id)
@@ -58,7 +58,7 @@ public enum YouTubeImporter {
         var aiNote: String?
         if !complete, let transcript = video.transcript, AppleIntelligence.status.isAvailable {
             progress?(.began(2))
-            switch await TranscriptRecipeExtractor.run(title: video.title, transcript: transcript) {
+            switch await TranscriptRecipeExtractor.run(title: video.title, transcript: transcript, found: { progress?(.found($0)) }) {
             case .extracted(let extracted):
                 if let extracted = SocialPostImporter.grounded(extracted, in: transcript) { (recipe, complete) = build(from: video, extracted: extracted) }
             case .unavailable(let status): aiNote = status.explanation
