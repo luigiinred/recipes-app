@@ -20,12 +20,16 @@ struct ImportStatus: View {
         return progress.writingText ?? (progress.steps.first { $0.state == .running } ?? progress.steps.last { $0.state == .done })?.title ?? (play.source == .video ? "Opening the video" : "Opening the page")
     }
 
+    /// The words without their count, which ticks over in place.
+    private var stage: String { words.filter { !$0.isNumber }.replacingOccurrences(of: "ingredients", with: "ingredient") }
+
     var body: some View {
         let done = isOnColor ? AnyShapeStyle(.white) : AnyShapeStyle(accent), rest = isOnColor ? AnyShapeStyle(.white.opacity(0.3)) : AnyShapeStyle(Color.primary.opacity(0.14))
         VStack(alignment: .leading, spacing: 8) {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
             layout {
-                Text(words).appFont(.subheadline, weight: .semibold).contentTransition(.opacity)
+                Text(words).appFont(.subheadline, weight: .semibold).accessibilityAddTraits(.updatesFrequently)
+                    .contentTransition(.numericText()).id(stage).transition(.swap)
                 if let wayOut, play.isSlow, !progress.isWriting {
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Button(action: wayOut.action) {
@@ -65,7 +69,7 @@ private struct ImportCover: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if showsTape, play.hasTape {
-                CaptionTape(source: play.progress.sourceLines, ingredients: play.progress.ingredients, steps: play.progress.written, isDone: play.phase != .tape, columns: columns)
+                CaptionTape(source: play.progress.sourceLines, ingredients: play.progress.ingredients, steps: play.progress.written, isDone: play.phase.isOpen, columns: columns)
             }
             ImportPaper(play: play)
                 .frame(maxWidth: columns == nil ? 640 : .infinity)
@@ -112,7 +116,12 @@ private struct FollowsReading: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .animation(Motion.settle, value: play?.phase)
             .onChange(of: play?.progress.isWriting, initial: true) { _, writing in if writing == true { play?.writes() } }
+            .onChange(of: play?.isSlow) { _, slow in
+                guard slow == true, let play, !play.progress.isWriting else { return }
+                AccessibilityNotification.Announcement(play.source == .video ? "This video is slow." : "This site is slow.").post()
+            }
             .onChange(of: play?.progress.doneCount) { play?.moved() }
             .onChange(of: play?.progress.written.count) { play?.moved() }
             .onChange(of: play?.progress.ingredients.count) { _, count in
@@ -162,6 +171,6 @@ private struct Uncovered: ViewModifier {
         content
             .opacity(isUnderPaper ? 0 : 1)
             .offset(y: isUnderPaper && !reduceMotion ? -8 : 0)
-            .animation(isUnderPaper ? nil : reduceMotion ? Motion.reduced.delay(0.2) : Motion.settle.delay(0.14 + 0.045 * Double(min(order, 8))), value: isUnderPaper)
+            .animation(isUnderPaper ? nil : reduceMotion ? Motion.reduced.delay(0.2) : Motion.settle.delay(0.2 + 0.045 * Double(min(order, 8))), value: isUnderPaper)
     }
 }

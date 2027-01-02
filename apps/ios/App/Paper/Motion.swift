@@ -10,6 +10,15 @@ enum Motion {
     /// The dial winding to its time.
     static let wind = Animation.spring(response: 0.6, dampingFraction: 0.82)
     static let reduced = Animation.easeInOut(duration: 0.2)
+    /// Words leaving before others take their place.
+    static let out = Animation.easeOut(duration: 0.12)
+}
+
+extension AnyTransition {
+    /// One set of words goes before the next comes, so the two are never read on top of each other.
+    static var swap: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.18).delay(0.12)), removal: .opacity.animation(Motion.out))
+    }
 }
 
 extension View {

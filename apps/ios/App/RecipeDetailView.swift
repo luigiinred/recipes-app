@@ -837,13 +837,16 @@ struct RecipeDetailView: View {
                     .tracking(-0.4)
                     .accessibilityAddTraits(.isHeader)
                     .reading(found?.isTitled == false)
+                    .id(recipe.title)
+                    .transition(.swap)
                 if found == nil { tagChips(onPhoto: onPhoto) }
             }
             if isUnread, let importing {
                 ImportStatus(play: importing, wayOut: found?.openSite.map { ("Open Site", $0) }, note: found?.canLeave == true ? "You can leave. This keeps going." : nil, isOnColor: onPhoto)
-                    .transition(.opacity)
+                    .transition(.swap)
             } else {
                 statsRow(onPhoto: onPhoto).reading(found?.isReading == true)
+                    .transition(.swap)
             }
             if previewSave == nil, ratingStyle == .stars || recipe.rating != nil {
                 StarRatingView(rating: recipe.rating, emptyColor: onPhoto ? .white.opacity(0.6) : .secondary.opacity(0.5)) { value in
@@ -989,6 +992,8 @@ struct RecipeDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium))
         .uncovered()
+        // Fading out, it would show through the recipe that takes its place.
+        .transition(.identity)
     }
 
     private var ingredientList: some View {

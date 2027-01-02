@@ -266,13 +266,13 @@ struct OnboardingView: View {
         }
         importing = source
         failures[source.id] = nil
-        let play = ImportPlay(ImportProgressModel(), source: .page)
+        let play = ImportPlay(ImportProgressModel(), source: source.kind == .video ? .video : .page)
         self.play = play
         importTask = Task {
             do {
                 let result = try await RecipeImporter.importResult(from: source.url, progress: play.progress.report)
                 play.reads()
-                try await play.uncovers(after: 0.25)
+                try await play.uncovers(after: ImportMoment.passing)
                 reviewing = draft(from: result)
             } catch {
                 if !Task.isCancelled { failures[source.id] = error.localizedDescription }

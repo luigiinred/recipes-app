@@ -17,13 +17,17 @@ struct ImportProgressSnapshotTests {
     private func page(_ entry: FeedEntry, _ progress: ImportProgressModel, source: ImportSource, opened: TimeInterval) -> some View {
         let play = ImportPlay(progress, source: source, at: Date(timeIntervalSinceNow: -opened))
         if progress.isWriting { play.writes(at: Date(timeIntervalSinceNow: -1)) }
-        return FoundRecipePage(found: FoundRecipe(entry: entry, feed: SampleData.feeds[0]), play: play)
+        let endless = FeedLoader(seed: [:]) { _ in
+            try await Task.sleep(for: .seconds(600))
+            throw CancellationError()
+        }
+        return FoundRecipePage(found: FoundRecipe(entry: entry, feed: SampleData.feeds[0]), play: play).environmentObject(endless)
     }
 
     @Test("a page under its clutter")
     func paper() {
         let model = progress(["Fetching the page", "Reading the recipe", "Downloading photos"], done: 1)
-        assertPageSnapshots(of: page(SampleData.feedEntries[0], model, source: .page, opened: 1))
+        assertPageSnapshots(of: page(SampleData.feedEntries[1], model, source: .page, opened: 1))
     }
 
     @Test("a video's captions, with what's been cut out of them")
@@ -31,7 +35,7 @@ struct ImportProgressSnapshotTests {
         let model = progress(["Finding the video and captions", "Reading the recipe", "Writing it up with the on-device model", "Downloading the photo"], done: 2)
         model.apply(.source(["so today it's shakshuka, all in one pan", "start with two tablespoons of olive oil", "then one onion, sliced nice and thin", "and a red pepper same thing", "let that go for about ten minutes", "now three cloves of garlic and a teaspoon of cumin"]))
         for line in ["2 tbsp olive oil", "1 onion, sliced", "1 red pepper"] { model.apply(.found(line)) }
-        assertPageSnapshots(of: page(SampleData.feedEntries[0], model, source: .video, opened: 5))
+        assertPageSnapshots(of: page(SampleData.feedEntries[1], model, source: .video, opened: 5))
     }
 
     @Test("a sheet reading a link")

@@ -28,8 +28,12 @@ struct ImportMoment: Equatable {
     static let landing: TimeInterval = 0.35
     /// The soonest paper that landed for nothing leaves again.
     static let brief: TimeInterval = 1.2
-    static let leaving: TimeInterval = 1.2
-    static let falling: TimeInterval = 0.8
+    /// From the cut until every strip has left.
+    static let leaving: TimeInterval = 1.6
+    /// From the cut until nothing is in the way on a phone.
+    static let falling: TimeInterval = 1.1
+    /// From the cut until another page may take this one's place, with the paper well on its way down.
+    static let passing: TimeInterval = 0.6
     static let slow: TimeInterval = 6
 
     let opened: Date

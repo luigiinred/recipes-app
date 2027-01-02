@@ -36,7 +36,7 @@ struct ImportStrips: View {
             for _ in 0..<Self.passes {
                 guard !Task.isCancelled else { return }
                 sweep = 0
-                withAnimation(.easeInOut(duration: 1.1)) { sweep = 1 }
+                withAnimation(.easeInOut(duration: 0.8)) { sweep = 1 }
                 try? await Task.sleep(for: .seconds(1.5))
             }
         }
@@ -72,13 +72,16 @@ private struct Strip {
         }
     }
 
+    /// Where the cut ends, along the strip's bottom edge.
+    var foot: Double { cut - 0.04 }
+
     /// One side of the cut in `size`, a little out of square like anything cut by hand.
     func half(_ isLeading: Bool, in size: CGSize, overlap: CGFloat = 0) -> Path {
         func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: size.width * x, y: size.height * y) }
         let seam = overlap / max(size.width, 1)
         let corners = isLeading
-            ? [at(0, 0.04), at(cut + 0.03 + seam, 0), at(cut - 0.04 + seam, 1), at(0.01, 0.96)]
-            : [at(cut + 0.03, 0), at(0.99, 0.03), at(1, 0.98), at(cut - 0.04, 1)]
+            ? [at(0, 0.04), at(cut + 0.03 + seam, 0), at(foot + seam, 1), at(0.01, 0.96)]
+            : [at(cut + 0.03, 0), at(0.99, 0.03), at(1, 0.98), at(foot, 1)]
         return Path { $0.addLines(corners); $0.closeSubpath() }
     }
 }
@@ -105,7 +108,7 @@ private struct StripView: View {
         ZStack {
             ForEach([true, false], id: \.self) { isLeading in
                 StripHalf(strip: strip, index: index, isLeading: isLeading, source: source, paper: paper)
-                    .modifier(CutFall(time: time, side: isLeading ? -1 : 1, index: Double(index), drop: drop))
+                    .modifier(CutFall(time: time, side: isLeading ? -1 : 1, seam: strip.foot, index: Double(index), drop: drop))
             }
             if time == 0 { sheen }
         }
@@ -122,7 +125,7 @@ private struct StripView: View {
         .onChange(of: isCut, initial: true) { _, cut in
             guard cut else { return }
             if reduceMotion { return leave() }
-            withAnimation(.linear(duration: CutFall.length).delay(Double(turn) * 0.06)) { time = CutFall.length }
+            withAnimation(.linear(duration: CutFall.length).delay(Double(turn) * CutFall.stagger)) { time = CutFall.length }
         }
         .onChange(of: isGone) { _, gone in if gone { leave() } }
     }
@@ -146,12 +149,15 @@ private struct StripView: View {
     }
 }
 
-/// A half parts from its neighbor, then drops. Only its place changes, so it's drawn once.
+/// The cut opens from the top edge down, and the halves sag apart before they drop. Only a half's place changes, so it's drawn once.
 private struct CutFall: GeometryEffect {
-    static let length = 0.8
-    private static let parting = 0.2
+    static let length = 1.2
+    static let stagger = 0.14
+    private static let opening = 0.34
     var time: Double
     let side: Double
+    /// Where the cut ends, as a share of the width. Each half hangs from there.
+    let seam: Double
     let index: Double
     let drop: CGFloat
 
@@ -161,10 +167,9 @@ private struct CutFall: GeometryEffect {
     }
 
     func effectValue(size: CGSize) -> ProjectionTransform {
-        let apart = Ease.out(Ease.part(time, 0, Self.parting)), falling = pow(Ease.part(time, Self.parting, Self.length), 2)
-        let x = side * Ease.mix(8 * apart, 38 + index * 12, falling), y = Ease.mix(-4 * apart, drop, falling)
-        let angle = side * Ease.mix(1.5 * apart, 22 + index * 7, falling)
-        return ProjectionTransform(CGAffineTransform(translationX: size.width / 2 + x, y: size.height / 2 + y).turned(angle).translatedBy(x: -size.width / 2, y: -size.height / 2))
+        let open = Ease.out(Ease.part(time, 0, Self.opening)), falling = pow(Ease.part(time, Self.opening - 0.06, Self.length), 2.1)
+        let x = side * (3 * open + (36 + index * 12) * falling), angle = side * (3.2 * open + (20 + index * 7) * falling)
+        return ProjectionTransform(CGAffineTransform(translationX: size.width * seam + x, y: size.height + drop * falling).turned(angle).translatedBy(x: -size.width * seam, y: -size.height))
     }
 }
 

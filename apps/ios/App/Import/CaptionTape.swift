@@ -59,7 +59,7 @@ struct CaptionTape: View {
                 withAnimation(.linear(duration: TapeFall.length)) { fall = TapeFall.length }
                 // Steps lie where the ingredients come in, so they can't wait for the tape.
                 let isInTheWay = columns == nil && !steps.isEmpty
-                withAnimation(reduceMotion || isInTheWay ? Motion.reduced : Motion.settle.delay(0.3)) { hasLeft = true }
+                withAnimation(reduceMotion ? Motion.reduced : isInTheWay ? Motion.out : Motion.settle.delay(0.3)) { hasLeft = true }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -82,7 +82,7 @@ struct CaptionTape: View {
                     }
                 }
                 .frame(width: columns?.side, alignment: .leading)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -240)))
+                .transition(.opacity.animation(Motion.out))
             }
             if columns != nil || !written.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -227,7 +227,7 @@ private final class Tape {
     func draw(in context: GraphicsContext, scheme: ColorScheme, at time: TimeInterval, bleed: CGFloat) {
         guard let reel else { return }
         // Held still, it lies with its first words in view.
-        let time = isResting ? Double(width - 34) / TapeReel.opening : time
+        let time = isResting ? TapeReel.arrival : time
         var tape = context
         tape.translateBy(x: width / 2, y: Self.top + Self.height / 2)
         tape.rotate(by: .degrees(Self.tilt))
@@ -270,7 +270,7 @@ private final class Tape {
             path.closeSubpath()
         }
         context.fill(path.offsetBy(dx: 3, dy: 4), with: .color(Color(red: 25 / 255, green: 10 / 255, blue: 5 / 255).opacity(scheme == .dark ? 0.4 : 0.25)))
-        context.fill(path, with: .color(PaperColor(hex: 0xFFF6E6).color(in: scheme)))
+        context.fill(path, with: .color(Paper.oat.fill.color(in: scheme)))
     }
 
     private func word(_ index: Int, x: CGFloat, isChosen: Bool, in context: GraphicsContext) {

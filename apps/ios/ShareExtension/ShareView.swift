@@ -86,7 +86,7 @@ final class ShareModel: ObservableObject {
                 state = .saved(existing, note: "It was already in My Recipes.")
             } else {
                 play?.reads()
-                try await play?.uncovers(after: 0.25)
+                try await play?.uncovers(after: ImportMoment.passing)
                 state = .preview
             }
         } catch {

@@ -18,6 +18,7 @@ struct TapeReel {
         let from: CGFloat
         /// Nil while it only runs.
         var to: CGFloat?
+        var ease = 0.095
         var speed: CGFloat = 0
     }
 
@@ -25,7 +26,10 @@ struct TapeReel {
     static let flight = 0.47
     /// Lines that come faster than this land without being cut out.
     static let pace = 0.5
-    static let opening: CGFloat = 105
+    /// When it has run in and lies across the page.
+    static let arrival = 0.9
+    /// While nothing has been found, and between what has.
+    private static let searching: CGFloat = 60
     private static let reading: CGFloat = 22
     private static let pause: CGFloat = 22
 
@@ -47,7 +51,8 @@ struct TapeReel {
         self.edges = edges
         self.ends = ends
         self.width = width
-        moves = [Move(at: 0, from: -width / 2 - 30, speed: Self.opening)]
+        let first = width / 2 - 64
+        moves = [Move(at: 0, from: -width / 2 - 30, to: first, ease: 0.2), Move(at: Self.arrival, from: first, speed: Self.searching)]
     }
 
     var count: Int { edges.count }
@@ -73,7 +78,7 @@ struct TapeReel {
     func position(at time: TimeInterval) -> CGFloat {
         guard let move = moves.last(where: { $0.at <= time }) ?? moves.first else { return 0 }
         let passed = max(0, time - move.at)
-        if let to = move.to { return to + (move.from - to) * exp(-passed / 0.095) }
+        if let to = move.to { return to + (move.from - to) * exp(-passed / move.ease) }
         return min(move.from + move.speed * passed, max(move.from, end(at: time)))
     }
 
