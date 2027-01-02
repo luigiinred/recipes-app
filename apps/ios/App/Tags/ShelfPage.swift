@@ -156,7 +156,7 @@ struct ShelfPage: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bandHeight = $0 }
                 VStack(alignment: .leading, spacing: 20) {
                     controls
-                    content(sections)
+                    content(sections, width: space.size.width)
                 }
                 .padding(.top, 24)
                 .padding(.bottom, KitchenSpace.section)
@@ -192,7 +192,7 @@ struct ShelfPage: View {
             lettered(sections, space: space, top: inset.top + 12 + controlsHeight, bottom: inset.bottom + 8, trailing: inset.trailing) { ScrollView {
                 VStack(alignment: .leading, spacing: KitchenSpace.heading) {
                     controls
-                    content(sections)
+                    content(sections, width: 0)
                 }
                 .padding(.top, inset.top + 12)
                 .padding(.bottom, inset.bottom + 12)
@@ -324,14 +324,14 @@ struct ShelfPage: View {
     }
 
     @ViewBuilder
-    private func content(_ sections: [ShelfSection]) -> some View {
+    private func content(_ sections: [ShelfSection], width: CGFloat) -> some View {
         Group {
             if sections.isEmpty { empty } else if hasColumns { columns(sections) } else { rows(sections) }
         }
         .animation(reduceMotion ? Motion.reduced : Motion.turn, value: sections.map { $0.recipes.map(\.id) })
         .transaction { if arranged, !reduceMotion, $0.animation != nil { $0.animation = Motion.turn } }
         if !offered.isEmpty {
-            ShelfOffer(recipes: offered, name: sectionName, paper: style.paper, isWide: isRegular && !isShort, open: { selection = $0.id }, add: add, decline: decline) { scan(offered) }
+            ShelfOffer(recipes: offered, name: sectionName, paper: style.paper, isWide: isRegular && width >= 900, open: { selection = $0.id }, add: add, decline: decline) { scan(offered) }
                 .padding(.horizontal, margin)
                 .padding(.top, 4)
                 .rises(once: "shelf.offer.\(section)")

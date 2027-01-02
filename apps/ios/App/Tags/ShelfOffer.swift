@@ -63,7 +63,7 @@ struct ShelfOffer: View {
     private func row(_ recipe: Recipe) -> some View {
         let picture = RecipeImageView(recipe: recipe).frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
         let words = VStack(alignment: .leading, spacing: 2) {
-            Text(recipe.title).appFont(.body, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            Text(recipe.title).appFont(.body, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? nil : 3)
             Text(place(recipe)).appFont(.subheadline).foregroundStyle(.secondary)
         }
         HStack(spacing: 4) {
