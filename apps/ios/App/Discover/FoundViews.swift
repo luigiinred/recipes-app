@@ -307,6 +307,7 @@ struct FoundRow: View {
         }
         .padding(.vertical, 8)
         .foundActions(found, swipes: swipes)
+        .slidesIn(once: "found.\(found.id)")
     }
 }
 
@@ -338,6 +339,7 @@ struct FoundCell: View {
             }
         }
         .foundActions(found, swipes: false)
+        .lands(once: "found.\(found.id)", tilt: -3)
     }
 }
 

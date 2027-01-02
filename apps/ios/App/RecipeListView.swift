@@ -755,6 +755,7 @@ struct RecipeCard: View {
     var body: some View {
         RecipePictureCard(recipe: recipe) { RecipeFacts(recipe: recipe, label: $0) }
         .recipeZoomSource(recipe.id, in: "card", cornerRadius: PhotoCard<EmptyView, EmptyView>.cornerRadius)
+        .lands(once: "card.\(recipe.id)", tilt: -3)
     }
 }
 
@@ -768,5 +769,6 @@ struct RecipeRow: View {
         } subtitle: {
             RecipeFacts(recipe: recipe)
         }
+        .slidesIn(once: "row.\(recipe.id)")
     }
 }

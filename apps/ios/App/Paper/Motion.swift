@@ -13,10 +13,15 @@ enum Motion {
 }
 
 extension View {
-    /// Sets a piece of paper down when its screen first appears. `order` staggers neighbors; the sixth and later land together.
+    /// Sets a card or a piece of paper down when it first comes into view. Without an `order`, neighbors stagger themselves.
     /// It's visible from the start: nothing may wait on this animation to be seen.
-    /// Pieces in a scrolling list need a `once` name, or they'd land again each time their row came back.
-    func lands(order: Int = 0, once name: String? = nil) -> some View { modifier(Landing(order: order, name: name)) }
+    /// Pieces in a scrolling page need a `once` name, or they'd land again each time they came back.
+    func lands(order: Int? = nil, once name: String? = nil, tilt: Double = -6) -> some View {
+        modifier(Arrival(order: order, name: name, from: .init(scale: 1 - abs(tilt) / 60, angle: tilt)))
+    }
+
+    /// Slides a list row in from its trailing side the first time it comes into view.
+    func slidesIn(once name: String) -> some View { modifier(Arrival(order: nil, name: name, from: .init(offset: 36, opacity: 0.4))) }
 }
 
 extension View {
@@ -32,36 +37,67 @@ private struct CalmMotion: ViewModifier {
     }
 }
 
-private struct Landing: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let order: Int
-    let name: String?
-    @State private var landed: Bool
-    @MainActor private static var done: Set<String> = []
-
-    init(order: Int, name: String?) {
-        self.order = order
-        self.name = name
-        _landed = State(initialValue: name.map { Self.done.contains($0) } ?? false)
+private struct Arrival: ViewModifier {
+    struct Start {
+        var scale: Double = 1
+        var angle: Double = 0
+        var offset: CGFloat = 0
+        var opacity: Double = 1
     }
 
-    private var animates: Bool {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var direction
+    let order: Int?
+    let name: String?
+    let start: Start
+    @State private var arrived: Bool
+    @MainActor private static var done: Set<String> = []
+    @MainActor private static var nextTurn = Date.distantPast
+
+    init(order: Int?, name: String?, from start: Start) {
+        self.order = order
+        self.name = name
+        self.start = start
+        _arrived = State(initialValue: !Self.isAnimated || name.map { Self.done.contains($0) } ?? false)
+    }
+
+    @MainActor private static var isAnimated: Bool {
         #if os(iOS)
-        UIView.areAnimationsEnabled && !reduceMotion
+        UIView.areAnimationsEnabled
         #else
-        !reduceMotion
+        true
         #endif
     }
 
+    /// A short wait behind whatever arrived just before, so a full screen comes in one after another.
+    @MainActor private static func turn() -> TimeInterval {
+        let now = Date(), at = min(max(now, nextTurn), now.addingTimeInterval(0.3))
+        nextTurn = at.addingTimeInterval(0.04)
+        return at.timeIntervalSince(now)
+    }
+
     func body(content: Content) -> some View {
+        let still = arrived || reduceMotion
         content
-            .scaleEffect(landed || reduceMotion ? 1 : 0.9)
-            .rotationEffect(.degrees(landed || reduceMotion ? 0 : -6))
-            .onAppear {
-                guard !landed else { return }
-                if let name { Self.done.insert(name) }
-                guard animates else { landed = true; return }
-                withAnimation(Motion.place.delay(0.03 * Double(min(order, 5)))) { landed = true }
-            }
+            .onGeometryChange(for: Bool.self) { $0.isOnScreen } action: { if $0 { arrive() } }
+            .scaleEffect(still ? 1 : start.scale)
+            .rotationEffect(.degrees(still ? 0 : start.angle))
+            .offset(x: still ? 0 : start.offset * (direction == .rightToLeft ? -1 : 1))
+            .opacity(still ? 1 : start.opacity)
+    }
+
+    private func arrive() {
+        guard !arrived else { return }
+        if let name { Self.done.insert(name) }
+        guard !reduceMotion else { arrived = true; return }
+        withAnimation(Motion.place.delay(order.map { 0.03 * Double(min($0, 5)) } ?? Self.turn())) { arrived = true }
+    }
+}
+
+private extension GeometryProxy {
+    /// Whether any of it shows in the scroll views around it. Outside a scroll view it always does.
+    var isOnScreen: Bool {
+        let whole = CGRect(origin: .zero, size: size)
+        return [bounds(of: .scrollView(axis: .vertical)), bounds(of: .scrollView(axis: .horizontal))].allSatisfy { $0?.intersects(whole) ?? true }
     }
 }

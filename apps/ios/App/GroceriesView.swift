@@ -169,6 +169,7 @@ struct GroceriesView: View {
                 Spacer()
             }
             .contentShape(Rectangle())
+            .slidesIn(once: "grocery.\(item.id)")
         }
         .buttonStyle(.plain)
         .themedRow()
