@@ -39,6 +39,38 @@ final class ShelfPicksTests: XCTestCase {
         XCTAssertEqual(found, expected)
     }
 
+    func testWhatWasOpenedLatelySitsOutWhileThereAreOthers() {
+        let recipes = recipes(12), now = start.addingTimeInterval(86_400 * 100)
+        var opened = RecentlyOpened(rawValue: "")
+        for recipe in recipes.prefix(8) { opened.open(recipe.id, at: now.addingTimeInterval(-86_400)) }
+        opened.open(recipes[8].id, at: now.addingTimeInterval(-86_400 * 20))
+        var picks = ShelfPicks(), random = Seeded(state: 3), dealt: [UUID] = []
+        for _ in 0..<12 { dealt.append(picks.next(on: "Picnic", from: recipes, opened: opened, now: now, current: dealt.last, using: &random)!) }
+        XCTAssertEqual(Set(dealt.prefix(4)), Set(recipes[8...].map(\.id)))
+        XCTAssertEqual(Set(dealt), Set(recipes[8...].map(\.id)))
+        XCTAssertFalse(zip(dealt, dealt.dropFirst()).contains { $0 == $1 })
+    }
+
+    func testStillGoesRoundWhenEverythingWasOpenedLately() {
+        let recipes = recipes(6), now = start.addingTimeInterval(86_400 * 100)
+        var opened = RecentlyOpened(rawValue: "")
+        for recipe in recipes { opened.open(recipe.id, at: now.addingTimeInterval(-3_600)) }
+        var picks = ShelfPicks(), random = Seeded(state: 5), dealt: [UUID] = []
+        for _ in 0..<6 { dealt.append(picks.next(on: "Picnic", from: recipes, opened: opened, now: now, current: dealt.last, using: &random)!) }
+        XCTAssertEqual(Set(dealt).count, 6)
+    }
+
+    func testABigShelfStaysAwayFromWhatIsOpenedMost() {
+        let recipes = recipes(320), now = start.addingTimeInterval(86_400 * 400)
+        var opened = RecentlyOpened(rawValue: "")
+        for (index, recipe) in recipes.enumerated().reversed() where index.isMultiple(of: 2) { opened.open(recipe.id, at: now.addingTimeInterval(-86_400 * Double(index))) }
+        let quietest = Set(recipes.sorted { (opened.dates[$0.id] ?? $0.createdAt) < (opened.dates[$1.id] ?? $1.createdAt) }.prefix(108).map(\.id))
+        for seed in 0..<40 {
+            var picks = ShelfPicks(), random = Seeded(state: UInt64(seed))
+            XCTAssertTrue(quietest.contains(picks.next(on: "Picnic", from: recipes, opened: opened, now: now, using: &random)!))
+        }
+    }
+
     func testKeepsGoingWhereItLeftOffForEachShelf() {
         let recipes = recipes(6)
         var picks = ShelfPicks(), random = Seeded(state: 4)

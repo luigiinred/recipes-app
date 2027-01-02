@@ -5,6 +5,7 @@ public struct ShelfPicks: RawRepresentable, Equatable, Sendable {
     /// Below this, a look at the list answers faster.
     public static let fewestRecipes = 6
     static let smallestDraw = 3
+    static let lately: TimeInterval = 14 * 86_400
 
     /// By lowercased path.
     private var shown: [String: Set<UUID>] = [:]
@@ -24,13 +25,16 @@ public struct ShelfPicks: RawRepresentable, Equatable, Sendable {
     }
 
     /// Any of the third left longest since they were opened, or since they were added if they never were. `current` never comes straight back.
-    public mutating func next(on shelf: String, from recipes: [Recipe], opened: RecentlyOpened, current: UUID? = nil, using random: inout some RandomNumberGenerator) -> UUID? {
-        let key = CategoryTree.normalized(shelf).lowercased()
+    /// Anything opened in the last two weeks sits out while there are enough others.
+    public mutating func next(on shelf: String, from recipes: [Recipe], opened: RecentlyOpened, now: Date = Date(), current: UUID? = nil, using random: inout some RandomNumberGenerator) -> UUID? {
+        let key = CategoryTree.normalized(shelf).lowercased(), recent = now.addingTimeInterval(-Self.lately)
         var seen = (shown[key] ?? []).intersection(recipes.map(\.id))
-        var left = recipes.filter { !seen.contains($0.id) && $0.id != current }
+        let rested = recipes.filter { opened.dates[$0.id].map { $0 < recent } ?? true }
+        let pool = (rested.count >= Self.smallestDraw ? rested : recipes).filter { $0.id != current }
+        var left = pool.filter { !seen.contains($0.id) }
         if left.isEmpty {
-            seen = []
-            left = recipes.filter { $0.id != current }
+            seen.subtract(pool.map(\.id))
+            left = pool
         }
         let quietest = left.map { (id: $0.id, since: opened.dates[$0.id] ?? $0.createdAt) }.sorted { $0.since < $1.since }
         guard let picked = quietest.prefix(max(Self.smallestDraw, left.count / 3)).randomElement(using: &random)?.id else { return nil }
