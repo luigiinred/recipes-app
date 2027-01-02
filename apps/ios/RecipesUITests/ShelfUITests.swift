@@ -54,14 +54,20 @@ final class ShelfUITests: XCTestCase {
         keep("dragged")
         XCTAssertFalse(row("A").exists && row("A").isHittable)
         XCTAssertTrue(["L", "M", "N"].contains { row($0).isHittable })
+        XCTAssertTrue(app.navigationBars["Soups"].exists)
         let cards = app.buttons["Show as Cards"]
         for _ in 0..<6 where !(cards.exists && cards.isHittable) { app.swipeDown(velocity: .fast) }
+        XCTAssertFalse(app.navigationBars["Soups"].exists)
         cards.tap()
-        letters.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
-            .press(forDuration: 0.1, thenDragTo: letters.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)), withVelocity: .slow, thenHoldForDuration: 0.5)
-        sleep(1)
-        keep("dragged-cards")
-        XCTAssertTrue(["L", "M", "N"].contains { row($0).isHittable })
+        for round in 0..<3 {
+            letters.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+                .press(forDuration: 0.1, thenDragTo: letters.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)), withVelocity: .slow, thenHoldForDuration: 0.5)
+            sleep(1)
+            keep("dragged-cards")
+            XCTAssertTrue(["L", "M", "N"].contains { row($0).isHittable })
+            XCTAssertTrue(app.navigationBars["Soups"].exists, "round \(round)")
+            for _ in 0..<6 where !(app.buttons["Show as List"].exists && app.buttons["Show as List"].isHittable) { app.swipeDown(velocity: .fast) }
+        }
     }
 
     func testAddingWhatLooksLikeItBelongs() {

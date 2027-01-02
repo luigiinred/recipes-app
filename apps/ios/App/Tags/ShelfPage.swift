@@ -32,6 +32,7 @@ struct ShelfPage: View {
     /// The shelf itself, or one of its sections at any depth.
     @State private var section: String
     @State private var titleInBar = false
+    @State private var bandHeight = CGFloat.infinity
     /// Read when the page comes up, so rows don't move under a recipe as it opens.
     @State private var opened: RecentlyOpened?
     @State private var offered: [Recipe] = []
@@ -151,9 +152,7 @@ struct ShelfPage: View {
                             .accessibilityHidden(true)
                     }
                     .background(alignment: .bottom) { Rectangle().fill(style.paper.fill).frame(height: 2000) }
-                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).maxY < space.safeAreaInsets.top + Radius.page } action: { passed in
-                        withAnimation(.easeInOut(duration: 0.2)) { titleInBar = passed }
-                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bandHeight = $0 }
                 VStack(alignment: .leading, spacing: 20) {
                     controls
                     content(sections)
@@ -166,6 +165,10 @@ struct ShelfPage: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        // Read from the scroll view: a jump by letter can pass the band without it reporting a new place.
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > bandHeight - Radius.page - space.safeAreaInsets.top } action: { _, passed in
+            withAnimation(.easeInOut(duration: 0.2)) { titleInBar = passed }
+        }
         .swipeActionsOutsideLists() }
         .scrollEdgeEffectHidden(!titleInBar, for: .top)
         .modifier(BarColor(scheme: titleInBar ? nil : style.paper.isDark ? .dark : .light))
