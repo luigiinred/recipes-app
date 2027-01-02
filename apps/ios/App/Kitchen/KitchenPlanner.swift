@@ -42,11 +42,11 @@ struct KitchenPlanner {
         run("\(entry.title) is back in Up Next", symbol: "text.line.first.and.arrowtriangle.forward", haptic: .snap) { await library.unplan(entry) }
     }
 
-    func madeIt(_ recipe: Recipe) {
+    func madeIt(_ recipe: Recipe, on date: Date = Date()) {
         Haptic.done.play()
         let wasCooking = cook.current == recipe.id
         Task {
-            let undo = await library.undoable { await library.logMade(recipe) }
+            let undo = await library.undoable { await library.logMade(recipe, on: date) }
             let session = wasCooking ? cook.finish() : nil
             ToastCenter.shared.show("Made \(recipe.title)") {
                 await undo()

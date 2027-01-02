@@ -1,19 +1,14 @@
 import RecipeKit
 import XCTest
 
-final class MealBoardDragUITests: XCTestCase {
+final class PlanUITests: XCTestCase {
     private var root: URL!
     private var app: XCUIApplication!
 
-    /// Today is on screen everywhere: the iPhone strip opens centered on it, and wider boards show its week.
     private var today: String { DayKey.string(from: Date(), calendar: .current) }
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        #if os(iOS)
-        // Up Next starts hidden beside a portrait iPad's calendar.
-        if !isPhone { XCUIDevice.shared.orientation = .landscapeLeft }
-        #endif
         root = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-ui-\(UUID().uuidString)")
         let library = Library(root: root)
         _ = try library.recipes.save(Recipe(title: "Queued Curry", ingredients: ["1 can chickpeas"], steps: ["Simmer."],
@@ -23,15 +18,13 @@ final class MealBoardDragUITests: XCTestCase {
         _ = try library.recipes.save(Recipe(title: "Lentil Stew", ingredients: ["1 cup lentils"], steps: ["Stew."]))
     }
 
-    /// Nil leaves the layout to the app; a launch argument would outrank its own button.
-    private func launch(asWeek: Bool? = false) {
+    private func launch() {
         app = XCUIApplication()
         app.launchEnvironment["RECIPES_DIR"] = root.path
-        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES"]
-        if let asWeek { app.launchArguments += ["-planShowsList", asWeek ? "YES" : "NO"] }
+        app.launchArguments += ["-syncGroceriesWithReminders", "NO", "-onboardingCompleted", "YES", "-reviewPromptDismissed", "YES", "-planShowsMonth", "NO"]
         app.launch()
         openPlan()
-        XCTAssertTrue(element("board.upNext").waitForExistence(timeout: 15), "Plan opens the board")
+        XCTAssertTrue(element("board.upNext").waitForExistence(timeout: 15), "Plan opens with Up Next on the page")
     }
 
     override func tearDown() {
@@ -61,12 +54,10 @@ final class MealBoardDragUITests: XCTestCase {
         #endif
     }
 
-    /// Every day is a column, and on iPhone the one in the middle of the pager is today's.
     private func card(_ title: String, in column: String) -> XCUIElement {
         element(column).descendants(matching: .any)["board.card.\(title)"].firstMatch
     }
 
-    /// A day column may sit past the screen's edge on iPhone; drop onto the part that shows.
     private func drag(_ source: XCUIElement, onto target: XCUIElement, hold: TimeInterval = 0.5) {
         XCTAssertTrue(source.waitForExistence(timeout: 5), "\(source) exists")
         XCTAssertTrue(target.waitForExistence(timeout: 5), "\(target) exists")
@@ -114,7 +105,7 @@ final class MealBoardDragUITests: XCTestCase {
 
     func testTypingWordsAndPressingReturnAddsThemToUpNext() throws {
         launch()
-        app.buttons[isPhone ? "Add to Up Next" : "board.add.upNext"].firstMatch.tap()
+        press(app.buttons["board.add.upNext"].firstMatch)
         let field = app.searchFields["Search recipes or type a meal"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
@@ -123,26 +114,49 @@ final class MealBoardDragUITests: XCTestCase {
         XCTAssertTrue(card("Takeout tacos", in: "board.upNext").waitForExistence(timeout: 5))
     }
 
-    func testTappingAPillInTheNextWeekShowsThatDay() throws {
-        launch()
-        guard isPhone else { return }
-        let nextWeek = DayKey.string(from: Calendar.current.date(byAdding: .day, value: 7, to: Date())!, calendar: .current)
-        app.buttons["board.pill.\(today)"].firstMatch.swipeLeft()
-        let pill = app.buttons["board.pill.\(nextWeek)"].firstMatch
-        XCTAssertTrue(pill.waitForExistence(timeout: 5))
-        pill.tap()
-        XCTAssertTrue(element("board.day.\(nextWeek)").waitForExistence(timeout: 5), "the pager follows the picked day")
+    private func day(_ offset: Int) -> String {
+        DayKey.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date())!, calendar: .current)
     }
 
-    func testTheWeekShowsEveryDayAtOnce() throws {
-        launch(asWeek: nil)
-        guard isPhone else { return }
-        XCTAssertTrue(app.buttons["board.space.\(today)/lunch"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'board.day.'")).count, 7, "the week shows all its days")
-        app.buttons["board.layout"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["board.space.\(today)/lunch"].firstMatch.waitForNonExistence(timeout: 5), "the button turns it into single days")
-        app.buttons["board.layout"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["board.space.\(today)/lunch"].firstMatch.waitForExistence(timeout: 5), "and back, on the same week")
+    func testOneTapPlansTheNextOpenNightAndCanBeUndone() throws {
+        try Library(root: root).mealPlan.save(MealPlanEntry(title: "Toast", day: today, meal: .dinner))
+        launch()
+        press(app.buttons["board.plan.Queued Curry"].firstMatch)
+        waitFor({ try self.plan().contains { $0.title == "Queued Curry" && $0.day == self.day(1) && $0.meal == .dinner } }, "the dish takes tomorrow's dinner")
+        press(app.buttons["Undo"].firstMatch)
+        waitFor({ try !self.plan().contains { $0.title == "Queued Curry" } && self.recipe("Queued Curry")?.wantToCook == true }, "and goes back to Up Next")
+    }
+
+    func testFreeDaysOpenToShowEachOne() throws {
+        launch()
+        let folded = app.buttons["board.free.\(day(1))"].firstMatch
+        XCTAssertTrue(folded.waitForExistence(timeout: 5))
+        press(folded)
+        press(app.buttons["board.add.\(day(2))"].firstMatch)
+        XCTAssertTrue(app.searchFields["Search recipes or type a meal"].waitForExistence(timeout: 5), "each day can take a meal of its own")
+    }
+
+    func testTheMonthAddsToAnyDay() throws {
+        launch()
+        let month = element("board.month")
+        XCTAssertTrue(month.waitForExistence(timeout: 5))
+        press(month)
+        let first = Calendar.current.dateInterval(of: .month, for: Date())!.start
+        let key = DayKey.string(from: first, calendar: .current)
+        press(app.buttons["board.pill.\(key)"].firstMatch)
+        XCTAssertTrue(element("board.day.\(key)").waitForExistence(timeout: 5), "the picked day shows under the month")
+    }
+
+    func testMadeItLogsAndUnlogsAPlannedMeal() throws {
+        let curry = try XCTUnwrap(recipe("Lentil Stew"))
+        try Library(root: root).mealPlan.save(MealPlanEntry(recipeID: curry.id, title: curry.title, day: today, meal: .dinner))
+        launch()
+        let made = app.buttons["board.made.Lentil Stew"].firstMatch
+        XCTAssertTrue(made.waitForExistence(timeout: 5))
+        press(made)
+        waitFor({ try self.recipe("Lentil Stew")?.timeline.count == 1 }, "checking it off logs it")
+        press(made)
+        waitFor({ try self.recipe("Lentil Stew")?.timeline.isEmpty == true }, "and checking again takes that back")
     }
 
     func testDraggingAnUpNextCardOntoADayPlansItAndDequeuesIt() throws {
@@ -173,15 +187,22 @@ final class MealBoardDragUITests: XCTestCase {
 
     func testRemovingFromUpNextCanBeUndone() throws {
         launch()
-        let remove = app.buttons["board.remove.Queued Curry"].firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 5))
-        press(remove)
+        let curry = card("Queued Curry", in: "board.upNext")
+        XCTAssertTrue(curry.waitForExistence(timeout: 5))
+        #if os(macOS)
+        curry.rightClick()
+        app.menuItems["Remove from Up Next"].firstMatch.click()
+        #else
+        curry.press(forDuration: 1.2)
+        app.buttons["Remove from Up Next"].firstMatch.tap()
+        #endif
         waitFor({ try self.recipe("Queued Curry")?.wantToCook == false }, "Queued Curry leaves Up Next")
         press(app.buttons["Undo"].firstMatch)
         waitFor({ try self.recipe("Queued Curry")?.queuedAt == Date(timeIntervalSince1970: 1) }, "Queued Curry goes back where it was")
     }
 
     private func press(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) exists")
         #if os(macOS)
         element.click()
         #else
@@ -190,13 +211,12 @@ final class MealBoardDragUITests: XCTestCase {
     }
 }
 
-extension MealBoardDragUITests {
-    func testDraggingAMealInTheWeekMovesItAhead() throws {
+extension PlanUITests {
+    func testDraggingAMealOntoTheDaysDishMovesItAhead() throws {
         let plan = Library(root: root).mealPlan
         try plan.save(MealPlanEntry(title: "Toast", day: today, meal: .dinner, position: 0))
         try plan.save(MealPlanEntry(title: "Soup", day: today, meal: .breakfast, position: 0))
-        launch(asWeek: true)
-        guard isPhone else { return }
+        launch()
         // Long enough to lift it, and short of opening its menu.
         drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"), hold: 0.65)
         waitFor({
@@ -205,42 +225,15 @@ extension MealBoardDragUITests {
         }, "Soup moves to dinner, ahead of Toast")
     }
 
-    func testDraggingFromUpNextIntoTheWeekPlansIt() throws {
-        launch(asWeek: true)
-        guard isPhone else { return }
-        app.staticTexts["Up Next"].firstMatch.tap()
-        drag(card("Queued Curry", in: "board.upNext"), onto: element("board.day.\(today)"))
-        waitFor({ try self.plan().contains { $0.title == "Queued Curry" && $0.day == self.today } }, "Queued Curry is planned today")
-    }
-
-    func testTappingAnEmptySpaceAddsToThatMeal() throws {
-        launch(asWeek: true)
-        guard isPhone else { return }
-        let space = app.buttons["board.space.\(today)/lunch"].firstMatch
-        XCTAssertTrue(space.waitForExistence(timeout: 5))
-        space.tap()
+    func testADayWithoutDinnerOffersIt() throws {
+        try Library(root: root).mealPlan.save(MealPlanEntry(title: "Toast", day: day(1), meal: .breakfast))
+        launch()
+        press(app.buttons["board.add.\(day(1)).dinner"].firstMatch)
         let field = app.searchFields["Search recipes or type a meal"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         field.typeText("Lentil")
-        let row = app.buttons["add.row.Lentil Stew"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 3))
-        row.tap()
-        waitFor({ try self.plan().contains { $0.title == "Lentil Stew" && $0.meal == .lunch && $0.day == self.today } }, "the recipe is planned for lunch today")
-    }
-
-    func testDraggingAMealOntoAnotherMovesItAheadInTheDay() throws {
-        let plan = Library(root: root).mealPlan
-        try plan.save(MealPlanEntry(title: "Toast", day: today, meal: .dinner, position: 0))
-        try plan.save(MealPlanEntry(title: "Soup", day: today, meal: .dinner, position: 1))
-        launch()
-        drag(card("Soup", in: "board.day.\(today)"), onto: card("Toast", in: "board.day.\(today)"))
-        waitFor({
-            let meals = try self.plan()
-            let soup = meals.first { $0.title == "Soup" }?.position ?? .infinity
-            let toast = meals.first { $0.title == "Toast" }?.position ?? -.infinity
-            return soup < toast
-        }, "Soup moves ahead of Toast")
+        press(app.buttons["add.row.Lentil Stew"].firstMatch)
+        waitFor({ try self.plan().contains { $0.title == "Lentil Stew" && $0.meal == .dinner && $0.day == self.day(1) } }, "the recipe is planned for that dinner")
     }
 }
-

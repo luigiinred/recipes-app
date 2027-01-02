@@ -319,7 +319,7 @@ struct RecipesRouteDestination: View {
         case .feedPost(let entry):
             FoundRecipePage(found: FoundRecipe(entry: entry, feed: library.feeds.first { loader.states[$0.url]?.entries?.contains { $0.id == entry.id } == true }))
         case .plan:
-            MealBoardView { push(.recipe($0)) }
+            PlanPage { push(.recipe($0)) }
                 .navigationTitle("Plan")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -351,7 +351,7 @@ struct PlanTab: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            MealBoardView(open: { path.append($0) }, showsSmartPlan: showsSmartPlan)
+            PlanPage(open: { path.append($0) }, showsSmartPlan: showsSmartPlan)
                 .navigationTitle("Plan")
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: UUID.self) { id in
@@ -534,7 +534,7 @@ struct RootView: View {
         case .home: RecipesHomeView(selection: $selection, isTabRoot: true)
         case .recipes: AllRecipesPage(selection: $selection)
         case .feeds: DiscoverPage()
-        case .plan: MealBoardView { path.append(.recipe($0)) }.navigationTitle("Plan")
+        case .plan: PlanPage { path.append(.recipe($0)) }.navigationTitle("Plan")
         case .groceries: GroceriesBoard()
         case .settings: EmptyView()
         }

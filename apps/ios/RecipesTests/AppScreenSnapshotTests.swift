@@ -64,7 +64,7 @@ struct AppScreenSnapshotTests {
 
     @Test("Plan tab: My Week")
     func planWeek() {
-        assertPageSnapshots(of: MealBoardView(open: { _ in }), coverage: .adaptive)
+        assertPageSnapshots(of: PlanPage(open: { _ in }), coverage: .adaptive)
     }
 
     @Test("Plan tab: an empty week offers to create a plan")

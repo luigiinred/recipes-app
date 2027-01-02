@@ -122,6 +122,10 @@ extension NextMeal {
     /// Starting time to eat at `eatAt`, on a five-minute mark.
     static func start(_ minutes: Int, before eatAt: Date) -> Date { rounded(eatAt.addingTimeInterval(Double(-minutes * 60)), .down) }
 
+    public static func start(cooking minutes: Int, for meal: Meal, on day: Date, mealtimes: Mealtimes = Mealtimes(), calendar: Calendar = .current) -> Date {
+        start(minutes, before: time(meal, on: day, mealtimes, calendar))
+    }
+
     static func rounded(_ date: Date, _ rule: FloatingPointRoundingRule) -> Date {
         Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 300).rounded(rule) * 300)
     }

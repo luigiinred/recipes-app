@@ -143,6 +143,8 @@ struct PhotoBand<Photo: View>: View {
     var leading: CGFloat = 0
     /// A page that refreshes has to be measured on the screen; others may be in a sheet.
     var refreshes = true
+    /// Only a photo at the top of its page fills the gap a pull opens.
+    var grows = true
     @ViewBuilder let photo: Photo
 
     var body: some View {
@@ -161,7 +163,7 @@ struct PhotoBand<Photo: View>: View {
                     .mask { fade.gradient(axis) }
                     .padding(.leading, leading)
             }
-            .growsWhenPulled(from: anchor, refreshes: refreshes)
+            .growsWhenPulled(from: anchor, refreshes: refreshes, isOn: grows)
             .clipShape(Rectangle().size(width: space.size.width - leading, height: space.size.height + 4000).offset(x: leading, y: -2000))
         }
     }
@@ -275,18 +277,21 @@ struct ReflectedPhoto: View {
 
 extension View {
     /// Fills the gap a pull down would open above it, holding still at `anchor`.
-    func growsWhenPulled(from anchor: UnitPoint, refreshes: Bool = true) -> some View { modifier(PullGrowth(anchor: anchor, refreshes: refreshes)) }
+    func growsWhenPulled(from anchor: UnitPoint, refreshes: Bool = true, isOn: Bool = true) -> some View {
+        modifier(PullGrowth(anchor: anchor, refreshes: refreshes, isOn: isOn))
+    }
 }
 
 private struct PullGrowth: ViewModifier {
     @Environment(\.refreshRoom) private var room
     let anchor: UnitPoint
     let refreshes: Bool
+    let isOn: Bool
 
     func body(content: Content) -> some View {
         content.visualEffect { [room] content, proxy in
             // Neither space counts the room made while it refreshes.
-            let pulled = max(refreshes ? proxy.frame(in: .global).minY + room : proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)
+            let pulled = !isOn ? 0 : max(refreshes ? proxy.frame(in: .global).minY + room : proxy.frame(in: .scrollView(axis: .vertical)).minY, 0)
             return content.scaleEffect(1 + pulled / max(proxy.size.height * anchor.y, 1), anchor: anchor)
         }
     }

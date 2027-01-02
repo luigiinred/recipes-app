@@ -115,31 +115,3 @@ struct JoinStrip: Shape {
         .strokedPath(StrokeStyle(lineWidth: thickness))
     }
 }
-
-/// A planned meal as a line: its food, title, and when and how long.
-struct PlanMealRow: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let look: MealLook
-    let meal: Meal
-    var note: String?
-
-    private var detail: String {
-        [meal.title, note ?? look.minutes.map(RecipeDetailView.duration)].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            MealCapsule(look: look)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(look.title).appFont(.body, weight: .semibold).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
-                Text(detail).appFont(.subheadline).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-            }
-            .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 8)
-        .frame(minHeight: 60)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
